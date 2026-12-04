@@ -1,41 +1,51 @@
 import { useState } from "react";
-import { SimpleModeHeader } from "../components/simple-mode/SimpleModeHeader";
-import { TransactionTable } from "../components/simple-mode/TransactionTable";
+import { ExpenseOverview } from "../components/simple-mode/ExpenseOverview";
+import { TransactionList } from "../components/simple-mode/TransactionList";
 import { TransactionModal } from "../components/simple-mode/TransactionModal";
 import { BulkUploadModal } from "../components/simple-mode/BulkUploadModal";
+import { ImportChooserModal } from "../components/simple-mode/ImportChooserModal";
+import { StatementImportModal } from "../components/simple-mode/StatementImportModal";
 import { SimpleTransaction } from "../types/simpleTransaction";
 
 export const SimpleModePage = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+  const [isChooserOpen, setIsChooserOpen] = useState(false);
+  const [isStatementOpen, setIsStatementOpen] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
   const [editingTx, setEditingTx] = useState<SimpleTransaction | null>(null);
+  const [drawerMode, setDrawerMode] = useState<"view" | "edit">("edit");
 
   const handleAddClick = () => {
+    setDrawerMode("edit");
     setEditingTx(null);
     setIsModalOpen(true);
   };
 
+  const handleViewClick = (tx: SimpleTransaction) => {
+    setDrawerMode("view");
+    setEditingTx(tx);
+    setIsModalOpen(true);
+  };
+
   const handleEditClick = (tx: SimpleTransaction) => {
+    setDrawerMode("edit");
     setEditingTx(tx);
     setIsModalOpen(true);
   };
 
   return (
-    <div className="max-w-full space-y-6 pb-40 md:pb-0">
-      <SimpleModeHeader 
-        type="expense" 
-        onAddClick={handleAddClick} 
-        onBulkUploadClick={() => setIsBulkModalOpen(true)}
+    <div className="flex w-full items-start">
+      <div className="min-w-0 flex-1 space-y-5 pb-28 md:pb-0">
+      <ExpenseOverview
         month={selectedMonth}
         onMonthChange={setSelectedMonth}
+        onAddClick={handleAddClick}
+        onBulkUploadClick={() => setIsChooserOpen(true)}
       />
-      
-      <TransactionTable 
-        type="expense" 
-        month={selectedMonth} 
-        onEditClick={handleEditClick}
-      />
+
+      <TransactionList type="expense" month={selectedMonth} onEditClick={handleEditClick} onViewClick={handleViewClick} />
+      </div>
 
       <TransactionModal 
         isOpen={isModalOpen} 
@@ -45,8 +55,17 @@ export const SimpleModePage = () => {
         }} 
         type="expense"
         initialData={editingTx}
+        asDrawer
+        mode={drawerMode}
       />
 
+      <ImportChooserModal
+        isOpen={isChooserOpen}
+        onClose={() => setIsChooserOpen(false)}
+        onPickStatement={() => setIsStatementOpen(true)}
+        onPickExcel={() => setIsBulkModalOpen(true)}
+      />
+      <StatementImportModal isOpen={isStatementOpen} onClose={() => setIsStatementOpen(false)} />
       <BulkUploadModal
         isOpen={isBulkModalOpen}
         onClose={() => setIsBulkModalOpen(false)}

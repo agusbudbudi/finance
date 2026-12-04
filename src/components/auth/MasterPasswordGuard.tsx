@@ -1,20 +1,24 @@
 import React, { useState } from "react";
 import { useAuthStore } from "../../stores/useAuthStore";
-import { Lock, Unlock, ShieldAlert, Loader2, ShieldCheck, Cloud, TrendingUp } from "lucide-react";
+import { Lock, Unlock, ShieldAlert, Loader2, ShieldCheck, Cloud, TrendingUp, LogOut } from "lucide-react";
+import { AuthBrandPanel, AuthMobileBrand } from "./AuthBrandPanel";
+import { PasswordRevealButton } from "./PasswordRevealButton";
+import { VaultIllustration } from "./AuthIllustrations";
 import { CloudSyncService } from "../../services/supabase/cloudSyncService";
 import { SupabaseStorageService } from "../../services/supabase/supabaseStorageService";
 import { StorageService } from "../../services/storage/storageService";
 import { rehydrateStores } from "../../services/storage/storeHydration";
 
 const VAULT_FEATURES = [
-  { icon: ShieldCheck, label: "AES-256 Client-Side Encryption" },
-  { icon: Cloud, label: "Supabase Cloud Backup" },
-  { icon: TrendingUp, label: "Full Financial History" },
+  { icon: ShieldCheck, label: "AES-256 client-side encryption" },
+  { icon: Cloud, label: "Supabase cloud backup" },
+  { icon: TrendingUp, label: "Full financial history" },
 ];
 
 export const MasterPasswordGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isUnlocked, setMasterPassword, user, signOut } = useAuthStore();
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
 
@@ -52,105 +56,63 @@ export const MasterPasswordGuard: React.FC<{ children: React.ReactNode }> = ({ c
     return <>{children}</>;
   }
 
+  const passwordTooShort = password.length < 6;
+
   return (
-    <div className="fixed inset-0 flex items-stretch z-[9999] overflow-hidden">
-      {/* Left panel — brand / decorative */}
-      <div className="hidden lg:flex lg:w-1/2 relative bg-gradient-to-br from-primary-600 via-primary-500 to-indigo-600 flex-col items-center justify-center p-12 overflow-hidden">
-        {/* Decorative blobs */}
-        <div className="absolute -top-32 -left-32 w-96 h-96 bg-white/10 rounded-full blur-3xl" />
-        <div className="absolute -bottom-48 -right-24 w-[28rem] h-[28rem] bg-indigo-800/30 rounded-full blur-3xl" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[32rem] h-[32rem] bg-primary-400/10 rounded-full blur-3xl" />
-
-        <div className="relative z-10 text-white text-center space-y-12 max-w-sm">
-          <div className="space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-white/20 flex items-center justify-center mx-auto backdrop-blur-md border border-white/20 shadow-xl">
-              <Lock className="w-8 h-8 text-white" />
-            </div>
-            <h1 className="text-4xl font-black tracking-tight leading-tight">
-              Vault Locked
-            </h1>
-            <p className="text-blue-100/80 font-medium leading-relaxed">
-              Your data is encrypted and safe. Enter your Master Password to
-              decrypt and sync your financial records.
-            </p>
-          </div>
-
-          <div className="space-y-4 text-left">
-            {VAULT_FEATURES.map(({ icon: Icon, label }) => (
-              <div key={label} className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0 border border-white/20">
-                  <Icon className="w-5 h-5 text-white" />
-                </div>
-                <span className="text-white/90 font-semibold text-sm">{label}</span>
-              </div>
-            ))}
-          </div>
-
-          <p className="text-[11px] text-blue-200/60 font-medium uppercase tracking-widest">
-            Secure · Private · Always Yours
-          </p>
-        </div>
-      </div>
+    <div className="fixed inset-0 z-[9999] flex items-stretch overflow-y-auto bg-white dark:bg-gray-950">
+      <AuthBrandPanel
+        headline="Your vault is locked."
+        description="Your data is encrypted end to end. Enter your Master Password to decrypt and sync your records."
+        features={VAULT_FEATURES}
+        illustration={<VaultIllustration />}
+      />
 
       {/* Right panel — form */}
-      <div className="flex-1 flex items-center justify-center bg-gray-50 dark:bg-gray-950 p-6">
-        <div className="w-full max-w-md space-y-8">
-          {/* Mobile logo */}
-          <div className="flex items-center gap-3 lg:hidden">
-            <div className="w-10 h-10 rounded-xl bg-primary-500 flex items-center justify-center shadow-lg shadow-primary-500/30">
-              <Lock className="w-5 h-5 text-white" />
-            </div>
-            <span className="text-xl font-black text-gray-900 dark:text-white tracking-tight">
-              FinanceOS Vault
-            </span>
-          </div>
+      <div className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
+        <div className="w-full max-w-sm space-y-7">
+          <AuthMobileBrand />
 
-          {/* Header */}
           <div className="space-y-1.5">
-            <h2 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight">
-              Unlock Vault
-            </h2>
-            <p className="text-gray-500 dark:text-gray-400 font-medium">
-              Enter your Master Password to decrypt and access your financial data.
+            <h2 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">Unlock vault</h2>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Enter your Master Password to access your financial data.
             </p>
           </div>
 
           {/* Account session strip */}
-          <div className="flex items-center justify-between px-4 py-3 bg-white dark:bg-white/5 rounded-xl border-2 border-gray-100 dark:border-white/10">
-            <div className="flex flex-col min-w-0">
-              <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest leading-none mb-1">
-                Signed in as
-              </span>
-              <span className="text-gray-800 dark:text-white text-xs font-bold truncate leading-none">
-                {user?.email}
-              </span>
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 px-3 py-2.5 dark:border-gray-800">
+            <div className="min-w-0">
+              <p className="text-[11px] text-gray-400">Signed in as</p>
+              <p className="truncate text-sm font-medium text-gray-900 dark:text-white">{user?.email}</p>
             </div>
             <button
+              type="button"
               onClick={() => signOut()}
-              className="px-3 py-1.5 bg-gray-50 dark:bg-white/5 hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500 text-[10px] font-black uppercase tracking-wider rounded-xl border border-gray-100 dark:border-white/10 hover:border-red-100 dark:hover:border-red-900/30 transition-all"
+              className="flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold text-gray-500 hover:bg-rose-50 hover:text-rose-600 dark:text-gray-400 dark:hover:bg-rose-900/20"
             >
-              Sign Out
+              <LogOut className="h-3.5 w-3.5" />
+              Sign out
             </button>
           </div>
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="space-y-2">
-              <label className="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="master-password" className="mb-1.5 block text-xs font-medium text-gray-500 dark:text-gray-400">
                 Master Password
               </label>
               <div className="relative">
-                <Lock
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
-                  size={18}
-                />
+                <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                 <input
-                  type="password"
+                  id="master-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
                   placeholder="••••••••"
-                  className={`w-full pl-12 pr-4 py-3.5 rounded-xl border-2 bg-white dark:bg-white/5 dark:text-white focus:border-primary-500 focus:ring-0 outline-none transition-all font-medium ${
+                  aria-invalid={error}
+                  aria-describedby={error ? "master-password-error" : undefined}
+                  className={`h-11 w-full rounded-lg border bg-white pl-10 pr-11 text-sm text-gray-900 outline-none transition-colors placeholder:text-gray-400 focus:ring-2 dark:bg-gray-900 dark:text-white ${
                     error
-                      ? "border-red-400 dark:border-red-700 bg-red-50 dark:bg-red-900/10"
-                      : "border-gray-100 dark:border-white/10"
+                      ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/15 dark:border-rose-700"
+                      : "border-gray-200 focus:border-primary-500 focus:ring-primary-500/15 dark:border-gray-800"
                   }`}
                   value={password}
                   onChange={(e) => {
@@ -159,11 +121,16 @@ export const MasterPasswordGuard: React.FC<{ children: React.ReactNode }> = ({ c
                   }}
                   autoFocus
                 />
+                <PasswordRevealButton
+                  visible={showPassword}
+                  onToggle={() => setShowPassword((v) => !v)}
+                  controls="master-password"
+                />
               </div>
               {error && (
-                <p className="text-red-500 text-sm flex items-center gap-1.5 ml-1 font-semibold">
-                  <ShieldAlert size={14} />
-                  {password.length < 6
+                <p id="master-password-error" role="alert" className="mt-1.5 flex items-center gap-1.5 text-xs text-rose-500">
+                  <ShieldAlert className="h-3.5 w-3.5" />
+                  {passwordTooShort
                     ? "Password must be at least 6 characters."
                     : "Incorrect Master Password. Please try again."}
                 </p>
@@ -173,32 +140,29 @@ export const MasterPasswordGuard: React.FC<{ children: React.ReactNode }> = ({ c
             <button
               type="submit"
               disabled={isSyncing}
-              className="w-full py-4 bg-primary-500 hover:bg-primary-600 disabled:bg-primary-300 text-white rounded-xl font-black text-sm shadow-xl shadow-primary-500/25 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary-500 text-sm font-semibold text-white transition-colors hover:bg-primary-600 disabled:bg-primary-300"
             >
-              {isSyncing ? (
-                <Loader2 className="animate-spin" size={20} />
-              ) : (
-                <Unlock size={18} />
-              )}
-              {isSyncing ? "Syncing & Decrypting..." : "Unlock Vault"}
+              {isSyncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unlock className="h-4 w-4" />}
+              {isSyncing ? "Syncing & decrypting…" : "Unlock vault"}
             </button>
           </form>
 
           {/* Warning */}
-          <div className="p-4 bg-amber-50 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-900/20 rounded-xl space-y-2">
-            <div className="flex items-start gap-2">
-              <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              <p className="text-amber-800 dark:text-amber-300 text-xs leading-relaxed font-medium">
-                <strong>Penting:</strong> Password ini <strong>TIDAK BISA diganti</strong> dan tidak ada fitur "Lupa Password". Jika lupa, data di cloud tidak bisa dibuka selamanya.
+          <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/40 dark:bg-amber-950">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div className="space-y-1.5 text-xs leading-relaxed">
+              <p className="text-amber-800 dark:text-amber-300">
+                <strong>Penting:</strong> Password ini <strong>tidak bisa diganti</strong> dan tidak ada fitur "Lupa
+                Password". Jika lupa, data di cloud tidak bisa dibuka selamanya.
+              </p>
+              <p className="text-amber-700/80 dark:text-amber-400/70">
+                This password cannot be changed. If lost, your encrypted data cannot be recovered.
               </p>
             </div>
-            <p className="text-amber-700 dark:text-amber-400/80 text-[10px] leading-relaxed italic border-t border-amber-200 dark:border-amber-900/30 pt-2 text-center">
-              This password <strong>CANNOT be changed</strong>. If lost, your encrypted data cannot be recovered.
-            </p>
           </div>
 
-          <p className="text-center text-[11px] text-gray-400 dark:text-gray-600 font-medium">
-            Secured by Supabase · AES-256 Encryption · v1.2
+          <p className="text-center text-[11px] text-gray-400 dark:text-gray-600">
+            Secured by Supabase · AES-256 encryption
           </p>
         </div>
       </div>

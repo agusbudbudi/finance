@@ -1,5 +1,6 @@
 import React from "react";
 import { Calendar } from "lucide-react";
+import { Select } from "./Select";
 
 interface MonthSelectorProps {
   value: string; // YYYY-MM
@@ -43,36 +44,26 @@ export const MonthSelector: React.FC<MonthSelectorProps> = ({
 
   return (
     <div
-      className={`flex items-center gap-3 bg-white dark:bg-white/5 backdrop-blur-md px-2 py-2 pr-4 rounded-xl border border-gray-200 dark:border-white/10 shadow-lg  shadow-black/5 ${className}`}
+      className={`flex h-11 items-center gap-0.5 rounded-lg border border-gray-200 bg-white py-1 pl-3 pr-1 dark:border-gray-800 dark:bg-gray-900 ${className}`}
     >
-      <div className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-900/20 flex items-center justify-center">
-        <Calendar className="w-4 h-4 text-primary-500" />
-      </div>
-      <div className="flex items-center gap-2">
-        <select
-          value={month}
-          onChange={(e) => handleMonthChange(parseInt(e.target.value))}
-          className="bg-transparent text-gray-900 dark:text-white font-black text-sm outline-none cursor-pointer hover:text-primary-500 transition-colors appearance-none"
-        >
-          {MONTH_NAMES.map((name, i) => (
-            <option key={name} value={i + 1} className="text-gray-900">
-              {name}
-            </option>
-          ))}
-        </select>
-        <div className="w-px h-4 bg-gray-200 dark:bg-white/10"></div>
-        <select
-          value={year}
-          onChange={(e) => handleYearChange(parseInt(e.target.value))}
-          className="bg-transparent text-gray-900 dark:text-white font-black text-sm outline-none cursor-pointer hover:text-primary-500 transition-colors appearance-none"
-        >
-          {YEARS.map((y) => (
-            <option key={y} value={y} className="text-gray-900">
-              {y}
-            </option>
-          ))}
-        </select>
-      </div>
+      <Calendar className="mr-0.5 h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
+      <Select
+        bare
+        aria-label="Month"
+        value={String(month)}
+        onChange={(v) => handleMonthChange(parseInt(v))}
+        options={MONTH_NAMES.map((name, i) => ({ value: String(i + 1), label: name }))}
+        searchable={false}
+      />
+      <div className="h-5 w-px bg-gray-200 dark:bg-gray-800" />
+      <Select
+        bare
+        aria-label="Year"
+        value={String(year)}
+        onChange={(v) => handleYearChange(parseInt(v))}
+        options={YEARS.map((y) => String(y))}
+        searchable={false}
+      />
     </div>
   );
 };

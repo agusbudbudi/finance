@@ -1,48 +1,59 @@
 import { useState } from "react";
-import { SimpleModeHeader } from "../components/simple-mode/SimpleModeHeader";
-import { TransactionTable } from "../components/simple-mode/TransactionTable";
+import { IncomeOverview } from "../components/simple-mode/IncomeOverview";
+import { TransactionList } from "../components/simple-mode/TransactionList";
 import { TransactionModal } from "../components/simple-mode/TransactionModal";
+import { StatementImportModal } from "../components/simple-mode/StatementImportModal";
 import { SimpleTransaction } from "../types/simpleTransaction";
 
 export const SimpleIncomePage = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
   const [editingTx, setEditingTx] = useState<SimpleTransaction | null>(null);
+  const [drawerMode, setDrawerMode] = useState<"view" | "edit">("edit");
+  const [isStatementOpen, setIsStatementOpen] = useState(false);
 
   const handleAddClick = () => {
+    setDrawerMode("edit");
     setEditingTx(null);
     setIsModalOpen(true);
   };
 
+  const handleViewClick = (tx: SimpleTransaction) => {
+    setDrawerMode("view");
+    setEditingTx(tx);
+    setIsModalOpen(true);
+  };
+
   const handleEditClick = (tx: SimpleTransaction) => {
+    setDrawerMode("edit");
     setEditingTx(tx);
     setIsModalOpen(true);
   };
 
   return (
-    <div className="max-w-full space-y-6 pb-28 md:pb-0">
-      <SimpleModeHeader 
-        type="income" 
-        onAddClick={handleAddClick} 
-        month={selectedMonth}
-        onMonthChange={setSelectedMonth}
-      />
-      
-      <TransactionTable 
-        type="income" 
-        month={selectedMonth} 
-        onEditClick={handleEditClick}
-      />
+    <div className="flex w-full items-start">
+      <div className="min-w-0 flex-1 space-y-5 pb-28 md:pb-0">
+        <IncomeOverview
+          month={selectedMonth}
+          onMonthChange={setSelectedMonth}
+          onAddClick={handleAddClick}
+          onImportClick={() => setIsStatementOpen(true)}
+        />
+        <TransactionList type="income" month={selectedMonth} onEditClick={handleEditClick} onViewClick={handleViewClick} />
+      </div>
 
-      <TransactionModal 
-        isOpen={isModalOpen} 
+      <TransactionModal
+        isOpen={isModalOpen}
         onClose={() => {
           setIsModalOpen(false);
           setEditingTx(null);
-        }} 
+        }}
         type="income"
         initialData={editingTx}
+        asDrawer
+        mode={drawerMode}
       />
+      <StatementImportModal isOpen={isStatementOpen} onClose={() => setIsStatementOpen(false)} />
     </div>
   );
 };

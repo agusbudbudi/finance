@@ -1,4 +1,7 @@
 import React, { useState } from "react";
+import { AuthBrandPanel, AuthMobileBrand } from "./AuthBrandPanel";
+import { DashboardIllustration } from "./AuthIllustrations";
+import { PasswordRevealButton } from "./PasswordRevealButton";
 import { supabase } from "../../services/supabase/supabaseClient";
 import {
   LogIn,
@@ -22,6 +25,7 @@ export const AuthScreen: React.FC = () => {
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -54,126 +58,85 @@ export const AuthScreen: React.FC = () => {
     }
   };
 
+  const inputClass =
+    "h-11 w-full rounded-lg border border-gray-200 bg-white pl-10 pr-3 text-sm text-gray-900 outline-none transition-colors placeholder:text-gray-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/15 dark:border-gray-800 dark:bg-gray-900 dark:text-white";
+
   return (
-    <div className="fixed inset-0 flex items-stretch z-[9999] overflow-hidden">
-      {/* Left panel — brand / decorative */}
-      <div className="hidden lg:flex lg:w-1/2 relative bg-gradient-to-br from-primary-600 via-primary-500 to-indigo-600 flex-col items-center justify-center p-12 overflow-hidden">
-        {/* Decorative blobs */}
-        <div className="absolute -top-32 -left-32 w-96 h-96 bg-white/10 rounded-full blur-3xl" />
-        <div className="absolute -bottom-48 -right-24 w-[28rem] h-[28rem] bg-indigo-800/30 rounded-full blur-3xl" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[32rem] h-[32rem] bg-primary-400/10 rounded-full blur-3xl" />
-
-        <div className="relative z-10 text-white text-center space-y-12 max-w-sm">
-          {/* Logo mark */}
-          <div className="space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-white/20 flex items-center justify-center mx-auto backdrop-blur-md border border-white/20 shadow-xl">
-              <TrendingUp className="w-8 h-8 text-white" />
-            </div>
-            <h1 className="text-4xl font-black tracking-tight leading-tight">
-              FinanceOS
-            </h1>
-            <p className="text-blue-100/80 font-medium leading-relaxed">
-              Your complete personal finance system. Private, encrypted, and
-              always in sync.
-            </p>
-          </div>
-
-          {/* Feature list */}
-          <div className="space-y-4 text-left">
-            {FEATURES.map(({ icon: Icon, label }) => (
-              <div key={label} className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0 border border-white/20">
-                  <Icon className="w-5 h-5 text-white" />
-                </div>
-                <span className="text-white/90 font-semibold text-sm">{label}</span>
-              </div>
-            ))}
-          </div>
-
-          {/* Bottom tagline */}
-          <p className="text-[11px] text-blue-200/60 font-medium uppercase tracking-widest">
-            Secure · Private · Always Yours
-          </p>
-        </div>
-      </div>
+    <div className="fixed inset-0 z-[9999] flex items-stretch overflow-y-auto bg-white dark:bg-gray-950">
+      <AuthBrandPanel
+        headline="Your money, reconciled every month."
+        description="A private personal finance system. Encrypted, and always in sync across your devices."
+        features={FEATURES}
+        illustration={<DashboardIllustration />}
+      />
 
       {/* Right panel — form */}
-      <div className="flex-1 flex items-center justify-center bg-gray-50 dark:bg-gray-950 p-6">
-        <div className="w-full max-w-md space-y-8">
-          {/* Mobile logo */}
-          <div className="flex items-center gap-3 lg:hidden">
-            <div className="w-10 h-10 rounded-xl bg-primary-500 flex items-center justify-center shadow-lg shadow-primary-500/30">
-              <TrendingUp className="w-5 h-5 text-white" />
-            </div>
-            <span className="text-xl font-black text-gray-900 dark:text-white tracking-tight">
-              FinanceOS
-            </span>
-          </div>
+      <div className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
+        <div className="w-full max-w-sm space-y-7">
+          <AuthMobileBrand />
 
-          {/* Header */}
           <div className="space-y-1.5">
-            <h2 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight">
-              {isLogin ? "Welcome back" : "Create account"}
+            <h2 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
+              {isLogin ? "Welcome back" : "Create your account"}
             </h2>
-            <p className="text-gray-500 dark:text-gray-400 font-medium">
-              {isLogin
-                ? "Sign in to access your secure financial vault."
-                : "Start managing your finances securely today."}
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              {isLogin ? "Sign in to continue to Fidom." : "Start managing your finances securely."}
             </p>
           </div>
 
-          {/* Alerts */}
           {error && (
-            <div className="bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-900/30 p-4 rounded-xl flex items-start gap-3 text-red-700 dark:text-red-400 text-sm">
-              <AlertCircle className="shrink-0 mt-0.5" size={16} />
+            <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900/40 dark:bg-rose-950 dark:text-rose-400">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <p>{error}</p>
             </div>
           )}
           {message && (
-            <div className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-900/30 p-4 rounded-xl flex items-start gap-3 text-emerald-700 dark:text-emerald-400 text-sm">
-              <CheckCircle2 className="shrink-0 mt-0.5" size={16} />
+            <div role="status" className="flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700 dark:border-emerald-900/40 dark:bg-emerald-950 dark:text-emerald-400">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <p>{message}</p>
             </div>
           )}
 
-          {/* Form */}
-          <form onSubmit={handleAuth} className="space-y-5">
-            <div className="space-y-2">
-              <label className="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1">
-                Email Address
+          <form onSubmit={handleAuth} className="space-y-4">
+            <div>
+              <label htmlFor="auth-email" className="mb-1.5 block text-xs font-medium text-gray-500 dark:text-gray-400">
+                Email
               </label>
               <div className="relative">
-                <Mail
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
-                  size={18}
-                />
+                <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                 <input
+                  id="auth-email"
                   type="email"
+                  autoComplete="email"
                   required
                   placeholder="name@example.com"
-                  className="w-full pl-12 pr-4 py-3.5 rounded-xl border-2 border-gray-100 dark:border-white/10 bg-white dark:bg-white/5 dark:text-white focus:border-primary-500 focus:ring-0 outline-none transition-all font-medium"
+                  className={inputClass}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </div>
             </div>
 
-            <div className="space-y-2">
-              <label className="text-sm font-bold text-gray-700 dark:text-gray-300 ml-1">
+            <div>
+              <label htmlFor="auth-password" className="mb-1.5 block text-xs font-medium text-gray-500 dark:text-gray-400">
                 Password
               </label>
               <div className="relative">
-                <Lock
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
-                  size={18}
-                />
+                <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                 <input
-                  type="password"
+                  id="auth-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete={isLogin ? "current-password" : "new-password"}
                   required
                   placeholder="••••••••"
-                  className="w-full pl-12 pr-4 py-3.5 rounded-xl border-2 border-gray-100 dark:border-white/10 bg-white dark:bg-white/5 dark:text-white focus:border-primary-500 focus:ring-0 outline-none transition-all font-medium"
+                  className={inputClass.replace("pr-3", "pr-11")}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                />
+                <PasswordRevealButton
+                  visible={showPassword}
+                  onToggle={() => setShowPassword((v) => !v)}
+                  controls="auth-password"
                 />
               </div>
             </div>
@@ -181,37 +144,36 @@ export const AuthScreen: React.FC = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-4 bg-primary-500 hover:bg-primary-600 disabled:bg-primary-300 text-white rounded-xl font-black text-sm shadow-xl shadow-primary-500/25 transition-all flex items-center justify-center gap-2 active:scale-[0.98] mt-2"
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary-500 text-sm font-semibold text-white transition-colors hover:bg-primary-600 disabled:bg-primary-300"
             >
               {loading ? (
-                <Loader2 className="animate-spin" size={20} />
+                <Loader2 className="h-4 w-4 animate-spin" />
               ) : isLogin ? (
-                <LogIn size={18} />
+                <LogIn className="h-4 w-4" />
               ) : (
-                <UserPlus size={18} />
+                <UserPlus className="h-4 w-4" />
               )}
-              {loading ? "Please wait..." : isLogin ? "Sign In" : "Create Account"}
+              {loading ? "Please wait…" : isLogin ? "Sign in" : "Create account"}
             </button>
           </form>
 
-          {/* Toggle */}
-          <div className="text-center pt-2">
+          <p className="text-center text-sm text-gray-500 dark:text-gray-400">
+            {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
             <button
+              type="button"
               onClick={() => {
                 setIsLogin(!isLogin);
                 setError(null);
                 setMessage(null);
               }}
-              className="text-primary-500 hover:text-primary-600 font-bold text-sm transition-colors"
+              className="font-semibold text-primary-500 hover:text-primary-600"
             >
-              {isLogin
-                ? "Don't have an account? Sign Up →"
-                : "Already have an account? Sign In →"}
+              {isLogin ? "Sign up" : "Sign in"}
             </button>
-          </div>
+          </p>
 
-          <p className="text-center text-[11px] text-gray-400 dark:text-gray-600 font-medium">
-            Secured by Supabase · Encrypted Vault · v1.2
+          <p className="text-center text-[11px] text-gray-400 dark:text-gray-600">
+            Secured by Supabase · Encrypted vault
           </p>
         </div>
       </div>

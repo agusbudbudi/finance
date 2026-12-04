@@ -4,6 +4,7 @@ import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStor
 import { useSimpleModeConfig } from "../../hooks/useSimpleModeConfig";
 import { format, parseISO, endOfMonth } from "date-fns";
 import { SimpleTransaction } from "../../types/simpleTransaction";
+import { confirmDialog } from "../common/ConfirmDialog";
 
 interface TransactionTableProps {
   type?: "expense" | "income";
@@ -355,14 +356,12 @@ export const TransactionTable = ({ type, month, onEditClick }: TransactionTableP
                         </button>
                       )}
                       <button
-                        onClick={() => {
-                          if (
-                            confirm(
-                              `Are you sure you want to delete this ${tx.type}?`,
-                            )
-                          ) {
-                            deleteTransaction(tx.id);
-                          }
+                        onClick={async () => {
+                          const ok = await confirmDialog({
+                            title: `Delete this ${tx.type}?`,
+                            description: "This action can't be undone.",
+                          });
+                          if (ok) deleteTransaction(tx.id);
                         }}
                         className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"
                         title="Delete transaction"

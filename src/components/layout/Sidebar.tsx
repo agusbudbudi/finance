@@ -6,19 +6,33 @@ import {
   TrendingUp,
   Briefcase,
   Wallet,
-  Settings,
-  HelpCircle,
-  ChevronRight,
-  LogOut,
+  ChevronLeft,
+  X,
   ShieldCheck,
   Receipt,
   Zap,
   PieChart,
   Target,
+  LucideIcon,
 } from "lucide-react";
-import { useAuthStore } from "../../stores/useAuthStore";
+import { useUIStore } from "../../stores/useUIStore";
+import { useEffect, useState } from "react";
 
-const navigation = [
+const DESKTOP_QUERY = "(min-width: 1024px)"; // Tailwind lg
+const useIsDesktop = () => {
+  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia(DESKTOP_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(DESKTOP_QUERY);
+    const onChange = () => setIsDesktop(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return isDesktop;
+};
+
+type NavItem = { name: string; to: string; icon: LucideIcon };
+
+const fullNavigation: NavItem[] = [
   { name: "Overview", to: "/dashboard", icon: LayoutDashboard },
   { name: "Liquid Assets", to: "/buckets", icon: Wallet },
   { name: "Credit System", to: "/credit-card", icon: CardIcon },
@@ -29,337 +43,146 @@ const navigation = [
   { name: "Wealth Growth", to: "/investment", icon: TrendingUp },
 ];
 
-import { useUIStore } from "../../stores/useUIStore";
+const simpleNavigation: NavItem[] = [
+  { name: "Expenses", to: "/simple", icon: Receipt },
+  { name: "Income", to: "/simple/income", icon: Briefcase },
+  { name: "Summary", to: "/simple/summary", icon: PieChart },
+  { name: "Budget Planner", to: "/simple/budget", icon: Target },
+];
 
 export const Sidebar = () => {
   const navigate = useNavigate();
-  const {
-    isSidebarOpen,
-    isSidebarCollapsed,
-    toggleSidebarCollapse,
-    isSimpleMode,
-    toggleSimpleMode,
-  } = useUIStore();
+  const { isSidebarOpen, isSidebarCollapsed, toggleSidebarCollapse, setSidebarOpen, isSimpleMode, toggleSimpleMode } =
+    useUIStore();
+  // "Collapsed" is a desktop preference; the mobile drawer always shows full labels.
+  const isDesktop = useIsDesktop();
+  const collapsed = isSidebarCollapsed && isDesktop;
 
   const handleToggleMode = () => {
     toggleSimpleMode();
-    // After toggling, the redirect logic in App.tsx will ensure we end up in the right place.
-    // Forcing a slight delay or explicit navigation here can also help.
-    if (!isSimpleMode) {
-      navigate("/simple");
-    } else {
-      navigate("/dashboard");
-    }
+    navigate(isSimpleMode ? "/dashboard" : "/simple");
   };
 
-  return (
-    <div
-      className={`
-      fixed inset-y-0 left-0 z-50 lg:static lg:flex flex-col bg-white dark:bg-gray-950 border-r border-gray-100 dark:border-gray-900 transition-all duration-300 ease-in-out
-      ${isSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
-      ${isSidebarCollapsed ? "w-20" : "w-64"}
-    `}
-    >
-      {/* Brand Section */}
-      <div className="flex items-center justify-between px-4 py-3 relative h-[72px]">
-        <div className="flex items-center gap-2.5">
-          <img
-            src="/finance-logo.png"
-            alt="Finance Logo"
-            className="h-8 w-8 object-contain shrink-0"
-          />
-          <div
-            className={`flex flex-col overflow-hidden transition-all duration-300 ${isSidebarCollapsed ? "w-0 opacity-0" : "w-auto opacity-100"}`}
-          >
-            <h1 className="text-lg font-black text-gray-900 dark:text-white tracking-tighter leading-none whitespace-nowrap">
-              FINANCE<span className="text-primary-500">.</span>
-            </h1>
-            <p className="text-[9px] font-black text-gray-400 uppercase tracking-wider leading-none mt-1 whitespace-nowrap">
-              Personal System
-            </p>
-          </div>
-        </div>
+  const items = isSimpleMode ? simpleNavigation : fullNavigation;
 
-        {/* Collapse Toggle (Desktop only) */}
+  const rowClass = (active: boolean, tone: "default" | "danger" = "default") =>
+    `group flex w-full items-center rounded-lg text-sm transition-colors ${
+      collapsed ? "h-10 w-10 justify-center mx-auto" : "h-10 gap-3 px-3"
+    } ${
+      active
+        ? "bg-primary-50 font-semibold text-primary-600 dark:bg-primary-900/30 dark:text-primary-300"
+        : tone === "danger"
+          ? "font-medium text-gray-500 hover:bg-rose-50 hover:text-rose-600 dark:text-gray-400 dark:hover:bg-rose-900/20"
+          : "font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
+    }`;
+
+  return (
+    <aside
+      className={`fixed inset-y-0 left-0 z-[60] flex w-full flex-col border-r border-gray-100 bg-white transition-all duration-300 ease-in-out lg:static lg:z-auto dark:border-gray-800 dark:bg-gray-900
+      ${isSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
+      ${collapsed ? "lg:w-[72px]" : "lg:w-60"}`}
+    >
+      {/* Brand */}
+      <div className={`relative flex h-14 shrink-0 items-center ${collapsed ? "justify-center px-3" : "px-4"}`}>
+        <div className="flex items-center gap-2.5">
+          <img src="/finance-logo.png" alt="Fidom" className="h-7 w-7 shrink-0 object-contain" />
+          {!collapsed && (
+            <div className="flex flex-col leading-none">
+              <span className="whitespace-nowrap text-[15px] font-bold tracking-tight text-gray-900 dark:text-white">
+                Fidom
+              </span>
+              <span className="mt-0.5 whitespace-nowrap text-[11px] text-gray-400">Personal system</span>
+            </div>
+          )}
+        </div>
         <button
-          onClick={toggleSidebarCollapse}
-          className="hidden lg:flex absolute -right-3 top-5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-1 text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors z-10"
+          type="button"
+          onClick={() => setSidebarOpen(false)}
+          aria-label="Close menu"
+          className="ml-auto flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 lg:hidden dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
         >
-          <ChevronRight
-            className={`w-4 h-4 transition-transform duration-300 ${isSidebarCollapsed ? "" : "rotate-180"}`}
-          />
+          <X className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          onClick={toggleSidebarCollapse}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className="absolute -right-3 top-4 z-10 hidden h-6 w-6 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-400 hover:text-gray-900 lg:flex dark:border-gray-700 dark:bg-gray-900 dark:hover:text-white"
+        >
+          <ChevronLeft className={`h-3.5 w-3.5 transition-transform ${collapsed ? "rotate-180" : ""}`} />
         </button>
       </div>
 
-      {/* Main Navigation */}
-      <nav
-        className={`flex-1 space-y-1 mt-2 transition-all duration-300 ${isSidebarCollapsed ? "px-3" : "px-4"}`}
-      >
-        {!isSidebarCollapsed && (
-          <p className="px-3 text-[9px] font-black text-gray-400 uppercase tracking-[0.2em] mb-4">
-            Main Menu
-          </p>
+      {/* Main navigation */}
+      <nav aria-label="Main" className={`flex-1 overflow-y-auto pt-3 ${collapsed ? "px-2" : "px-3"}`}>
+        {!collapsed && (
+          <p className="mb-2 px-3 text-[11px] font-medium text-gray-400">{isSimpleMode ? "Simple mode" : "Menu"}</p>
         )}
-        {navigation
-          .filter((item) => !isSimpleMode || item.name === "Transactions")
-          .map((item) => {
-            const path =
-              isSimpleMode && item.name === "Transactions"
-                ? "/simple"
-                : item.to;
-            return (
+        <ul className="flex flex-col gap-0.5">
+          {items.map((item) => (
+            <li key={item.to}>
               <NavLink
-                key={item.name}
-                to={path}
-                end={path === "/simple" || path === "/dashboard"}
-                className={({ isActive }) =>
-                  `group flex items-center justify-between transition-all duration-300 ${
-                    isSidebarCollapsed
-                      ? "p-2 justify-center rounded-lg mx-auto my-1"
-                      : "px-3 py-3 rounded-xl border-2 my-1"
-                  } ${
-                    isActive
-                      ? isSidebarCollapsed
-                        ? "bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400"
-                        : "bg-primary-500 border-primary-500 text-white shadow-lg shadow-primary-500/20"
-                      : isSidebarCollapsed
-                        ? "text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white"
-                        : "text-gray-500 border-transparent hover:bg-gray-50 dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white"
-                  }`
-                }
-                title={isSidebarCollapsed ? item.name : undefined}
+                to={item.to}
+                end={item.to === "/simple" || item.to === "/dashboard"}
+                title={collapsed ? item.name : undefined}
+                className={({ isActive }) => rowClass(isActive)}
               >
-                <div
-                  className={`flex items-center ${isSidebarCollapsed ? "justify-center w-8 h-8 rounded-lg transition-colors group-hover:bg-white dark:group-hover:bg-gray-800" : "gap-3"}`}
-                >
-                  <item.icon
-                    className={`transition-transform duration-300 group-hover:scale-110 ${isSidebarCollapsed ? "w-5 h-5" : "w-4 h-4"}`}
-                  />
-                  {!isSidebarCollapsed && (
-                    <span className="font-bold text-sm tracking-tight whitespace-nowrap overflow-hidden">
-                      {item.name}
-                    </span>
-                  )}
-                </div>
+                <item.icon className="h-[18px] w-[18px] shrink-0" />
+                {!collapsed && <span className="truncate">{item.name}</span>}
               </NavLink>
-            );
-          })}
-        {isSimpleMode && (
-          <>
-            <NavLink
-              to="/simple/income"
-              className={({ isActive }) =>
-                `group flex items-center justify-between transition-all duration-300 ${
-                  isSidebarCollapsed
-                    ? "p-2 justify-center rounded-lg mx-auto my-1"
-                    : "px-3 py-3 rounded-xl border-2 my-1"
-                } ${
-                  isActive
-                    ? isSidebarCollapsed
-                      ? "bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400"
-                      : "bg-primary-500 border-primary-500 text-white shadow-lg shadow-primary-500/20"
-                    : isSidebarCollapsed
-                      ? "text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white"
-                      : "text-gray-500 border-transparent hover:bg-gray-50 dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white"
-                }`
-              }
-              title={isSidebarCollapsed ? "Income" : undefined}
-            >
-              <div
-                className={`flex items-center ${isSidebarCollapsed ? "justify-center w-8 h-8 rounded-lg transition-colors group-hover:bg-white dark:group-hover:bg-gray-800" : "gap-3"}`}
-              >
-                <Briefcase
-                  className={`transition-transform duration-300 group-hover:scale-110 ${isSidebarCollapsed ? "w-5 h-5" : "w-4 h-4"}`}
-                />
-                {!isSidebarCollapsed && (
-                  <span className="font-bold text-sm tracking-tight whitespace-nowrap overflow-hidden">
-                    Income
-                  </span>
-                )}
-              </div>
-            </NavLink>
-            <NavLink
-              to="/simple/summary"
-              className={({ isActive }) =>
-                `group flex items-center justify-between transition-all duration-300 ${
-                  isSidebarCollapsed
-                    ? "p-2 justify-center rounded-lg mx-auto my-1"
-                    : "px-3 py-3 rounded-xl border-2 my-1"
-                } ${
-                  isActive
-                    ? isSidebarCollapsed
-                      ? "bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400"
-                      : "bg-primary-500 border-primary-500 text-white shadow-lg shadow-primary-500/20"
-                    : isSidebarCollapsed
-                      ? "text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white"
-                      : "text-gray-500 border-transparent hover:bg-gray-50 dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white"
-                }`
-              }
-              title={isSidebarCollapsed ? "Summary" : undefined}
-            >
-              <div
-                className={`flex items-center ${isSidebarCollapsed ? "justify-center w-8 h-8 rounded-lg transition-colors group-hover:bg-white dark:group-hover:bg-gray-800" : "gap-3"}`}
-              >
-                <PieChart
-                  className={`transition-transform duration-300 group-hover:scale-110 ${isSidebarCollapsed ? "w-5 h-5" : "w-4 h-4"}`}
-                />
-                {!isSidebarCollapsed && (
-                  <span className="font-bold text-sm tracking-tight whitespace-nowrap overflow-hidden">
-                    Summary
-                  </span>
-                )}
-              </div>
-            </NavLink>
-            <NavLink
-              to="/simple/budget"
-              className={({ isActive }) =>
-                `group flex items-center justify-between transition-all duration-300 ${
-                  isSidebarCollapsed
-                    ? "p-2 justify-center rounded-lg mx-auto my-1"
-                    : "px-3 py-3 rounded-xl border-2 my-1"
-                } ${
-                  isActive
-                    ? isSidebarCollapsed
-                      ? "bg-violet-50 text-violet-600 dark:bg-violet-900/20 dark:text-violet-400"
-                      : "bg-violet-500 border-violet-500 text-white shadow-lg shadow-violet-500/20"
-                    : isSidebarCollapsed
-                      ? "text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white"
-                      : "text-gray-500 border-transparent hover:bg-gray-50 dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white"
-                }`
-              }
-              title={isSidebarCollapsed ? "Budget Planner" : undefined}
-            >
-              <div
-                className={`flex items-center ${isSidebarCollapsed ? "justify-center w-8 h-8 rounded-lg transition-colors group-hover:bg-white dark:group-hover:bg-gray-800" : "gap-3"}`}
-              >
-                <Target
-                  className={`transition-transform duration-300 group-hover:scale-110 ${isSidebarCollapsed ? "w-5 h-5" : "w-4 h-4"}`}
-                />
-                {!isSidebarCollapsed && (
-                  <span className="font-bold text-sm tracking-tight whitespace-nowrap overflow-hidden">
-                    Budget Planner
-                  </span>
-                )}
-              </div>
-            </NavLink>
-          </>
-        )}
+            </li>
+          ))}
+        </ul>
       </nav>
 
-      {/* Secondary Actions & Premium Banner */}
-      <div
-        className={`p-4 space-y-4 transition-all duration-300 ${isSidebarCollapsed ? "px-3" : "px-4"}`}
-      >
-        {!isSidebarCollapsed && (
-          <div className="bg-primary-50 dark:bg-primary-900/10 rounded-xl p-4 border border-primary-100 dark:border-primary-900/20">
-            <div className="flex items-center gap-2 mb-2">
-              <div className="w-7 h-7 rounded-xl bg-primary-500 flex items-center justify-center text-white shadow-sm">
-                <ShieldCheck className="w-3.5 h-3.5" />
-              </div>
-              <span className="text-[10px] font-black text-primary-900 dark:text-primary-100 uppercase tracking-tight">
-                Sync Active
-              </span>
+      {/* Footer */}
+      <div className={`flex shrink-0 flex-col gap-2 border-t border-gray-100 py-3 dark:border-gray-800 ${collapsed ? "px-2" : "px-3"}`}>
+        {!collapsed ? (
+          <div className="flex items-start gap-2.5 rounded-lg bg-gray-50 px-3 py-2.5 dark:bg-gray-800/60">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-gray-900 dark:text-white">Sync active</p>
+              <p className="text-[11px] leading-snug text-gray-500 dark:text-gray-400">
+                Data is end-to-end encrypted and synced to the cloud.
+              </p>
             </div>
-            <p className="text-[9px] text-primary-700/70 dark:text-primary-300/50 font-medium leading-relaxed">
-              Your data is E2E encrypted and securely synced to the cloud.
-            </p>
+          </div>
+        ) : (
+          <div className="flex h-10 w-10 items-center justify-center mx-auto" title="Sync active — end-to-end encrypted">
+            <ShieldCheck className="h-[18px] w-[18px] text-emerald-500" />
           </div>
         )}
 
-        <div className="space-y-1">
+        <div className="flex flex-col gap-0.5">
           <button
+            type="button"
+            role="switch"
+            aria-checked={isSimpleMode}
             onClick={handleToggleMode}
-            className={`w-full flex items-center transition-all duration-300 font-bold text-sm group ${
-              isSidebarCollapsed
-                ? "p-2 justify-center rounded-lg mx-auto my-1"
-                : "gap-3 px-3 py-2.5 rounded-xl border-2 my-1"
-            } ${
-              isSidebarCollapsed
-                ? isSimpleMode
-                  ? "bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400"
-                  : "text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900"
-                : "text-gray-500 border-transparent hover:bg-gray-50 dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white"
-            }`}
-            title={isSidebarCollapsed ? "Toggle Simple Mode" : undefined}
+            title={collapsed ? `Simple mode: ${isSimpleMode ? "on" : "off"}` : undefined}
+            className={rowClass(false)}
           >
-            <div
-              className={`flex items-center ${isSidebarCollapsed ? "justify-center w-8 h-8 rounded-lg transition-colors group-hover:bg-white dark:group-hover:bg-gray-800" : ""}`}
-            >
-              <Zap
-                className={`transition-transform duration-300 ${isSidebarCollapsed ? "w-5 h-5" : "w-4 h-4"} ${isSimpleMode ? "text-amber-500 fill-amber-500" : ""}`}
-              />
-            </div>
-            {!isSidebarCollapsed && (
-              <div className="flex items-center justify-between flex-1">
-                <span className="whitespace-nowrap overflow-hidden">
-                  Simple Mode
-                </span>
+            <Zap className={`h-[18px] w-[18px] shrink-0 ${isSimpleMode ? "fill-amber-400 text-amber-500" : ""}`} />
+            {!collapsed && (
+              <>
+                <span className="flex-1 text-left">Simple mode</span>
                 <span
-                  className={`text-[9px] px-2 py-0.5 rounded-lg font-black uppercase tracking-tight transition-all ${
-                    isSimpleMode
-                      ? "bg-amber-500 text-white shadow-sm shadow-amber-500/20"
-                      : "bg-gray-100 text-gray-400 dark:bg-gray-800"
+                  className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
+                    isSimpleMode ? "bg-primary-500" : "bg-gray-200 dark:bg-gray-700"
                   }`}
+                  aria-hidden="true"
                 >
-                  {isSimpleMode ? "ON" : "OFF"}
+                  <span
+                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${
+                      isSimpleMode ? "left-[18px]" : "left-0.5"
+                    }`}
+                  />
                 </span>
-              </div>
-            )}
-          </button>
-          <NavLink
-            to="/settings"
-            className={({ isActive }) =>
-              `w-full flex items-center transition-all duration-300 font-bold text-sm ${
-                isSidebarCollapsed
-                  ? "p-2 justify-center rounded-lg mx-auto my-1"
-                  : "gap-3 px-3 py-2.5 rounded-xl border-2 my-1"
-              } ${
-                isActive
-                  ? isSidebarCollapsed
-                    ? "bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400"
-                    : "bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-white border-transparent"
-                  : isSidebarCollapsed
-                    ? "text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white"
-                    : "text-gray-400 border-transparent hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-900"
-              }`
-            }
-            title={isSidebarCollapsed ? "Settings" : undefined}
-          >
-            <div
-              className={`flex items-center ${isSidebarCollapsed ? "justify-center w-8 h-8 rounded-lg transition-colors group-hover:bg-white dark:group-hover:bg-gray-800" : ""}`}
-            >
-              <Settings
-                className={`transition-transform duration-300 ${isSidebarCollapsed ? "w-5 h-5" : "w-4 h-4"}`}
-              />
-            </div>
-            {!isSidebarCollapsed && (
-              <span className="whitespace-nowrap overflow-hidden">
-                Settings
-              </span>
-            )}
-          </NavLink>
-          <button
-            onClick={() => useAuthStore.getState().signOut()}
-            className={`w-full flex items-center transition-all duration-300 font-bold text-sm group ${
-              isSidebarCollapsed
-                ? "p-2 justify-center rounded-xl mx-auto my-1 text-gray-400 hover:bg-red-50 dark:hover:bg-red-900/10 hover:text-red-500"
-                : "gap-3 px-3 py-2.5 rounded-xl border-2 border-transparent text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/10 my-1"
-            }`}
-            title={isSidebarCollapsed ? "Logout" : undefined}
-          >
-            <div
-              className={`flex items-center ${isSidebarCollapsed ? "justify-center w-8 h-8 rounded-lg transition-colors group-hover:bg-white dark:group-hover:bg-gray-800" : ""}`}
-            >
-              <LogOut
-                className={`transition-transform duration-300 ${isSidebarCollapsed ? "w-5 h-5" : "w-4 h-4"}`}
-              />
-            </div>
-            {!isSidebarCollapsed && (
-              <span className="whitespace-nowrap overflow-hidden">Logout</span>
+              </>
             )}
           </button>
         </div>
       </div>
-    </div>
+    </aside>
   );
 };
