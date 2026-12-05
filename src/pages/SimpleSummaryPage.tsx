@@ -19,6 +19,7 @@ import { EmptyState } from "../components/common/EmptyState";
 import { PageHeader } from "../components/common/layout";
 import { SegmentedControl } from "../components/common/SegmentedControl";
 import { plural } from "../utils/plural";
+import { CreditCardArt, IncomeArt, SavingsArt, SpendingArt } from "../components/dashboard/HeroArt";
 
 type Tab = "overview" | "income" | "spending" | "cc";
 type Row = [string, number];
@@ -121,12 +122,14 @@ export const SimpleSummaryPage = () => {
       >
         <Stat
           label={`Income in ${monthName}`}
+          art={<IncomeArt size={44} />}
           value={rp(s.totalPureIncome)}
           valueClass="text-emerald-600 dark:text-emerald-400"
           lines={[`Gross ${rp(s.totalIncome)}`, `${plural(s.incomes.length, "entry", "entries")} · incl. ${plural(s.switchingIn.length, "reimbursement")}`]}
         />
         <Stat
           label={`Spending in ${monthName}`}
+          art={<SpendingArt size={44} />}
           value={rp(s.totalPureExpense)}
           lines={[
             `${rp(Math.round(s.totalPureExpense / 30))}/day avg · Gross ${rp(s.totalExpense)}`,
@@ -135,6 +138,7 @@ export const SimpleSummaryPage = () => {
         />
         <Stat
           label="Left over"
+          art={<SavingsArt size={44} />}
           value={`${s.leftOver < 0 ? "− " : ""}${rp(Math.abs(s.leftOver))}`}
           valueClass={s.leftOver < 0 ? "text-rose-600 dark:text-rose-400" : "text-gray-900 dark:text-white"}
           lines={[
@@ -144,6 +148,7 @@ export const SimpleSummaryPage = () => {
         />
         <Stat
           label="Credit card usage"
+          art={<CreditCardArt size={44} />}
           value={rp(s.totalCCExpense)}
           valueClass="text-purple-600 dark:text-purple-400"
           lines={[`Pure ${rp(s.totalPureCCExpense)}`, "Total spending placed on credit cards this month."]}
@@ -261,21 +266,26 @@ const Stat = ({
   label,
   value,
   lines,
+  art,
   valueClass = "text-gray-900 dark:text-white",
 }: {
   label: string;
   value: string;
   lines: string[];
+  art: ReactNode;
   valueClass?: string;
 }) => (
-  <div className="flex flex-col gap-1 p-5">
-    <span className="text-sm font-medium text-gray-500 dark:text-gray-400">{label}</span>
-    <span className={`text-2xl font-bold tracking-tight ${valueClass}`}>{value}</span>
-    {lines.map((l) => (
-      <span key={l} className="text-xs text-gray-500 dark:text-gray-400">
-        {l}
-      </span>
-    ))}
+  <div className="flex items-start gap-3.5 p-5">
+    {art}
+    <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <span className="text-sm font-medium text-gray-500 dark:text-gray-400">{label}</span>
+      <span className={`truncate text-2xl font-bold tracking-tight tabular-nums ${valueClass}`}>{value}</span>
+      {lines.map((l) => (
+        <span key={l} className="text-xs text-gray-500 dark:text-gray-400">
+          {l}
+        </span>
+      ))}
+    </div>
   </div>
 );
 

@@ -52,3 +52,45 @@ export const SpendingArt = ({ size = 56 }: { size?: number }) => (
     <circle className="fill-none stroke-amber-600/70 dark:stroke-amber-500/70" strokeWidth="1.4" cx="47" cy="45" r="3.6" />
   </Frame>
 );
+
+/** Coins dropping into an open tray: "money coming in". */
+export const IncomeArt = ({ size = 56 }: { size?: number }) => (
+  <Frame size={size}>
+    <path className={`${soft.replace("fill", "stroke")} fill-none`} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" d="M32 10v14m-6-6 6 6 6-6" />
+    <circle className={coinEdge} cx="24.5" cy="30.5" r="5.5" />
+    <circle className={coin} cx="24" cy="30" r="5" />
+    <circle className={coinEdge} cx="40.5" cy="27.5" r="5.5" />
+    <circle className={coin} cx="40" cy="27" r="5" />
+    <path className={main} d="M10 34h11l3 5h16l3-5h11v12a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z" />
+    <path className={`${knock} fill-none`} strokeOpacity=".5" strokeWidth="1.8" strokeLinecap="round" d="M16 45h10" />
+  </Frame>
+);
+
+/** Piggy bank with a coin going in: "money kept". */
+export const SavingsArt = ({ size = 56 }: { size?: number }) => (
+  <Frame size={size}>
+    <circle className={coinEdge} cx="30.5" cy="12.5" r="5.5" />
+    <circle className={coin} cx="30" cy="12" r="5" />
+    <path className={`${soft.replace("fill", "stroke")} fill-none`} strokeWidth="2" strokeLinecap="round" d="M13 33c-3.5 0-4.5-3-2-4.5" />
+    <rect className={main} x="18" y="42" width="6" height="8" rx="2" />
+    <rect className={main} x="35" y="42" width="6" height="8" rx="2" />
+    <path className={main} d="M23 23.5 27.5 17l3.5 6.5z" />
+    <ellipse className={main} cx="30" cy="34" rx="17" ry="12.5" />
+    <rect className={main} x="43" y="29" width="9" height="9" rx="3.5" />
+    <circle className="fill-white/80 dark:fill-gray-900/70" cx="46.5" cy="33.5" r="1.1" />
+    <circle className="fill-white/80 dark:fill-gray-900/70" cx="49.5" cy="33.5" r="1.1" />
+    <circle className="fill-white dark:fill-gray-900" cx="39" cy="29.5" r="1.7" />
+    <rect className="fill-white/80 dark:fill-gray-900/70" x="25" y="22.6" width="10" height="2.4" rx="1.2" />
+  </Frame>
+);
+
+/** Two stacked cards: "spending on credit". */
+export const CreditCardArt = ({ size = 56 }: { size?: number }) => (
+  <Frame size={size}>
+    <rect className={soft} x="18" y="13" width="34" height="23" rx="4" transform="rotate(8 35 24)" />
+    <rect className={main} x="10" y="22" width="36" height="25" rx="4" />
+    <rect className="fill-gray-900/25 dark:fill-black/30" x="10" y="28" width="36" height="5" />
+    <rect className={coin} x="15" y="37" width="7" height="5" rx="1.2" />
+    <path className={`${knock} fill-none`} strokeOpacity=".7" strokeWidth="1.8" strokeLinecap="round" d="M28 41h12" />
+  </Frame>
+);
