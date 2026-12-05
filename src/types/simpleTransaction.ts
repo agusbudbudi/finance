@@ -36,9 +36,12 @@ export interface SimpleTransactionFilters {
 export interface SimpleTransactionStore {
   transactions: SimpleTransaction[];
   filters: SimpleTransactionFilters;
-  addTransaction: (tx: SimpleTransaction) => Promise<void>;
+  /** `cardId` (paid by card only): link to this card instead of looking it up by name. */
+  addTransaction: (tx: SimpleTransaction, opts?: { cardId?: string }) => Promise<void>;
   updateTransaction: (id: string, updates: Partial<SimpleTransaction>) => Promise<void>;
   deleteTransaction: (id: string) => Promise<void>;
+  /** A card was renamed: point transactions that used it at the new name (no balance effects). */
+  renameCardInTransactions: (cardId: string, oldName: string, newName: string) => Promise<void>;
   getTransactionsByMonth: (month: string) => SimpleTransaction[];
   getTransactionsByDate: (date: string) => SimpleTransaction[];
   setFilters: (filters: Partial<SimpleTransactionFilters>) => void;

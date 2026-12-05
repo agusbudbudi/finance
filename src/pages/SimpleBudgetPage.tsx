@@ -13,6 +13,7 @@ import { EmptyState, emptyPrimaryBtn } from "../components/common/EmptyState";
 import { DetailList, MobileActionBar, PageHeader } from "../components/common/layout";
 import { inputClass, labelClass } from "../components/common/form";
 import { Button, buttonClass, headerActionClass } from "../components/common/Button";
+import { RowActions } from "../components/common/RowActions";
 import { plural } from "../utils/plural";
 import { useUIStore } from "../stores/useUIStore";
 import { isNotCounted } from "../utils/simpleFlows";
@@ -558,14 +559,12 @@ const BudgetRow = ({
             {isOver ? `${rp(Math.abs(item.remaining))} over budget` : `${rp(item.remaining)} available`}
           </p>
         </div>
-        <div className="flex items-center md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-          <button type="button" onClick={(e) => { e.stopPropagation(); onEdit(); }} aria-label={`Edit ${item.name}`} className="p-1.5 text-gray-400 hover:text-primary-500">
-            <Edit2 className="h-4 w-4" />
-          </button>
-          <button type="button" onClick={(e) => { e.stopPropagation(); onDelete(); }} aria-label={`Delete ${item.name}`} className="p-1.5 text-gray-400 hover:text-rose-500">
-            <Trash2 className="h-4 w-4" />
-          </button>
-        </div>
+        <RowActions
+          onEdit={onEdit}
+          editLabel={`Edit ${item.name}`}
+          onDelete={onDelete}
+          deleteLabel={`Delete ${item.name}`}
+        />
       </div>
 
       <div className="flex items-start gap-3">

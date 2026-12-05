@@ -1,3 +1,4 @@
+import { addMonths, format, parseISO } from "date-fns";
 import {
   InvestmentProjection,
   InvestmentContribution,
@@ -5,36 +6,32 @@ import {
 
 export class InvestmentCalculator {
   /**
-   * Calculate investment projections
+   * Calculate investment projections using monthly compounding.
    */
   static calculateProjections(
     startMonth: string,
     monthlyContribution: number,
     annualReturn: number,
     months: number = 12,
+    initialPortfolio: number = 0,
   ): InvestmentProjection[] {
     const projections: InvestmentProjection[] = [];
     const monthlyReturn = annualReturn / 12;
 
-    let cumulativeValue = 0;
-    const start = new Date(startMonth + "-01");
+    let cumulativeValue = Math.max(0, initialPortfolio);
+    const start = parseISO(`${startMonth}-01`);
 
     for (let i = 0; i < months; i++) {
-      const currentMonth = new Date(start);
-      currentMonth.setMonth(start.getMonth() + i);
+      const monthStr = format(addMonths(start, i), "yyyy-MM");
 
-      // Add monthly contribution
+      // Add monthly contribution and apply monthly return
       cumulativeValue += monthlyContribution;
-
-      // Apply monthly return
       cumulativeValue *= 1 + monthlyReturn;
-
-      const monthStr = currentMonth.toISOString().slice(0, 7);
 
       projections.push({
         month: monthStr,
         contribution: monthlyContribution,
-        cumulativeContribution: monthlyContribution * (i + 1),
+        cumulativeContribution: Math.max(0, initialPortfolio) + monthlyContribution * (i + 1),
         estimatedValue: Math.round(cumulativeValue),
       });
     }

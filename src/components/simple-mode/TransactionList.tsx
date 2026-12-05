@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Edit2, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { ArrowRight, SlidersHorizontal, X } from "lucide-react";
 import { endOfMonth, format, isToday, isYesterday, parseISO } from "date-fns";
 import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStore";
 import { useSimpleModeConfig } from "../../hooks/useSimpleModeConfig";
@@ -16,6 +17,7 @@ import { FilterBar } from "../common/layout";
 import { SegmentedControl } from "../common/SegmentedControl";
 import { isNotCounted } from "../../utils/simpleFlows";
 import { LoadMore, useLoadMore } from "../common/LoadMore";
+import { RowActions } from "../common/RowActions";
 
 const rp = (n: number) => `Rp ${n.toLocaleString("id-ID")}`;
 
@@ -42,8 +44,23 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
   const { transactions, deleteTransaction, filters, setFilters, resetFilters, applyFilters } =
     useSimpleTransactionStore();
   const { config } = useSimpleModeConfig();
-  const [search, setSearch] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlQuery = searchParams.get("q") ?? "";
+  const [search, setSearch] = useState(urlQuery);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+
+  useEffect(() => {
+    if (urlQuery) setSearch(urlQuery);
+  }, [urlQuery]);
+
+  const handleSearchChange = (val: string) => {
+    setSearch(val);
+    if (searchParams.has("q")) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("q");
+      setSearchParams(next, { replace: true });
+    }
+  };
 
   const hasStoreFilters = Object.values(filters).some((v) => v !== "" && v !== null);
   const hasAnyFilter = hasStoreFilters || search.trim() !== "";
@@ -92,7 +109,10 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
   // Group loaded rows by day; day totals use every filtered tx of that day.
   const groups = useMemo(() => {
     const dayTotals = new Map<string, number>();
-    filtered.forEach((t) => dayTotals.set(t.date, (dayTotals.get(t.date) || 0) + t.amount));
+    // Day subtotal = what counts (rows marked "Not counted" stay listed but aren't added).
+    filtered.forEach((t) => {
+      if (!isNotCounted(t)) dayTotals.set(t.date, (dayTotals.get(t.date) || 0) + t.amount);
+    });
     const out: { date: string; total: number; rows: SimpleTransaction[] }[] = [];
     pageItems.forEach((t) => {
       const last = out[out.length - 1];
@@ -109,6 +129,12 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
   const clearAll = () => {
     resetFilters();
     setSearch("");
+    if (searchParams.has("q") || searchParams.has("month")) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("q");
+      next.delete("month");
+      setSearchParams(next, { replace: true });
+    }
   };
 
   return (
@@ -118,7 +144,7 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
         search={
           <SearchInput
             value={search}
-            onChange={setSearch}
+            onChange={handleSearchChange}
             placeholder={isIncome ? "Search description, source or bank" : "Search description, category or bank"}
             aria-label={`Search ${nounPlural}`}
           />
@@ -334,36 +360,24 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
                         {rp(tx.amount)}
                       </span>
                       </button>
-                      <div className="flex items-center md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-                        <button
-                          type="button"
-                          onClick={() => onEditClick(tx)}
-                          aria-label={`Edit ${noun}`}
-                          className="p-1.5 text-gray-400 hover:text-primary-500"
-                        >
-                          <Edit2 className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const ok = await confirmDialog({
-                              title: `Delete this ${noun}?`,
-                              description: "This action can't be undone.",
-                            });
-                            if (!ok) return;
-                            try {
-                              await deleteTransaction(tx.id);
-                              toast.success(`${isIncome ? "Income" : "Expense"} deleted`);
-                            } catch {
-                              toast.error(`Couldn't delete ${noun}`, "Please try again.");
-                            }
-                          }}
-                          aria-label={`Delete ${noun}`}
-                          className="p-1.5 text-gray-400 hover:text-rose-500"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
+                      <RowActions
+                        onEdit={() => onEditClick(tx)}
+                        editLabel={`Edit ${noun}`}
+                        onDelete={async () => {
+                          const ok = await confirmDialog({
+                            title: `Delete this ${noun}?`,
+                            description: "This action can't be undone.",
+                          });
+                          if (!ok) return;
+                          try {
+                            await deleteTransaction(tx.id);
+                            toast.success(`${isIncome ? "Income" : "Expense"} deleted`);
+                          } catch {
+                            toast.error(`Couldn't delete ${noun}`, "Please try again.");
+                          }
+                        }}
+                        deleteLabel={`Delete ${noun}`}
+                      />
                     </li>
                   );
                 })}

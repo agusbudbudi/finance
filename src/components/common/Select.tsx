@@ -1,5 +1,5 @@
 import { KeyboardEvent, ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown, Plus, Search } from "lucide-react";
 import { Popover, triggerClass } from "./Popover";
 
 export type SelectOption = {
@@ -29,6 +29,13 @@ interface SelectProps {
   /** Icon in the trigger when the selected option has none (e.g. a search icon). */
   triggerIcon?: ReactNode;
   className?: string;
+  /**
+   * Accept a value that isn't in the list: what's typed in the search box can be picked as is, and a
+   * current value missing from the options still shows. Turns the search box on.
+   */
+  creatable?: boolean;
+  /** Icon for a typed-in value (creatable), e.g. a bank logo for that name. */
+  createIcon?: (value: string) => ReactNode;
 }
 
 export const Select = ({
@@ -45,6 +52,8 @@ export const Select = ({
   bare = false,
   triggerIcon,
   className = "",
+  creatable = false,
+  createIcon,
 }: SelectProps) => {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -55,20 +64,27 @@ export const Select = ({
 
   const all = useMemo<SelectOption[]>(() => {
     const norm = options.map((o) => (typeof o === "string" ? { value: o, label: o } : o));
+    // A typed-in value that isn't an option still shows as selected.
+    if (creatable && value && !norm.some((o) => o.value === value)) norm.unshift({ value, label: value, icon: createIcon?.(value) });
     return emptyOption !== undefined ? [{ value: "", label: emptyOption }, ...norm] : norm;
-  }, [options, emptyOption]);
+  }, [options, emptyOption, creatable, value, createIcon]);
 
-  const showSearch = searchable ?? all.length > 8;
+  const showSearch = creatable || (searchable ?? all.length > 8);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return all;
     // Every word must match the label or description: "kopi food" finds Kopi · Food & Beverage.
     const words = q.split(/\s+/);
-    return all.filter((o) => {
+    const hits = all.filter((o) => {
       const text = `${o.label} ${o.description ?? ""}`.toLowerCase();
       return words.every((w) => text.includes(w));
     });
-  }, [all, query]);
+    // Offer the typed text itself unless it's already an option.
+    const typed = query.trim();
+    if (creatable && !all.some((o) => o.value.toLowerCase() === typed.toLowerCase()))
+      hits.push({ value: typed, label: `Use "${typed}"`, icon: createIcon?.(typed) ?? <Plus className="h-4 w-4 text-gray-400" /> });
+    return hits;
+  }, [all, query, creatable, createIcon]);
 
   const selected = all.find((o) => o.value === value);
 

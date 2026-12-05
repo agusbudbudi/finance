@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ExpenseOverview } from "../components/simple-mode/ExpenseOverview";
 import { TransactionList } from "../components/simple-mode/TransactionList";
 import { TransactionModal } from "../components/simple-mode/TransactionModal";
@@ -17,6 +18,14 @@ export const SimpleModePage = () => {
   const [statementBank, setStatementBank] = useState<StatementBank | undefined>(undefined);
   const selectedMonth = useUIStore((s) => s.simpleMonth);
   const setSelectedMonth = useUIStore((s) => s.setSimpleMonth);
+  const [searchParams] = useSearchParams();
+  const urlMonth = searchParams.get("month");
+
+  useEffect(() => {
+    if (urlMonth && /^\d{4}-\d{2}$/.test(urlMonth)) {
+      setSelectedMonth(urlMonth);
+    }
+  }, [urlMonth, setSelectedMonth]);
   const [editingTx, setEditingTx] = useState<SimpleTransaction | null>(null);
   const [drawerMode, setDrawerMode] = useState<"view" | "edit">("edit");
 

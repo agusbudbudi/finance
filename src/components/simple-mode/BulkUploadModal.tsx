@@ -8,6 +8,9 @@ import { Modal } from "../common/Modal";
 import { toast } from "../common/Toast";
 import { plural } from "../../utils/plural";
 import { ImportRowStatus, type RowImportStatus } from "./ImportRowStatus";
+import { useCreditCardStore } from "../../stores/useCreditCardStore";
+import { CreditCard } from "../../types/creditCard";
+import { resolveCard } from "../../utils/creditCard";
 
 interface BulkUploadModalProps {
   isOpen: boolean;
@@ -35,13 +38,16 @@ const parseDate = (v: unknown): string => {
   return isValid(d) ? format(d, "yyyy-MM-dd") : "";
 };
 
-const issuesOf = (tx: SimpleTransaction) => {
+/** What's wrong with a row, as short phrases ("no date", "unknown card"). */
+const issuesOf = (tx: SimpleTransaction, cards: CreditCard[]) => {
   const out: string[] = [];
-  if (!tx.date) out.push("date");
-  if (!(tx.amount > 0)) out.push("amount");
-  if (!(tx.fromCC ? tx.creditCardName : tx.fromBank)) out.push("source");
-  if (!tx.category) out.push("category");
-  if (!tx.subCategory) out.push("sub category");
+  if (!tx.date) out.push("no date");
+  if (!(tx.amount > 0)) out.push("no amount");
+  if (!(tx.fromCC ? tx.creditCardName : tx.fromBank)) out.push("no source");
+  // A card name that matches none of the set-up cards would land on no card at all.
+  else if (tx.fromCC && cards.length > 0 && !resolveCard(cards, tx.creditCardName)) out.push("unknown card");
+  if (!tx.category) out.push("no category");
+  if (!tx.subCategory) out.push("no sub category");
   return out;
 };
 
@@ -56,13 +62,15 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClos
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { addTransaction } = useSimpleTransactionStore();
+  const cards = useCreditCardStore((st) => st.cards);
 
   const summary = useMemo(() => {
     const total = data.reduce((s, t) => s + (t.amount || 0), 0);
     const cc = data.filter((t) => t.fromCC).length;
-    const flagged = data.filter((t) => issuesOf(t).length > 0).length;
-    return { total, cc, flagged };
-  }, [data]);
+    const flagged = data.filter((t) => issuesOf(t, cards).length > 0).length;
+    const unknownCard = data.filter((t) => issuesOf(t, cards).includes("unknown card")).length;
+    return { total, cc, flagged, unknownCard };
+  }, [data, cards]);
 
   const downloadTemplate = () => {
     const rows = [
@@ -342,6 +350,16 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClos
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
                   {summary.flagged} {summary.flagged === 1 ? "row has" : "rows have"} missing data (highlighted). They will still be imported — remove them or fix them later with Edit. Rows without a valid date are skipped.
+                  {summary.unknownCard > 0 && (
+                    <>
+                      {" "}
+                      <strong className="font-semibold">
+                        {plural(summary.unknownCard, "row")} {summary.unknownCard === 1 ? "names a card" : "name cards"} that isn't set up
+                      </strong>{" "}
+                      (cards: {cards.map((c) => c.cardName).join(", ")}). Those charges count as spending but won't reach any card — use one of
+                      these names in the file, or add the card first.
+                    </>
+                  )}
                 </span>
               </div>
             )}
@@ -361,7 +379,7 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClos
                 </thead>
                 <tbody className="divide-y divide-gray-50 dark:divide-gray-800">
                   {data.map((tx) => {
-                    const issues = issuesOf(tx);
+                    const issues = issuesOf(tx, cards);
                     const from = tx.fromCC ? tx.creditCardName : tx.fromBank;
                     return (
                       <tr key={tx.id} className={issues.length ? "bg-amber-50/50 dark:bg-amber-900/10" : ""}>
@@ -387,8 +405,8 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClos
                         <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-gray-900 dark:text-white">
                           {tx.amount > 0 ? rp(tx.amount) : <span className="text-amber-600">Rp 0</span>}
                           {issues.length > 0 && (
-                            <p className="text-[11px] font-normal text-amber-600" title={`Missing: ${issues.join(", ")}`}>
-                              Missing {issues.join(", ")}
+                            <p className="text-[11px] font-normal text-amber-600" title={issues.join(", ")}>
+                              {issues.join(", ")}
                             </p>
                           )}
                         </td>

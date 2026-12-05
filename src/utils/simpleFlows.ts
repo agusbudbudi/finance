@@ -9,6 +9,13 @@
  *
  * These are left out of spending / income totals everywhere (overviews, Summary, Budget %).
  */
+export const CARD_PAYMENT_CATEGORY = "Account Transfer";
+export const CARD_PAYMENT_SUB = "Bayar Kartu Kredit";
+
+/** A credit card bill paid from a bank or wallet (settles a card statement). */
+export const isCardBillPayment = (t: FlowTx & { fromCC?: boolean }): boolean =>
+  !isIncomeTx(t) && !t.fromCC && t.category === CARD_PAYMENT_CATEGORY && t.subCategory === CARD_PAYMENT_SUB;
+
 export const SWITCHING_OUT = "Switching Out";
 export const SWITCHING_IN = "Switching In";
 

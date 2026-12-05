@@ -9,6 +9,7 @@ import { useRecurringStore } from "../../stores/useRecurringStore";
 import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStore";
 import { useSimpleBudgetStore } from "../../stores/useSimpleBudgetStore";
 import { useStatementStore } from "../../stores/useStatementStore";
+import { useBillStore } from "../../stores/useBillStore";
 import { StorageService } from "./storageService";
 
 /**
@@ -60,4 +61,14 @@ export const rehydrateStores = () => {
   // Bank e-statement balances
   const statements = StorageService.get<any[]>("statementBalances");
   if (statements) useStatementStore.setState({ statements });
+
+  // Simple mode bills
+  const bills = StorageService.get<any[]>("simpleBills");
+  if (bills) useBillStore.setState({ bills });
+
+  // Card statement days that passed while the app was closed get their statements now.
+  useCreditCardStore
+    .getState()
+    .autoCloseCycles()
+    .catch((err) => console.error("Auto-closing card cycles failed:", err));
 };

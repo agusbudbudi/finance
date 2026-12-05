@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { addMonths, differenceInCalendarDays, format, parseISO } from "date-fns";
 import { AlertCircle, CalendarCheck, CalendarDays, CheckCircle2, Edit2, Plus, Trash2 } from "lucide-react";
 import { useCreditCardStore } from "../stores/useCreditCardStore";
 import { useExpenseStore } from "../stores/useExpenseStore";
+import { useSimpleTransactionStore } from "../stores/useSimpleTransactionStore";
 import { CreditCardStatement, CreditCardTransaction } from "../types/creditCard";
 import { formatCurrency } from "../utils/formatters";
 import { dueDateFor } from "../utils/recurring";
@@ -23,6 +24,10 @@ import { SegmentedControl } from "../components/common/SegmentedControl";
 import { buttonClass, headerActionClass, ButtonSpinner } from "../components/common/Button";
 import { StatusBadge } from "../components/common/StatusBadge";
 import { plural } from "../utils/plural";
+import { currentCycleStart } from "../utils/creditCard";
+import { useUIStore } from "../stores/useUIStore";
+import { TransactionModal } from "../components/simple-mode/TransactionModal";
+import { ExpenseCategory } from "../types/expense";
 
 const safeDate = (s: string) => {
   try {
@@ -57,9 +62,20 @@ const statementStatus = (s: CreditCardStatement) => {
 const TONE = { paid: "success", unpaid: "neutral", soon: "warning", overdue: "danger" } as const;
 
 export const CreditCardPage = () => {
-  const { cards, updateCard, addCard, addTransaction, removeTransaction, markStatementPaid, closeCycle } = useCreditCardStore();
-  const { expenses } = useExpenseStore();
-  const card = cards[0]; // One card by design.
+  const { cards, updateCard, addCard, removeCard, addTransaction, removeTransaction, markStatementPaid, closeCycle } =
+    useCreditCardStore();
+  const { expenses, updateExpense, addExpense } = useExpenseStore();
+  // Several cards: the page shows one at a time, picked from the card row (first card by default).
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const card = cards.find((c) => c.id === selectedId) ?? cards[0];
+  // The profile drawer either edits the shown card or sets up a new one.
+  const [addingCard, setAddingCard] = useState(false);
+
+  // Simple mode logs card usage through its own transaction form, so it lands in Simple Spending.
+  const isSimpleMode = useUIStore((s) => s.isSimpleMode);
+  const [simpleUsageOpen, setSimpleUsageOpen] = useState(false);
+  const simpleCardName = card?.cardName;
+  const openLogUsage = () => (isSimpleMode ? setSimpleUsageOpen(true) : setDrawer("usage"));
 
   const [drawer, setDrawer] = useState<"usage" | "profile" | "view" | null>(null);
   const [viewTxId, setViewTxId] = useState<string | null>(null);
@@ -68,6 +84,22 @@ export const CreditCardPage = () => {
     setDrawer("view");
   };
   const [tab, setTab] = useState<"cycle" | "statements">("cycle");
+
+  // The app may have stayed open past the statement day: bill it when the page opens.
+  useEffect(() => {
+    useCreditCardStore
+      .getState()
+      .autoCloseCycles()
+      .then((created) => {
+        if (created.length === 0) return;
+        setTab("statements");
+        toast.success(
+          created.length === 1 ? "Statement closed" : `${created.length} statements closed`,
+          created.map((s) => `${monthName(s.month)} · ${formatCurrency(s.totalSpent)}`).join(", "),
+        );
+      })
+      .catch(() => {});
+  }, []);
 
   const txs = useMemo(
     () => [...(card?.currentMonth.transactions ?? [])].sort((a, b) => b.date.localeCompare(a.date)),
@@ -82,10 +114,129 @@ export const CreditCardPage = () => {
     .map((s) => ({ s, st: statementStatus(s) }))
     .filter(({ st }) => st.tone === "overdue" || st.tone === "soon");
 
+  // Card expenses that never reached a card (e.g. logged in Simple mode before the card was set up,
+  // or under a card name that didn't match). Only this cycle's — older ones would already be billed.
+  const unlinked = useMemo(() => {
+    if (!card) return [];
+    const cardIds = new Set(cards.map((c) => c.id));
+    const since = currentCycleStart(card);
+    return expenses.filter(
+      (e) => e.accountType === "credit_card" && !cardIds.has(e.accountId) && e.date.slice(0, 10) > since,
+    );
+  }, [card, cards, expenses]);
+  const unlinkedTotal = unlinked.reduce((sum, e) => sum + e.amount, 0);
+  const [linking, setLinking] = useState(false);
+
+  // Charges logged on this page before usage went through Spending: on the card, but no expense,
+  // so they're missing from spending totals and budgets. Only the open cycle can still be moved.
+  const cardOnly = useMemo(() => {
+    const expenseIds = new Set(expenses.map((e) => e.id));
+    return txs.filter((t) => !expenseIds.has(t.id));
+  }, [txs, expenses]);
+  const cardOnlyTotal = cardOnly.reduce((sum, t) => sum + t.amount, 0);
+  const [movingCardOnly, setMovingCardOnly] = useState(false);
+
+  const handleMoveCardOnly = async () => {
+    if (!card || cardOnly.length === 0) return;
+    setMovingCardOnly(true);
+    try {
+      for (const t of cardOnly) {
+        const legacy = LEGACY_TO_CATEGORY[t.category];
+        const date = t.date.slice(0, 10);
+        // Take it off the card first: saving it as an expense puts it back on with the same id.
+        await removeTransaction(card.id, t.id);
+        if (isSimpleMode) {
+          const category = legacy?.simple ?? t.category;
+          await useSimpleTransactionStore.getState().addTransaction(
+            {
+              id: t.id,
+              type: "expense",
+              date,
+              fromBank: "",
+              amount: t.amount,
+              category,
+              subCategory: category === "Other" || category === "Shopping" ? "Lainnya" : "",
+              description: t.merchant,
+              fromCC: true,
+              creditCardName: card.cardName,
+              createdAt: new Date().toISOString(),
+            },
+            { cardId: card.id },
+          );
+        } else {
+          await addExpense({
+            id: t.id,
+            date,
+            amount: t.amount,
+            category: (legacy?.full ?? t.category) as ExpenseCategory,
+            accountId: card.id,
+            accountType: "credit_card",
+            note: t.merchant,
+            createdAt: new Date().toISOString(),
+          });
+        }
+      }
+      toast.success("Added to Spending", `${plural(cardOnly.length, "charge")} · ${formatCurrency(cardOnlyTotal)}`);
+    } catch {
+      toast.error("Couldn't add all charges", "Some may already be in Spending — check the list and try again.");
+    } finally {
+      setMovingCardOnly(false);
+    }
+  };
+
+  const handleLinkUnlinked = async () => {
+    if (!card || unlinked.length === 0) return;
+    setLinking(true);
+    try {
+      for (const e of unlinked) {
+        await updateExpense(e.id, { accountId: card.id });
+        await addTransaction(card.id, {
+          id: e.id,
+          date: e.date,
+          amount: e.amount,
+          category: e.category,
+          merchant: e.note || "General Expense",
+        });
+      }
+      toast.success("Added to this cycle", `${plural(unlinked.length, "charge")} · ${formatCurrency(unlinkedTotal)}`);
+    } catch {
+      toast.error("Couldn't add charges", "Please try again.");
+    } finally {
+      setLinking(false);
+    }
+  };
+
+  const handleDeleteCard = async () => {
+    if (!card) return;
+    const unpaid = card.statements.filter((s) => !s.isPaid).length;
+    const cycle = (card.currentMonth.transactions || []).length;
+    const ok = await confirmDialog({
+      title: `Delete ${card.cardName}?`,
+      description: [
+        `Its ${plural(card.statements.length, "statement")}${unpaid ? ` (${unpaid} unpaid)` : ""} and ${plural(cycle, "charge")} in the current cycle are removed.`,
+        "Expenses paid with it stay in Spending and still count as spending. This can't be undone.",
+      ].join(" "),
+      confirmLabel: "Delete card",
+    });
+    if (!ok) return;
+    try {
+      await removeCard(card.id);
+      setSelectedId(null);
+      setDrawer(null);
+      toast.success("Card deleted", card.cardName);
+    } catch {
+      toast.error("Couldn't delete card", "Please try again.");
+    }
+  };
+
   const handleSaveProfile = async (p: ProfilePayload) => {
     try {
       const billingCycle = { statementDate: p.statementDate, dueDate: p.dueDate };
-      if (card) {
+      if (card && !addingCard) {
+        // Transactions keep the card's name; follow a rename so later edits and filters still match.
+        if (p.cardName !== card.cardName) {
+          await useSimpleTransactionStore.getState().renameCardInTransactions(card.id, card.cardName, p.cardName);
+        }
         await updateCard(card.id, {
           bank: p.bank,
           cardName: p.cardName,
@@ -95,8 +246,9 @@ export const CreditCardPage = () => {
         });
         toast.success("Card updated", p.cardName);
       } else {
+        const id = crypto.randomUUID();
         await addCard({
-          id: crypto.randomUUID(),
+          id,
           bank: p.bank,
           cardName: p.cardName,
           lastFourDigits: p.lastFourDigits,
@@ -105,6 +257,8 @@ export const CreditCardPage = () => {
           statements: [],
           currentMonth: { spent: 0, availableCredit: p.creditLimit, utilizationRate: 0, transactions: [] },
         });
+        setSelectedId(id); // show the new card
+        setAddingCard(false);
         toast.success("Card created", p.cardName);
       }
     } catch (e) {
@@ -113,15 +267,20 @@ export const CreditCardPage = () => {
     }
   };
 
+  // Full mode: card usage is an expense paid with the card, so it counts as spending too.
+  // addExpense mirrors it into the current cycle with the same id.
   const handleLogUsage = async (u: UsagePayload) => {
     if (!card) return;
     try {
-      await addTransaction(card.id, {
+      await addExpense({
         id: crypto.randomUUID(),
-        date: new Date().toISOString(),
-        merchant: u.merchant,
-        category: u.category,
+        date: format(new Date(), "yyyy-MM-dd"),
         amount: u.amount,
+        category: u.category as ExpenseCategory,
+        accountId: card.id,
+        accountType: "credit_card",
+        note: u.merchant,
+        createdAt: new Date().toISOString(),
       });
       toast.success("Usage logged", `${u.merchant} · ${formatCurrency(u.amount)}`);
     } catch (e) {
@@ -200,16 +359,31 @@ export const CreditCardPage = () => {
   };
 
   const drawerEl = (
-    <CreditCardDrawer
-      mode={drawer === "view" && !viewTx ? null : drawer}
-      card={card}
-      transaction={viewTx}
-      transactionLinked={!!viewTx && expenses.some((e) => e.id === viewTx.id)}
-      onDeleteTransaction={handleDeleteTx}
-      onClose={() => setDrawer(null)}
-      onSaveProfile={handleSaveProfile}
-      onLogUsage={handleLogUsage}
-    />
+    <>
+      <CreditCardDrawer
+        mode={drawer === "view" && !viewTx ? null : drawer}
+        card={addingCard ? undefined : card}
+        transaction={viewTx}
+        transactionLinked={!!viewTx && expenses.some((e) => e.id === viewTx.id)}
+        onDeleteTransaction={handleDeleteTx}
+        onDeleteCard={handleDeleteCard}
+        onClose={() => {
+          setDrawer(null);
+          setAddingCard(false);
+        }}
+        onSaveProfile={handleSaveProfile}
+        onLogUsage={handleLogUsage}
+      />
+      {isSimpleMode && (
+        <TransactionModal
+          isOpen={simpleUsageOpen}
+          onClose={() => setSimpleUsageOpen(false)}
+          type="expense"
+          asDrawer
+          presetCreditCard={simpleCardName}
+        />
+      )}
+    </>
   );
 
   /* ── No card yet ── */
@@ -255,18 +429,56 @@ export const CreditCardPage = () => {
           title="Credit Card"
           description={<>{card.cardName} · assumes full payment every month.</>}
           actions={
-            <>
-              <button type="button" onClick={() => setDrawer("profile")} className={headerActionClass("secondary")}>
-                <Edit2 className="h-4 w-4" />
-                Edit card
-              </button>
-              <button type="button" onClick={() => setDrawer("usage")} className={headerActionClass()}>
-                <Plus className="h-4 w-4" />
-                Log usage
-              </button>
-            </>
+            <button type="button" onClick={openLogUsage} className={headerActionClass()}>
+              <Plus className="h-4 w-4" />
+              Log usage
+            </button>
           }
         />
+
+        {/* Card picker */}
+        {/* Padding on all sides keeps the rings and the attention dot inside the scroll box. */}
+        <div role="tablist" aria-label="Credit cards" className="-mx-1.5 flex gap-2 overflow-x-auto px-1.5 py-1.5">
+          {cards.map((c) => {
+            const active = c.id === card.id;
+            const needsAttention = c.statements.some((s) => {
+              const tone = statementStatus(s).tone;
+              return tone === "overdue" || tone === "soon";
+            });
+            return (
+              <button
+                key={c.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSelectedId(c.id)}
+                className={`relative inline-flex h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium ring-1 transition-colors ${
+                  active
+                    ? "bg-primary-50 text-primary-700 ring-2 ring-primary-500 dark:bg-primary-900/30 dark:text-primary-200 dark:ring-primary-400"
+                    : "bg-white text-gray-700 ring-gray-200 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-200 dark:ring-gray-700 dark:hover:bg-gray-800"
+                }`}
+              >
+                <BankLogo name={c.bank} size={18} />
+                <span className="max-w-[10rem] truncate">{c.cardName}</span>
+                <span className={active ? "text-primary-500 dark:text-primary-300" : "text-gray-400"}>·· {c.lastFourDigits}</span>
+                {needsAttention && (
+                  <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-gray-950" aria-label="Bill needs attention" />
+                )}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => {
+              setAddingCard(true);
+              setDrawer("profile");
+            }}
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-dashed border-gray-300 px-3 text-sm font-medium text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+          >
+            <Plus className="h-4 w-4" />
+            Add card
+          </button>
+        </div>
 
         {/* Statements needing attention */}
         {attention.map(({ s, st }) => (
@@ -302,6 +514,62 @@ export const CreditCardPage = () => {
             </button>
           </div>
         ))}
+
+        {/* Card charges not in Spending yet (logged here before usage went through Spending) */}
+        {cardOnly.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/50 dark:bg-amber-950/30">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <div>
+                <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                  {plural(cardOnly.length, "charge")} only on this card · {formatCurrency(cardOnlyTotal)}
+                </p>
+                <p className="text-xs text-gray-600 dark:text-gray-300">
+                  Logged here before card usage went through Spending, so {cardOnly.length === 1 ? "it isn't" : "they aren't"} counted
+                  as spending or in budgets yet.
+                  {isSimpleMode && " Add a sub category afterwards where it's empty."}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleMoveCardOnly}
+              disabled={movingCardOnly}
+              aria-busy={movingCardOnly || undefined}
+              className="inline-flex h-9 items-center gap-2 rounded-lg bg-white px-3 disabled:cursor-not-allowed disabled:opacity-60 text-sm font-semibold text-gray-900 ring-1 ring-gray-200 hover:bg-gray-50 dark:bg-gray-900 dark:text-white dark:ring-gray-700"
+            >
+              {movingCardOnly && <ButtonSpinner />}
+              Add to Spending
+            </button>
+          </div>
+        )}
+
+        {/* Card expenses not on the card yet */}
+        {unlinked.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary-200 bg-primary-50/60 p-4 dark:border-primary-900/50 dark:bg-primary-950/30">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-primary-600" />
+              <div>
+                <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                  {plural(unlinked.length, "card expense")} not on this cycle · {formatCurrency(unlinkedTotal)}
+                </p>
+                <p className="text-xs text-gray-600 dark:text-gray-300">
+                  Logged in Spending since {format(parseISO(currentCycleStart(card)), "d MMM")} but not counted against the limit yet.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleLinkUnlinked}
+              disabled={linking}
+              aria-busy={linking || undefined}
+              className="inline-flex h-9 items-center gap-2 rounded-lg bg-white px-3 disabled:cursor-not-allowed disabled:opacity-60 text-sm font-semibold text-gray-900 ring-1 ring-gray-200 hover:bg-gray-50 dark:bg-gray-900 dark:text-white dark:ring-gray-700"
+            >
+              {linking && <ButtonSpinner />}
+              Add to cycle
+            </button>
+          </div>
+        )}
 
         {/* Card + summary */}
         <section
@@ -345,7 +613,17 @@ export const CreditCardPage = () => {
           {/* Numbers */}
           <div className="flex min-w-0 flex-col justify-between gap-5">
             <div>
-              <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Current cycle usage</span>
+              <div className="flex items-start justify-between gap-3">
+                <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Current cycle usage</span>
+                <button
+                  type="button"
+                  onClick={() => setDrawer("profile")}
+                  className={buttonClass("secondary", "sm", "-mt-1 shrink-0")}
+                >
+                  <Edit2 className="h-3.5 w-3.5" />
+                  Edit card
+                </button>
+              </div>
               <p className="mt-1 text-3xl font-bold tracking-tight text-gray-900 tabular-nums md:text-4xl dark:text-white">
                 {formatCurrency(spent)}
               </p>
@@ -530,15 +808,7 @@ export const CreditCardPage = () => {
       <MobileActionBar>
         <button
           type="button"
-          onClick={() => setDrawer("profile")}
-          aria-label="Edit card"
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-700 dark:border-gray-800 dark:text-gray-200"
-        >
-          <Edit2 className="h-5 w-5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setDrawer("usage")}
+          onClick={openLogUsage}
           className="flex h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-primary-500 text-sm font-semibold text-white active:bg-primary-600"
         >
           <Plus className="h-5 w-5" />
@@ -552,4 +822,14 @@ export const CreditCardPage = () => {
 const monthName = (m: string) => {
   const d = safeDate(`${m}-01`);
   return d ? format(d, "MMMM yyyy") : m;
+};
+
+/** Old Log usage categories → the Simple mode and full mode category they become in Spending. */
+const LEGACY_TO_CATEGORY: Record<string, { simple: string; full: string }> = {
+  Food: { simple: "Food & Beverage", full: "Food & Drink" },
+  "Food & Drink": { simple: "Food & Beverage", full: "Food & Drink" },
+  Transport: { simple: "Transportation", full: "Transportation" },
+  Shopping: { simple: "Shopping", full: "Shopping" },
+  Utilities: { simple: "Utilities", full: "Utilities" },
+  Other: { simple: "Other", full: "Other" },
 };
