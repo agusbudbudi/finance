@@ -1,5 +1,5 @@
 import { ReactNode, useMemo, useState } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight, CreditCard, Info } from "lucide-react";
+import { ArrowRight, CreditCard, Info } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import {
   PieChart as RePieChart,
@@ -22,6 +22,7 @@ import { plural } from "../utils/plural";
 import { CreditCardArt, IncomeArt, SavingsArt, SpendingArt } from "../components/dashboard/HeroArt";
 import { useUIStore } from "../stores/useUIStore";
 import { isNotCounted } from "../utils/simpleFlows";
+import { LoadMore, useLoadMore } from "../components/common/LoadMore";
 
 type Tab = "overview" | "income" | "spending" | "cc";
 type Row = [string, number];
@@ -498,7 +499,6 @@ const SummaryTable = ({
   base,
   baseLabel,
   barClass,
-  itemsPerPage = 10,
 }: {
   title: string;
   data: Row[];
@@ -506,12 +506,8 @@ const SummaryTable = ({
   base: number;
   baseLabel: string;
   barClass: string;
-  itemsPerPage?: number;
 }) => {
-  const [page, setPage] = useState(1);
-  const totalPages = Math.max(1, Math.ceil(data.length / itemsPerPage));
-  const current = Math.min(page, totalPages);
-  const rows = data.slice((current - 1) * itemsPerPage, current * itemsPerPage);
+  const { visible: rows, shown, total, hasMore, loadMore } = useLoadMore(data);
 
   return (
     <section className="overflow-hidden rounded-lg border border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-900">
@@ -559,33 +555,7 @@ const SummaryTable = ({
         </ul>
       )}
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-gray-100 px-5 py-3 dark:border-gray-800">
-          <span className="text-xs text-gray-500">
-            Page {current} of {totalPages}
-          </span>
-          <div className="flex gap-1.5">
-            <button
-              type="button"
-              aria-label="Previous page"
-              disabled={current === 1}
-              onClick={() => setPage(current - 1)}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-600 disabled:opacity-30 dark:border-gray-800 dark:text-gray-300"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="Next page"
-              disabled={current === totalPages}
-              onClick={() => setPage(current + 1)}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-600 disabled:opacity-30 dark:border-gray-800 dark:text-gray-300"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
+      <LoadMore shown={shown} total={total} hasMore={hasMore} onLoadMore={loadMore} />
     </section>
   );
 };
