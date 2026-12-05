@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, Copy, FileText, History, Loader2, Lock, Upload } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, Copy, FileText, History, Loader2, Lock, Search, Upload } from "lucide-react";
 import { addDays, format, parseISO } from "date-fns";
 import { Modal } from "../common/Modal";
 import { Select } from "../common/Select";
@@ -12,7 +12,7 @@ import { looksLikeJago, parseJagoStatement } from "../../services/import/jagoSta
 import { looksLikeBca, parseBcaStatement } from "../../services/import/bcaStatementParser";
 import type { ParsedStatement, StatementBank, StatementRow } from "../../services/import/statementTypes";
 import { suggestCategory } from "../../services/import/categorySuggest";
-import { CategoryIllustration, categoryOptions } from "./CategoryIllustration";
+import { CategoryIllustration, parseSubCategoryValue, subCategoryOptions, subCategoryValue } from "./CategoryIllustration";
 import { BankLogo } from "../common/BankLogo";
 import { EmptyState } from "../common/EmptyState";
 import { StatusBadge } from "../common/StatusBadge";
@@ -600,6 +600,8 @@ const DraftRow = ({
   status?: RowImportStatus;
 }) => {
   const catMap = (d.type === "income" ? config?.incomeCategories : config?.categories) ?? {};
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- catMap is derived from config + type
+  const subOptions = useMemo(() => subCategoryOptions(catMap, d.type), [config, d.type]);
   const needsCategory = d.include && (!d.category || !d.subCategory);
 
   return (
@@ -634,29 +636,22 @@ const DraftRow = ({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 md:w-[380px]">
-        <div className="flex-1">
-          <Select
-            size="sm"
-            aria-label="Category"
-            value={d.category}
-            onChange={(v) => onChange({ category: v, subCategory: v === d.category ? d.subCategory : "" })}
-            options={categoryOptions(Object.keys(catMap), d.type)}
-            placeholder="Category"
-            disabled={disabled || !d.include}
-          />
-        </div>
-        <div className="flex-1">
-          <Select
-            size="sm"
-            aria-label="Sub category"
-            value={d.subCategory}
-            onChange={(v) => onChange({ subCategory: v })}
-            options={(d.category && catMap[d.category]) || []}
-            placeholder="Sub category"
-            disabled={disabled || !d.include || !d.category}
-          />
-        </div>
+      <div className="md:w-[320px]">
+        {/* One searchable picker: type a sub category ("kopi") or a category ("food") — sets both. */}
+        <Select
+          size="sm"
+          aria-label="Category and sub category"
+          value={subCategoryValue(d.category, d.subCategory)}
+          onChange={(v) => {
+            const pair = parseSubCategoryValue(v);
+            if (pair) onChange(pair);
+          }}
+          options={subOptions}
+          searchable
+          placeholder={d.category ? `${d.category} — pick a sub category` : "Search sub category"}
+          triggerIcon={<Search className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />}
+          disabled={disabled || !d.include}
+        />
       </div>
 
       <div className="flex items-center justify-end gap-3 md:w-40 md:shrink-0">

@@ -340,3 +340,30 @@ export const categoryOptions = (names: string[], type: "expense" | "income" = "e
     label: name,
     icon: <CategoryIllustration category={name} type={type} size={size} />,
   }));
+
+/** Joins category and sub category in one picker value (config names never contain it). */
+const PAIR_SEP = "\u241F";
+
+/** Value for a category › sub category pair in subCategoryOptions. */
+export const subCategoryValue = (category: string, subCategory: string) =>
+  category && subCategory ? `${category}${PAIR_SEP}${subCategory}` : "";
+
+/** Splits a subCategoryOptions value back into its category and sub category. */
+export const parseSubCategoryValue = (value: string): { category: string; subCategory: string } | null => {
+  const [category, subCategory] = value.split(PAIR_SEP);
+  return category && subCategory ? { category, subCategory } : null;
+};
+
+/**
+ * Every category › sub category pair as Select options, so a sub category can be searched directly
+ * (label = sub category, description = category, both searchable).
+ */
+export const subCategoryOptions = (map: Record<string, string[]>, type: "expense" | "income" = "expense", size = 22) =>
+  Object.entries(map).flatMap(([category, subs]) =>
+    subs.map((sub) => ({
+      value: subCategoryValue(category, sub),
+      label: sub,
+      description: category,
+      icon: <CategoryIllustration category={category} type={type} size={size} />,
+    })),
+  );

@@ -1,14 +1,14 @@
 import { Controller, type Resolver, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { ArrowRight, Edit2, Trash2 } from "lucide-react";
-import { CategoryIllustration, categoryOptions } from "./CategoryIllustration";
+import { ArrowRight, Edit2, Search, Trash2 } from "lucide-react";
+import { CategoryIllustration, categoryOptions, parseSubCategoryValue, subCategoryOptions } from "./CategoryIllustration";
 import { Select } from "../common/Select";
 import { DatePicker } from "../common/DatePicker";
 import { useSimpleModeConfig } from "../../hooks/useSimpleModeConfig";
 import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStore";
 import { format, parseISO } from "date-fns";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Modal } from "../common/Modal";
 import { Drawer } from "../common/Drawer";
 import { SimpleTransaction } from "../../types/simpleTransaction";
@@ -143,6 +143,19 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
   const banks = withLogo(config?.banks ?? []);
   const creditCards = withLogo(config?.creditCards ?? []);
   const categoryMap = (isIncome ? config?.incomeCategories : config?.categories) ?? {};
+
+  // Every category › sub category pair, so the user can search a sub category directly.
+  const quickPickOptions = useMemo(
+    () => subCategoryOptions((isIncome ? config?.incomeCategories : config?.categories) ?? {}, type),
+    [config, isIncome, type],
+  );
+
+  const quickPick = (value: string) => {
+    const pair = parseSubCategoryValue(value);
+    if (!pair) return;
+    setValue("category", pair.category, { shouldValidate: true, shouldDirty: true });
+    setValue("subCategory", pair.subCategory, { shouldValidate: true, shouldDirty: true });
+  };
 
   const onSubmit = async (data: FormData) => {
     const txData = {
@@ -306,6 +319,21 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
           {errors.toBank && <p className={errorClass}>{errors.toBank.message}</p>}
         </div>
       )}
+
+      <div>
+        <label htmlFor="tx-quick-pick" className={labelClass}>{isIncome ? "Find category" : "Find sub category"}</label>
+        <Select
+          id="tx-quick-pick"
+          value=""
+          onChange={quickPick}
+          options={quickPickOptions}
+          searchable
+          placeholder={isIncome ? "Search, e.g. bonus, refund" : "Search, e.g. kopi, bensin, kos"}
+          triggerIcon={<Search className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />}
+          disabled={isLoading}
+        />
+        <p className="mt-1 text-xs text-gray-400">Fills both fields below — or pick the category first.</p>
+      </div>
 
       <div className="grid grid-cols-2 gap-3">
         <div>
