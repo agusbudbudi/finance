@@ -1,6 +1,6 @@
 # Backlog Fidom — Simple Mode untuk rekonsiliasi bulanan
 
-_Terakhir diperbarui: 4 Desember 2026_
+_Terakhir diperbarui: 5 Desember 2026_
 
 ## Konteks
 
@@ -22,7 +22,12 @@ Kondisi sekarang: Simple Mode sudah bagus untuk **mencatat dan meninjau** (impor
 | B8 | Kartu kredit: hindari hitung ganda & periode tagihan | P1 | M | Butuh keputusan |
 | B9 | Filter tidak lagi bocor antar halaman | P2 | S | Todo |
 | B10 | Kelola kategori lewat UI | P3 | M | Todo |
-| B11 | Import e-statement bank (PDF) | P0 | L | v1 Jago selesai, perlu tes dengan PDF asli |
+| B11 | Import e-statement bank (PDF) | P0 | L | Jago + BCA selesai (BCA dites dengan PDF asli) |
+| B12 | Tagihan weekly lama dihitung ×4–5 setelah redesign | P1 | S | Butuh keputusan |
+| B13 | Hapus record alokasi income tidak mengembalikan status di Budget | P2 | S | Todo |
+| B14 | Statement kartu kredit belum dibayar tidak mengurangi limit | P2 | S | Todo |
+| B15 | Catat setoran investasi | P2 | M | Todo |
+| B16 | Limit di Spending (full mode) belum menghitung data Simple Mode | P2 | S | Butuh keputusan |
 
 Urutan pengerjaan yang disarankan: **B2 + B6** (cepat, langsung terasa) → **B3** → **B1** → **B5** → **B8** → sisanya.
 
@@ -204,9 +209,68 @@ Ukuran: S = setengah hari, M = 1–2 hari, L = 3+ hari.
 
 **Berikutnya.**
 - Tes dengan PDF Jago asli; perbaiki parser bila cek saldo gagal (gunakan "Copy debug info").
-- Bank lain (BCA, Mandiri, …): satu parser per format, daftar di `looksLike*`.
+- ✅ BCA (`services/import/bcaStatementParser.ts`): banyak section (rekening utama + pocket), transfer utama↔pocket dicocokkan sebagai internal, cek saldo berjalan + total ringkasan. Pilihan Jago/BCA terpisah di modal import.
+- Bank lain (Mandiri, …): satu parser per format, daftar di `looksLike*`.
 - CSV/Excel mutasi dari internet banking.
 - Opsional: ekstraksi AI untuk format yang belum didukung, dengan persetujuan eksplisit sebelum file dikirim.
+
+---
+
+## B12 — Tagihan weekly lama dihitung ×4–5
+
+**Prioritas:** P1 · **Ukuran:** S · **Status:** butuh keputusan
+
+**Masalah.** Di production, tagihan `weekly` sebenarnya diperlakukan seperti bulanan (nominal ditagih sekali per bulan). Setelah redesign, `billForMonth` menghitung weekly sebagai nominal × jumlah kemunculan hari di bulan itu (4–5). Template lama tidak punya `dueWeekday`, jadi dianggap setiap Senin. Tagihan weekly lama yang nominalnya sebenarnya total sebulan akan tampil/terposting 4–5× lipat.
+
+**Opsi.**
+- (a) Template weekly tanpa `dueWeekday` tetap dihitung bulanan (nominal × 1) sampai di-edit dan harinya dipilih; tampilkan hint "Pilih hari untuk menghitung per minggu".
+- (b) Biarkan bila tidak ada tagihan weekly di data asli.
+
+**Kriteria selesai.** Data production dengan tagihan weekly lama menghasilkan total bulanan yang sama seperti sebelum redesign.
+
+**File terkait.** `utils/recurring.ts` (`billForMonth`), `components/recurring/RecurringDrawer.tsx`.
+
+---
+
+## B13 — Hapus record alokasi income tidak mengembalikan status Budget
+
+**Prioritas:** P2 · **Ukuran:** S
+
+**Masalah.** Menghapus record alokasi di Income tidak membuka kembali status "Distributed" pada alokasi Budget terkait, sehingga status Budget tidak sesuai dengan data.
+
+**Kriteria selesai.** Hapus alokasi → alokasi Budget terkait kembali ke status planned dan saldo akun dikembalikan.
+
+---
+
+## B14 — Statement kartu kredit belum dibayar tidak mengurangi limit
+
+**Prioritas:** P2 · **Ukuran:** S
+
+**Masalah.** Setelah `closeCycle`, transaksi pindah ke statement unpaid dan available limit kembali penuh, padahal tagihan belum dibayar.
+
+**Kriteria selesai.** Available limit = limit − (current cycle + statement unpaid).
+
+**File terkait.** `stores/useCreditCardStore.ts`, `pages/CreditCardPage.tsx`, `components/dashboard/AccountsAndCardsCard.tsx`.
+
+---
+
+## B15 — Catat setoran investasi
+
+**Prioritas:** P2 · **Ukuran:** M
+
+**Masalah.** Halaman Investments hanya menyimpan rencana (setoran bulanan + estimasi return) dan proyeksi; tidak ada pencatatan setoran yang benar-benar dilakukan, jadi progres aktual tidak terlihat.
+
+**Usulan.** Log setoran (tanggal, nominal, akun sumber, mengurangi saldo akun) + perbandingan aktual vs rencana.
+
+---
+
+## B16 — Limit Spending tidak menghitung data Simple Mode
+
+**Prioritas:** P2 · **Ukuran:** S · **Status:** butuh keputusan
+
+**Masalah.** Limit kategori di Spending (full mode) hanya menghitung expense full mode. Transaksi yang dicatat/import lewat Simple Mode tidak ikut, padahal kategorinya bisa sama.
+
+**Pertanyaan terbuka.** Apakah Simple dan Full mode dimaksudkan sebagai dua buku terpisah, atau satu sumber data?
 
 ---
 
@@ -219,3 +283,11 @@ Ukuran: S = setengah hari, M = 1–2 hari, L = 3+ hari.
 - Ikon per kategori di list transaksi.
 - Konfirmasi sebelum restore backup; ketik `RESET` sebelum hapus semua data.
 - Notifikasi toast untuk simpan / hapus.
+
+## Sudah selesai (brand redesign full mode, Des 2026)
+
+- Halaman Home, Accounts, Credit Card, Income, Budget, Spending, Bills, Investments ke brand baru; nama menu & URL disederhanakan (URL lama di-redirect).
+- Satu komponen `Drawer` untuk semua form/detail; `ConfirmDialog` menggantikan `alert/confirm`.
+- Ikon sidebar duotone, ilustrasi empty state global, ilustrasi di kartu ringkasan.
+- Edit expense dengan koreksi saldo, close cycle kartu kredit, tagihan weekly/yearly dengan hari/bulan jatuh tempo.
+- TypeScript type-check di build, ESLint untuk TS, xlsx dari CDN resmi SheetJS.
