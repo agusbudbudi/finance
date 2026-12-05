@@ -110,22 +110,22 @@ export const Dashboard = () => {
             onClick={() =>
               navigate("/settings", { state: { openExcelImport: true } })
             }
-            className="group flex w-full flex-col items-start justify-between gap-4 rounded-lg border border-primary-200 bg-primary-50/70 p-4 text-left transition-colors hover:bg-primary-50 sm:flex-row sm:items-center dark:border-primary-900/50 dark:bg-primary-950/30 dark:hover:bg-primary-950/50"
+            className="group flex w-full flex-col items-start justify-between gap-4 rounded-lg border border-primary-200 bg-primary-50/70 p-4 text-left transition-colors hover:bg-primary-50 sm:flex-row sm:items-center dark:border-primary-500/30 dark:bg-primary-500/10 dark:hover:bg-primary-500/15"
           >
             <div className="flex items-center gap-3.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-100 text-primary-600 dark:bg-primary-900/50 dark:text-primary-300">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-100 text-primary-600 dark:bg-primary-500/20 dark:text-primary-300">
                 <FileSpreadsheet className="h-5 w-5" />
               </div>
               <div>
                 <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
                   Set up your financial system
                 </h2>
-                <p className="text-xs text-gray-600 dark:text-gray-400">
+                <p className="text-xs text-gray-600 dark:text-primary-100/70">
                   Import your data from an Excel workbook or add your bank buckets to get started.
                 </p>
               </div>
             </div>
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-primary-600 shadow-sm dark:bg-gray-900 dark:text-primary-400">
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-primary-600 shadow-sm dark:bg-primary-500 dark:text-white dark:shadow-none">
               Import data
               <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
             </span>

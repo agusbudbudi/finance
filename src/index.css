@@ -12,6 +12,7 @@
   --color-primary-700: #1c3e99;
   --color-primary-800: #122a66;
   --color-primary-900: #091533;
+  --color-primary-950: #050b1c;
 
   /* Compact radius scale (smaller than Tailwind defaults) */
   --radius-xs: 0.125rem;
