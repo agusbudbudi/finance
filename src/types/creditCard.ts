@@ -42,5 +42,13 @@ export interface CreditCardStore {
   addCard: (card: CreditCard) => Promise<void>;
   updateCard: (id: string, updates: Partial<CreditCard>) => Promise<void>;
   addTransaction: (cardId: string, transaction: CreditCardTransaction) => Promise<void>;
+  /** Remove a current-cycle transaction. Resolves false if it isn't in the current cycle (e.g. already billed). */
+  removeTransaction: (cardId: string, transactionId: string) => Promise<boolean>;
   markStatementPaid: (cardId: string, statementId: string) => Promise<void>;
+  /**
+   * Bill the current cycle: move its transactions into a new unpaid statement dated today
+   * (due on the card's due day next month) and start an empty cycle. Throws "empty" when there's
+   * nothing to bill and "exists" when this month already has a statement.
+   */
+  closeCycle: (cardId: string) => Promise<CreditCardStatement>;
 }

@@ -32,6 +32,15 @@ export interface ExpenseStore {
   expenses: Expense[];
   addExpense: (expense: Expense) => Promise<void>;
   updateExpense: (id: string, updates: Partial<Expense>) => Promise<void>;
+  /**
+   * Edit a manual expense and keep balances right: the old amount is refunded (bank) or removed
+   * from the card's current cycle, then the new amount is applied. Throws "billed" when the old
+   * card charge is already on a statement.
+   */
+  editExpense: (
+    id: string,
+    next: Pick<Expense, "date" | "amount" | "category" | "accountId" | "accountType" | "note">,
+  ) => Promise<void>;
   deleteExpense: (id: string) => Promise<void>;
   getExpensesByMonth: (month: string) => Expense[];
 }

@@ -60,7 +60,7 @@ export class StorageService {
       }
 
       return null;
-    } catch (error) {
+    } catch {
       return null;
     }
   }

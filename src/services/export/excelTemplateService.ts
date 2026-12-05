@@ -193,7 +193,7 @@ export class ExcelTemplateService {
     const recurringData = [
       {
         Name: "Netflix",
-        Category: "Entertainment",
+        Category: "Subscription",
         Amount: 186000,
         "Due Day (1-31)": 10,
         Month: currentMonth,

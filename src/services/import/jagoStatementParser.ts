@@ -220,7 +220,7 @@ export const parseJagoStatement = (segs: TextSegment[]): JagoStatement => {
     const ok = Math.abs(expected - p.closing) < 0.01;
     checks.push({
       ok,
-      label: `${p.name}: ${p.rows.length} transactions`,
+      label: `${p.name}: ${p.rows.length} ${p.rows.length === 1 ? "transaction" : "transactions"}`,
       detail: ok ? `Closing ${fmt(p.closing)} matches` : `Expected closing ${fmt(expected)}, statement says ${fmt(p.closing)} — some rows were not read`,
     });
   }

@@ -2,6 +2,9 @@ import { create } from "zustand";
 import { RecurringTransaction, RecurringStore } from "../types/recurring";
 import { StorageService } from "../services/storage/storageService";
 import { useExpenseStore } from "./useExpenseStore";
+import { billForMonth, dueDateFor } from "../utils/recurring";
+
+export { dueDateFor };
 
 export const useRecurringStore = create<RecurringStore>((set, get) => ({
   subscriptions:
@@ -39,6 +42,7 @@ export const useRecurringStore = create<RecurringStore>((set, get) => ({
       id: crypto.randomUUID(),
       month: targetMonth,
       lastPosted: undefined,
+      postedExpenseId: undefined,
     }));
 
     const updated = [...get().subscriptions, ...newSubs];
@@ -51,19 +55,24 @@ export const useRecurringStore = create<RecurringStore>((set, get) => ({
     if (!sub) return;
 
     // 1. Create the expense entry
+    if (sub.lastPosted === month) return; // already posted this month
+    const bill = billForMonth(sub, month);
+    if (!bill.isDue || !bill.dueDate) throw new Error(`"${sub.name}" isn't due in ${month}`);
+
     const expenseStore = useExpenseStore.getState();
+    const expenseId = crypto.randomUUID();
     await expenseStore.addExpense({
-      id: crypto.randomUUID(),
-      date: `${month}-${sub.dueDay.toString().padStart(2, "0")}`,
-      amount: sub.amount,
+      id: expenseId,
+      date: bill.dueDate,
+      amount: bill.amount,
       category: sub.category as any,
       accountId: sub.accountId,
       accountType: sub.accountType,
-      note: `Recurring: ${sub.name}`,
+      note: bill.occurrences > 1 ? `Recurring: ${sub.name} (${bill.occurrences}× weekly)` : `Recurring: ${sub.name}`,
       createdAt: new Date().toISOString(),
     });
 
     // 2. Update the subscription's last posted date
-    await get().updateSubscription(id, { lastPosted: month });
+    await get().updateSubscription(id, { lastPosted: month, postedExpenseId: expenseId });
   },
 }));
