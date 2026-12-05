@@ -5,7 +5,7 @@ import { billForMonth } from "./recurring";
 /** A charge may differ from the expected amount by this much and still count (price changes, tax). */
 export const AMOUNT_TOLERANCE = 0.1;
 
-export type BillStatus = "paid" | "partly-paid" | "manual" | "upcoming" | "missing" | "not-due";
+export type BillStatus = "paid" | "partly-paid" | "manual" | "upcoming" | "missing" | "not-due" | "paused";
 
 export interface BillMonth {
   bill: Bill;
@@ -28,7 +28,10 @@ export const transactionFitsBill = (bill: Bill, t: SimpleTransaction): boolean =
   if (t.type === "income") return false;
   const keyword = norm(bill.keyword || bill.name);
   const byText = keyword.length >= 2 && norm(`${t.description} ${t.subCategory}`).includes(keyword);
-  const byCategory = !!bill.category && !!bill.subCategory && t.category === bill.category && t.subCategory === bill.subCategory;
+  const byCategory =
+    !!bill.category &&
+    t.category === bill.category &&
+    (!bill.subCategory || t.subCategory === bill.subCategory);
   if (!byText && !byCategory) return false;
   if (bill.amount <= 0) return true;
   return Math.abs(t.amount - bill.amount) <= bill.amount * AMOUNT_TOLERANCE;
@@ -43,9 +46,11 @@ export const billsForMonth = (bills: Bill[], txs: SimpleTransaction[], month: st
   const used = new Set<string>();
 
   return bills.map((bill) => {
+    const isPaused = bill.isActive === false;
     const schedule = billForMonth(bill, month);
+    const isDue = schedule.isDue && !isPaused;
     const matches: SimpleTransaction[] = [];
-    if (schedule.isDue) {
+    if (isDue) {
       for (const t of monthTxs) {
         if (matches.length >= schedule.occurrences) break;
         if (!used.has(t.id) && transactionFitsBill(bill, t)) {
@@ -58,7 +63,8 @@ export const billsForMonth = (bills: Bill[], txs: SimpleTransaction[], month: st
     const manual = (bill.manuallyPaid ?? []).includes(month);
 
     let status: BillStatus;
-    if (!schedule.isDue) status = "not-due";
+    if (isPaused) status = "paused";
+    else if (!schedule.isDue) status = "not-due";
     else if (matches.length >= schedule.occurrences) status = "paid";
     else if (manual) status = "manual";
     else if (matches.length > 0) status = "partly-paid";
@@ -67,7 +73,7 @@ export const billsForMonth = (bills: Bill[], txs: SimpleTransaction[], month: st
 
     return {
       bill,
-      isDue: schedule.isDue,
+      isDue,
       dueDate: schedule.dueDate,
       expected: schedule.amount,
       occurrences: schedule.occurrences,

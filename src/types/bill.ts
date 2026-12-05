@@ -20,6 +20,8 @@ export interface Bill {
   subCategory?: string;
   /** Where it's usually paid from (a bank or card name), for display only. */
   paidWith?: string;
+  /** Whether the bill is active (default true). Paused bills are excluded from totals and alerts. */
+  isActive?: boolean;
   /** Months (YYYY-MM) marked paid by hand, e.g. paid in cash or outside any statement. */
   manuallyPaid?: string[];
   note?: string;

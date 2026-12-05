@@ -94,3 +94,43 @@ export const CreditCardArt = ({ size = 56 }: { size?: number }) => (
     <path className={`${knock} fill-none`} strokeOpacity=".7" strokeWidth="1.8" strokeLinecap="round" d="M28 41h12" />
   </Frame>
 );
+
+/** Bill / calendar sheet with a check mark and coin badge: "scheduled bills". */
+export const BillsArt = ({ size = 56 }: { size?: number }) => (
+  <Frame size={size}>
+    <rect className={soft} x="16" y="13" width="32" height="36" rx="5" />
+    <rect className={main} x="12" y="17" width="34" height="34" rx="5" />
+    <path className={paper} strokeWidth="1.2" d="M16 26h26v19a2 2 0 0 1-2 2H18a2 2 0 0 1-2-2z" />
+    <rect className={knock} strokeWidth="2.2" x="20" y="13.5" width="0.1" height="5" rx="0.5" />
+    <rect className={knock} strokeWidth="2.2" x="38" y="13.5" width="0.1" height="5" rx="0.5" />
+    <path className={`${soft.replace("fill", "stroke")} fill-none`} strokeWidth="2" strokeLinecap="round" d="M21 32h13M21 38h9" />
+    <circle className={coinEdge} cx="46.5" cy="45.5" r="7" />
+    <circle className={coin} cx="46" cy="45" r="6.5" />
+    <path
+      className="fill-none stroke-amber-900/75 dark:stroke-amber-950/80"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="m43.2 45 2 2 3.8-4"
+    />
+  </Frame>
+);
+
+/** Rising bars with an upward growth arrow and coin: "projected wealth". */
+export const InvestmentsArt = ({ size = 56 }: { size?: number }) => (
+  <Frame size={size}>
+    <rect className={soft} x="13" y="37" width="8" height="13" rx="2.5" />
+    <rect className={soft} x="25" y="30" width="8" height="20" rx="2.5" />
+    <rect className={main} x="37" y="22" width="8" height="28" rx="2.5" />
+    <path
+      className={`${main.replace("fill", "stroke")} fill-none`}
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M15 29 27 20l8 5 11-11m-6 0h6v6"
+    />
+    <circle className={coinEdge} cx="48.5" cy="44.5" r="7" />
+    <circle className={coin} cx="48" cy="44" r="6.5" />
+    <circle className="fill-none stroke-amber-600/70 dark:stroke-amber-500/70" strokeWidth="1.4" cx="48" cy="44" r="3.6" />
+  </Frame>
+);

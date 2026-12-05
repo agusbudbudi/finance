@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
-import { AlertCircle, CheckCircle2, Edit2, FileText, Plus } from "lucide-react";
+import { AlertCircle, CheckCircle2, FileText, Plus } from "lucide-react";
 import { useAccountsStore } from "../stores/useAccountsStore";
 import { useStatementStore } from "../stores/useStatementStore";
 import { useSimpleTransactionStore } from "../stores/useSimpleTransactionStore";
@@ -8,6 +8,7 @@ import { useSimpleModeConfig } from "../hooks/useSimpleModeConfig";
 import type { Account } from "../types/account";
 import type { StatementBank } from "../services/import/statementTypes";
 import { accountMonth, currentBalance, unmatchedBankNames, type AccountMonth } from "../utils/accountBalance";
+import { isInvestmentAccount } from "../utils/simpleInvestment";
 import { formatCurrency } from "../utils/formatters";
 import { plural } from "../utils/plural";
 import { BankLogo } from "../components/common/BankLogo";
@@ -16,11 +17,13 @@ import { EmptyState, emptyPrimaryBtn } from "../components/common/EmptyState";
 import { MobileActionBar, PageHeader } from "../components/common/layout";
 import { StatusBadge } from "../components/common/StatusBadge";
 import { headerActionClass } from "../components/common/Button";
+import { RowActions } from "../components/common/RowActions";
 import { confirmDialog } from "../components/common/ConfirmDialog";
 import { toast } from "../components/common/Toast";
 import { ACCOUNT_TYPE_OPTIONS } from "../components/buckets/AccountDrawer";
 import { SimpleAccountDrawer, type AccountPayload } from "../components/simple-mode/SimpleAccountDrawer";
 import { StatementImportModal } from "../components/simple-mode/StatementImportModal";
+import { LiquidAssetsArt } from "../components/dashboard/HeroArt";
 
 /** Banks the e-statement import can read. */
 const STATEMENT_BANKS: StatementBank[] = ["Jago", "BCA", "SeaBank", "Blu"];
@@ -45,7 +48,11 @@ export const SimpleAccountsPage = () => {
   const { config } = useSimpleModeConfig();
 
   const [month, setMonth] = useState(format(new Date(), "yyyy-MM"));
-  const [drawer, setDrawer] = useState<{ account: Account | null; prefillBank?: string } | null>(null);
+  const [drawer, setDrawer] = useState<{
+    account: Account | null;
+    mode?: "view" | "edit";
+    prefillBank?: string;
+  } | null>(null);
   const [importBank, setImportBank] = useState<StatementBank | null>(null);
 
   const rows = useMemo(
@@ -104,6 +111,11 @@ export const SimpleAccountsPage = () => {
         isOpen={drawer !== null}
         onClose={() => setDrawer(null)}
         account={drawer?.account ?? null}
+        mode={drawer?.mode ?? (drawer?.account ? "edit" : "edit")}
+        onModeChange={(next) =>
+          setDrawer((prev) => (prev ? { ...prev, mode: next } : null))
+        }
+        month={month}
         prefillBank={drawer?.prefillBank}
         bankSuggestions={bankSuggestions}
         onSave={handleSave}
@@ -191,16 +203,19 @@ export const SimpleAccountsPage = () => {
           aria-label="Accounts summary"
           className="grid grid-cols-1 gap-5 rounded-lg border border-gray-100 bg-white p-5 @2xl:grid-cols-[1fr_auto] @2xl:items-end dark:border-gray-800 dark:bg-gray-900"
         >
-          <div>
-            <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Total balance today</span>
-            <p className="mt-1 text-3xl font-bold tracking-tight text-gray-900 tabular-nums md:text-4xl dark:text-white">
-              {formatCurrency(Math.round(total))}
-            </p>
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {known.length === rows.length
-                ? `Across ${plural(rows.length, "account")}`
-                : `${known.length} of ${rows.length} accounts — the rest need a statement or a starting balance`}
-            </p>
+          <div className="flex items-start gap-3.5">
+            <LiquidAssetsArt size={52} />
+            <div className="min-w-0 flex-1">
+              <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Total balance today</span>
+              <p className="mt-1 text-3xl font-bold tracking-tight text-gray-900 tabular-nums md:text-4xl dark:text-white">
+                {formatCurrency(Math.round(total))}
+              </p>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                {known.length === rows.length
+                  ? `Across ${plural(rows.length, "account")}`
+                  : `${known.length} of ${rows.length} accounts — the rest need a statement or a starting balance`}
+              </p>
+            </div>
           </div>
           <div className="flex flex-wrap gap-2 text-sm">
             <StatusBadge tone={reconciled === rows.length ? "success" : "neutral"}>
@@ -224,31 +239,95 @@ export const SimpleAccountsPage = () => {
                 className="rounded-lg border border-gray-100 bg-white p-5 dark:border-gray-800 dark:bg-gray-900"
               >
                 {/* Account + balance today */}
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setDrawer({ account, mode: "view" })}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setDrawer({ account, mode: "view" });
+                    }
+                  }}
+                  className="group -m-2 flex cursor-pointer flex-wrap items-start justify-between gap-3 rounded-md p-2 transition-colors hover:bg-gray-50/70 dark:hover:bg-gray-800/40"
+                >
                   <div className="flex min-w-0 items-center gap-3">
                     <BankLogo name={account.bank} size={36} />
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-gray-900 dark:text-white">{account.name}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate font-semibold text-gray-900 dark:text-white">{account.name}</p>
+                        {account.purpose === "emergency_fund" && (
+                          <StatusBadge tone="info" size="sm">Emergency fund</StatusBadge>
+                        )}
+                        {isInvestmentAccount(account) && (
+                          <StatusBadge tone="neutral" size="sm">Investment</StatusBadge>
+                        )}
+                      </div>
                       <p className="truncate text-xs text-gray-500 dark:text-gray-400">
                         {account.bank} · {typeLabel(account.type)}
                       </p>
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
-                    <div className="text-right">
-                      <p className="text-xl font-bold text-gray-900 tabular-nums dark:text-white">{money(balance)}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">{balance === null ? "Balance unknown" : "Today"}</p>
+                    <div className="text-right tabular-nums">
+                      <p className="text-xl font-bold text-gray-900 dark:text-white">{money(balance)}</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                        {balance === null
+                          ? "Balance unknown"
+                          : total > 0
+                            ? `${((balance / total) * 100).toFixed(1)}% of total`
+                            : "Today"}
+                      </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setDrawer({ account })}
-                      aria-label={`Edit ${account.name}`}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
-                    >
-                      <Edit2 className="h-4 w-4" />
-                    </button>
+                    <RowActions
+                      onEdit={() => setDrawer({ account, mode: "edit" })}
+                      editLabel={`Edit ${account.name}`}
+                    />
                   </div>
                 </div>
+
+                {account.targetAmount && account.targetAmount > 0 && (() => {
+                  const goal = account.targetAmount!;
+                  const knownBal = balance !== null ? Math.max(0, balance) : null;
+                  const pct = knownBal !== null ? (knownBal / goal) * 100 : 0;
+                  const reached = knownBal !== null && knownBal >= goal;
+                  return (
+                    <div className="mt-4 border-t border-gray-100 pt-3 dark:border-gray-800">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-gray-500 dark:text-gray-400">
+                          Goal{" "}
+                          <strong className="font-semibold text-gray-900 tabular-nums dark:text-white">
+                            {formatCurrency(goal)}
+                          </strong>
+                        </span>
+                        <span
+                          className={`font-semibold tabular-nums ${
+                            knownBal === null
+                              ? "text-gray-400 font-normal"
+                              : reached
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-primary-600 dark:text-primary-400"
+                          }`}
+                        >
+                          {knownBal === null
+                            ? "Balance unknown"
+                            : reached
+                              ? `${Math.round(pct)}% · Reached`
+                              : `${Math.round(pct)}% · ${formatCurrency(Math.round(goal - knownBal))} left`}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                        <div
+                          className={`h-full rounded-full ${
+                            reached ? "bg-emerald-500" : "bg-primary-500"
+                          }`}
+                          style={{ width: `${Math.min(pct, 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Reconciliation for the selected month */}
                 <div className="mt-4 border-t border-gray-100 pt-4 dark:border-gray-800">

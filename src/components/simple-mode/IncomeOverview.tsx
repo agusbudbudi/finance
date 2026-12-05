@@ -11,6 +11,7 @@ import { headerActionClass } from "../common/Button";
 import { StatusBadge } from "../common/StatusBadge";
 import { isNotCounted } from "../../utils/simpleFlows";
 import { plural } from "../../utils/plural";
+import { IncomeArt } from "../dashboard/HeroArt";
 
 const rp = (n: number) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -100,14 +101,17 @@ export const IncomeOverview = ({ month, onMonthChange, onAddClick, onImportClick
         className="grid grid-cols-1 gap-6 rounded-lg border border-gray-100 bg-white p-5 @3xl:grid-cols-2 @3xl:gap-8 @3xl:p-6 dark:border-gray-800 dark:bg-gray-900"
       >
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Earned in {monthName}</span>
-            <span className="text-3xl font-bold tracking-tight text-emerald-600 md:text-4xl dark:text-emerald-400">
-              {rp(stats.pure)}
-            </span>
-            <span className="text-sm text-gray-500 dark:text-gray-400">
-              {stats.pureCount} records · {rp(stats.dailyAvg)}/day avg · Gross {rp(stats.gross)}
-            </span>
+          <div className="flex items-start gap-3.5">
+            <IncomeArt size={52} />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Earned in {monthName}</span>
+              <span className="text-3xl font-bold tracking-tight text-emerald-600 tabular-nums md:text-4xl dark:text-emerald-400">
+                {rp(stats.pure)}
+              </span>
+              <span className="text-sm text-gray-500 dark:text-gray-400">
+                {stats.pureCount} records · {rp(stats.dailyAvg)}/day avg · Gross {rp(stats.gross)}
+              </span>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-sm">

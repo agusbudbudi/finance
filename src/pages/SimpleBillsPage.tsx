@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
-import { CheckCircle2, Edit2, Plus, Undo2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Plus, Undo2 } from "lucide-react";
 import { useBillStore } from "../stores/useBillStore";
 import { useSimpleTransactionStore } from "../stores/useSimpleTransactionStore";
 import type { Bill } from "../types/bill";
@@ -14,9 +14,12 @@ import { EmptyState, emptyPrimaryBtn } from "../components/common/EmptyState";
 import { MobileActionBar, PageHeader } from "../components/common/layout";
 import { StatusBadge, type BadgeTone } from "../components/common/StatusBadge";
 import { headerActionClass } from "../components/common/Button";
+import { RowActions } from "../components/common/RowActions";
 import { confirmDialog } from "../components/common/ConfirmDialog";
 import { toast } from "../components/common/Toast";
 import { SimpleBillDrawer, type BillPayload } from "../components/simple-mode/SimpleBillDrawer";
+import { CategoryIllustration } from "../components/simple-mode/CategoryIllustration";
+import { BillsArt } from "../components/dashboard/HeroArt";
 
 const monthLabel = (m: string) => format(parseISO(`${m}-01`), "MMMM yyyy");
 const dayLabel = (d: string) => format(parseISO(d), "d MMM");
@@ -29,18 +32,27 @@ const statusBadge = (r: BillMonth): { tone: BadgeTone; label: string } => {
     upcoming: { tone: "neutral", label: r.dueDate ? `Due ${dayLabel(r.dueDate)}` : "Upcoming" },
     missing: { tone: "danger", label: "Not found" },
     "not-due": { tone: "neutral", label: "Not due this month" },
+    paused: { tone: "neutral", label: "Paused" },
   };
   return labels[r.status];
 };
 
 /** Order on the page: what needs a look first, then the rest by due date. */
-const RANK: Record<BillStatus, number> = { missing: 0, "partly-paid": 1, upcoming: 2, manual: 3, paid: 4, "not-due": 5 };
+const RANK: Record<BillStatus, number> = {
+  missing: 0,
+  "partly-paid": 1,
+  upcoming: 2,
+  manual: 3,
+  paid: 4,
+  "not-due": 5,
+  paused: 6,
+};
 
 export const SimpleBillsPage = () => {
   const { bills, addBill, updateBill, deleteBill, setManuallyPaid } = useBillStore();
   const transactions = useSimpleTransactionStore((s) => s.transactions);
   const [month, setMonth] = useState(format(new Date(), "yyyy-MM"));
-  const [drawer, setDrawer] = useState<{ bill: Bill | null } | null>(null);
+  const [drawer, setDrawer] = useState<{ bill: Bill | null; mode?: "view" | "edit" } | null>(null);
   const today = format(new Date(), "yyyy-MM-dd");
 
   const rows = useMemo(
@@ -55,6 +67,11 @@ export const SimpleBillsPage = () => {
   const found = due.reduce((s, r) => s + r.paidTotal, 0);
   const settled = due.filter((r) => r.status === "paid" || r.status === "manual").length;
   const missing = due.filter((r) => r.status === "missing").length;
+  const upcomingCount = due.filter((r) => r.status === "upcoming" || r.status === "partly-paid").length;
+  const highest = due
+    .filter((r) => r.expected > 0)
+    .reduce<BillMonth | null>((top, r) => (!top || r.expected > top.expected ? r : top), null);
+  const settledPct = due.length > 0 ? (settled / due.length) * 100 : 0;
 
   const handleSave = async (payload: BillPayload, id?: string) => {
     try {
@@ -94,6 +111,12 @@ export const SimpleBillsPage = () => {
       isOpen={drawer !== null}
       onClose={() => setDrawer(null)}
       bill={drawer?.bill ?? null}
+      mode={drawer?.mode ?? "edit"}
+      onModeChange={(next) =>
+        setDrawer((prev) => (prev ? { ...prev, mode: next } : null))
+      }
+      month={month}
+      onToggleManual={toggleManual}
       onSave={handleSave}
       onDelete={handleDelete}
     />
@@ -144,27 +167,101 @@ export const SimpleBillsPage = () => {
         {/* Summary */}
         <section
           aria-label="Bills summary"
-          className="grid grid-cols-2 gap-5 rounded-lg border border-gray-100 bg-white p-5 @2xl:grid-cols-4 dark:border-gray-800 dark:bg-gray-900"
+          className="grid grid-cols-1 gap-6 rounded-lg border border-gray-100 bg-white p-5 @3xl:grid-cols-2 @3xl:gap-8 @3xl:p-6 dark:border-gray-800 dark:bg-gray-900"
         >
-          <div>
-            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Expected · {monthLabel(month)}</span>
-            <p className="mt-1 text-xl font-bold text-gray-900 tabular-nums dark:text-white">{formatCurrency(expected)}</p>
+          <div className="flex flex-col justify-between gap-4">
+            <div className="flex items-start gap-3.5">
+              <BillsArt size={52} />
+              <div className="min-w-0 flex-1">
+                <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                  Expected · {monthLabel(month)}
+                </span>
+                <p className="mt-1 text-3xl font-bold tracking-tight text-gray-900 tabular-nums md:text-4xl dark:text-white">
+                  {formatCurrency(expected)}
+                </p>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  Across {plural(due.length, "due bill")}
+                </p>
+              </div>
+            </div>
+            {highest && (
+              <div className="flex items-center justify-between gap-3 rounded-md bg-gray-50 px-3.5 py-2.5 text-xs dark:bg-gray-800/60">
+                <span className="inline-flex min-w-0 items-center gap-2 text-gray-500 dark:text-gray-400">
+                  Highest bill
+                  <span className="truncate font-semibold text-gray-900 dark:text-white">
+                    {highest.bill.name}
+                  </span>
+                </span>
+                <span className="shrink-0 font-semibold text-gray-900 tabular-nums dark:text-white">
+                  {formatCurrency(highest.expected)}
+                </span>
+              </div>
+            )}
           </div>
-          <div>
-            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Found in transactions</span>
-            <p className="mt-1 text-xl font-bold text-gray-900 tabular-nums dark:text-white">{formatCurrency(found)}</p>
-          </div>
-          <div>
-            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Settled</span>
-            <p className="mt-1 text-xl font-bold text-gray-900 tabular-nums dark:text-white">
-              {settled} <span className="text-sm font-medium text-gray-400">of {due.length}</span>
-            </p>
-          </div>
-          <div>
-            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Not found</span>
-            <p className={`mt-1 text-xl font-bold tabular-nums ${missing ? "text-rose-600 dark:text-rose-400" : "text-gray-900 dark:text-white"}`}>
-              {missing}
-            </p>
+
+          <div className="flex flex-col justify-between gap-4 border-t border-gray-100 pt-5 @3xl:border-l @3xl:border-t-0 @3xl:pl-8 @3xl:pt-0 dark:border-gray-800">
+            <div className="grid grid-cols-3 gap-3">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Found</span>
+                <span className="text-base font-bold text-emerald-600 tabular-nums md:text-lg dark:text-emerald-400">
+                  {formatCurrency(found)}
+                </span>
+                <span className="text-[11px] text-gray-400">in transactions</span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Settled</span>
+                <span className="text-base font-bold text-gray-900 tabular-nums md:text-lg dark:text-white">
+                  {settled} <span className="text-xs font-medium text-gray-400">/ {due.length}</span>
+                </span>
+                <span className="text-[11px] text-gray-400">paid or marked</span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Not found</span>
+                <span
+                  className={`text-base font-bold tabular-nums md:text-lg ${
+                    missing ? "text-rose-600 dark:text-rose-400" : "text-gray-900 dark:text-white"
+                  }`}
+                >
+                  {missing}
+                </span>
+                <span className="text-[11px] text-gray-400">
+                  {upcomingCount > 0 ? `${upcomingCount} upcoming` : "due bills"}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${
+                    missing > 0 && settled === 0 ? "bg-rose-500" : "bg-emerald-500"
+                  }`}
+                  style={{ width: `${Math.min(settledPct, 100)}%` }}
+                />
+              </div>
+              <p
+                className={`flex items-center gap-1.5 text-xs font-medium ${
+                  missing > 0
+                    ? "text-rose-600 dark:text-rose-400"
+                    : due.length > 0 && settled === due.length
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-amber-600 dark:text-amber-400"
+                }`}
+              >
+                {missing > 0 || upcomingCount > 0 ? (
+                  <AlertCircle className="h-3.5 w-3.5" />
+                ) : (
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                )}
+                {due.length === 0
+                  ? "No active bills due this month"
+                  : missing > 0
+                    ? `${plural(missing, "bill")} not found yet`
+                    : settled === due.length
+                      ? `All settled for ${monthLabel(month)}`
+                      : `${plural(due.length - settled, "bill")} waiting to settle`}
+              </p>
+            </div>
           </div>
         </section>
 
@@ -182,53 +279,69 @@ export const SimpleBillsPage = () => {
             const schedule = billForMonth(r.bill, month).schedule;
             const canMark = r.isDue && r.status !== "paid";
             return (
-              <div key={r.bill.id} className={`flex flex-wrap items-start gap-x-4 gap-y-2 p-4 ${r.isDue ? "" : "opacity-60"}`}>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-semibold text-gray-900 dark:text-white">{r.bill.name}</p>
-                    <StatusBadge tone={badge.tone}>
-                      {r.status === "paid" && <CheckCircle2 className="mr-1 inline h-3 w-3" />}
-                      {badge.label}
-                    </StatusBadge>
-                  </div>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-gray-500 dark:text-gray-400">
-                    <span>{schedule}</span>
-                    {r.bill.paidWith && (
-                      <>
-                        <span>·</span>
-                        <span className="inline-flex items-center gap-1">
-                          <BankLogo name={r.bill.paidWith} size={14} />
-                          {r.bill.paidWith}
-                        </span>
-                      </>
-                    )}
-                  </p>
-                  {r.matches.length > 0 && (
-                    <ul className="mt-2 space-y-1">
-                      {r.matches.map((t) => {
-                        const diff = r.bill.amount > 0 ? t.amount - r.bill.amount : 0;
-                        return (
-                          <li key={t.id} className="flex flex-wrap items-center gap-x-1.5 text-xs text-gray-600 dark:text-gray-300">
-                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                            <span>Paid {dayLabel(t.date)}</span>
-                            <span>·</span>
-                            <span className="font-medium tabular-nums">{formatCurrency(t.amount)}</span>
-                            {diff !== 0 && (
-                              <span className="text-amber-600 dark:text-amber-400">
-                                ({diff > 0 ? "+" : "−"}
-                                {formatCurrency(Math.abs(diff))} vs expected)
+              <div
+                key={r.bill.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setDrawer({ bill: r.bill, mode: "view" })}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setDrawer({ bill: r.bill, mode: "view" });
+                  }
+                }}
+                className={`group flex cursor-pointer flex-wrap items-start gap-x-4 gap-y-2 p-4 transition-colors hover:bg-gray-50/70 dark:hover:bg-gray-800/40 ${r.isDue ? "" : "opacity-60"}`}
+              >
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <CategoryIllustration category={r.bill.category} type="expense" size={36} className="mt-0.5" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold text-gray-900 dark:text-white">{r.bill.name}</p>
+                      <StatusBadge tone={badge.tone}>
+                        {r.status === "paid" && <CheckCircle2 className="mr-1 inline h-3 w-3" />}
+                        {badge.label}
+                      </StatusBadge>
+                    </div>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-gray-500 dark:text-gray-400">
+                      <span>{schedule}</span>
+                      {r.bill.paidWith && (
+                        <>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1">
+                            <BankLogo name={r.bill.paidWith} size={14} />
+                            {r.bill.paidWith}
+                          </span>
+                        </>
+                      )}
+                    </p>
+                    {r.matches.length > 0 && (
+                      <ul className="mt-2 space-y-1">
+                        {r.matches.map((t) => {
+                          const diff = r.bill.amount > 0 ? t.amount - r.bill.amount : 0;
+                          return (
+                            <li key={t.id} className="flex flex-wrap items-center gap-x-1.5 text-xs text-gray-600 dark:text-gray-300">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                              <span>Paid {dayLabel(t.date)}</span>
+                              <span>·</span>
+                              <span className="font-medium tabular-nums">{formatCurrency(t.amount)}</span>
+                              {diff !== 0 && (
+                                <span className="text-amber-600 dark:text-amber-400">
+                                  ({diff > 0 ? "+" : "−"}
+                                  {formatCurrency(Math.abs(diff))} vs expected)
+                                </span>
+                              )}
+                              <span>·</span>
+                              <span className="truncate">
+                                {t.fromCC ? t.creditCardName || "Credit card" : t.fromBank}
+                                {t.description ? ` — ${t.description}` : ""}
                               </span>
-                            )}
-                            <span>·</span>
-                            <span className="truncate">
-                              {t.fromCC ? t.creditCardName || "Credit card" : t.fromBank}
-                              {t.description ? ` — ${t.description}` : ""}
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
                 </div>
                 <div className="flex items-start gap-2">
                   <div className="text-right">
@@ -240,7 +353,10 @@ export const SimpleBillsPage = () => {
                   {canMark && (
                     <button
                       type="button"
-                      onClick={() => toggleManual(r)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleManual(r);
+                      }}
                       title={r.status === "manual" ? "Remove the paid mark" : "Paid outside any statement (e.g. cash)"}
                       className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-gray-600 ring-1 ring-gray-200 hover:bg-gray-50 dark:text-gray-300 dark:ring-gray-700 dark:hover:bg-gray-800"
                     >
@@ -248,14 +364,10 @@ export const SimpleBillsPage = () => {
                       {r.status === "manual" ? "Undo" : "Mark paid"}
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setDrawer({ bill: r.bill })}
-                    aria-label={`Edit ${r.bill.name}`}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
-                  >
-                    <Edit2 className="h-4 w-4" />
-                  </button>
+                  <RowActions
+                    onEdit={() => setDrawer({ bill: r.bill, mode: "edit" })}
+                    editLabel={`Edit ${r.bill.name}`}
+                  />
                 </div>
               </div>
             );

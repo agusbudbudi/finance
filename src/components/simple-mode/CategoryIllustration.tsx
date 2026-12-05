@@ -251,6 +251,24 @@ const D: Record<string, Drawing> = {
       <rect x="2.4" y="14.2" width="3" height="7.6" rx=".9" fill={h.dark} />
     </>
   ),
+  // Padlock — fixed-term time deposits.
+  lock: (h) => (
+    <>
+      <path d="M7.5 10V7.5a4.5 4.5 0 0 1 9 0V10" stroke={h.dark} strokeWidth="2.2" fill="none" strokeLinecap="round" />
+      <rect x="4" y="10" width="16" height="11" rx="2.5" fill={h.main} />
+      <circle cx="12" cy="14.5" r="1.6" fill={h.light} />
+      <rect x="11.2" y="15.5" width="1.6" height="2.6" rx=".8" fill={h.light} />
+    </>
+  ),
+  // Wallet — e-wallets and general spending accounts.
+  wallet: (h) => (
+    <>
+      <rect x="5" y="4" width="13" height="5.5" rx="1.6" fill={h.light} />
+      <rect x="3" y="7.5" width="18" height="13" rx="2.8" fill={h.main} />
+      <rect x="14.5" y="11.8" width="6" height="4.4" rx="2" fill={h.dark} />
+      <circle cx="16.8" cy="14" r=".9" fill="#fff" />
+    </>
+  ),
 };
 
 const EXPENSE: Record<string, [keyof typeof D, keyof typeof HUES]> = {
@@ -300,19 +318,42 @@ const INCOME: Record<string, [keyof typeof D, keyof typeof HUES]> = {
   Other: ["gift", "amber"],
 };
 
-const resolve = (category: string | undefined, type: "expense" | "income") => {
-  const map = type === "income" ? INCOME : EXPENSE;
+const ACCOUNT_TYPE: Record<string, [keyof typeof D, keyof typeof HUES]> = {
+  savings: ["bills", "emerald"],
+  checking: ["transfer", "blue"],
+  ewallet: ["wallet", "purple"],
+  deposit: ["lock", "amber"],
+  investment: ["chart", "green"],
+};
+
+const ACCOUNT_PURPOSE: Record<string, [keyof typeof D, keyof typeof HUES]> = {
+  general: ["wallet", "sky"],
+  emergency_fund: ["shield", "emerald"],
+  investment: ["chart", "green"],
+};
+
+type IllustrationKind = "expense" | "income" | "account_type" | "account_purpose";
+
+const MAPS: Record<IllustrationKind, Record<string, [keyof typeof D, keyof typeof HUES]>> = {
+  expense: EXPENSE,
+  income: INCOME,
+  account_type: ACCOUNT_TYPE,
+  account_purpose: ACCOUNT_PURPOSE,
+};
+
+const resolve = (category: string | undefined, type: IllustrationKind) => {
+  const map = MAPS[type];
   const [drawing, hue] = (category && map[category]) || ["tag", "gray"];
   return { draw: D[drawing], hue: HUES[hue] };
 };
 
 /** Category colour (main hue) — used for charts so they match the illustrations. */
-export const getCategoryColor = (category: string | undefined, type: "expense" | "income" = "expense") =>
+export const getCategoryColor = (category: string | undefined, type: IllustrationKind = "expense") =>
   resolve(category, type).hue.main;
 
 interface Props {
   category?: string;
-  type?: "expense" | "income";
+  type?: IllustrationKind;
   size?: number; // tile size in px
   className?: string;
 }

@@ -30,26 +30,58 @@ const useIsDesktop = () => {
 };
 
 type NavItem = { name: string; to: string; icon: ComponentType<NavIconProps> };
+type NavGroup = { label: string; items: NavItem[] };
 
-const fullNavigation: NavItem[] = [
-  { name: "Home", to: "/home", icon: OverviewIcon },
-  { name: "Accounts", to: "/accounts", icon: WalletIcon },
-  { name: "Credit Card", to: "/credit-card", icon: CardIcon },
-  { name: "Income", to: "/income", icon: BriefcaseIcon },
-  { name: "Budget", to: "/budget", icon: ChecklistIcon },
-  { name: "Spending", to: "/spending", icon: ReceiptIcon },
-  { name: "Bills", to: "/bills", icon: CalendarBoltIcon },
-  { name: "Investments", to: "/investments", icon: GrowthIcon },
+const fullNavigation: NavGroup[] = [
+  {
+    label: "Overview & cashflow",
+    items: [
+      { name: "Home", to: "/home", icon: OverviewIcon },
+      { name: "Spending", to: "/spending", icon: ReceiptIcon },
+      { name: "Income", to: "/income", icon: BriefcaseIcon },
+    ],
+  },
+  {
+    label: "Planning",
+    items: [
+      { name: "Budget", to: "/budget", icon: ChecklistIcon },
+      { name: "Bills", to: "/bills", icon: CalendarBoltIcon },
+    ],
+  },
+  {
+    label: "Accounts & wealth",
+    items: [
+      { name: "Accounts", to: "/accounts", icon: WalletIcon },
+      { name: "Credit Card", to: "/credit-card", icon: CardIcon },
+      { name: "Investments", to: "/investments", icon: GrowthIcon },
+    ],
+  },
 ];
 
-const simpleNavigation: NavItem[] = [
-  { name: "Spending", to: "/simple/spending", icon: ReceiptIcon },
-  { name: "Income", to: "/simple/income", icon: IncomeIcon },
-  { name: "Summary", to: "/simple/summary", icon: PieIcon },
-  { name: "Budget", to: "/simple/budget", icon: TargetIcon },
-  { name: "Accounts", to: "/simple/accounts", icon: WalletIcon },
-  { name: "Bills", to: "/simple/bills", icon: CalendarBoltIcon },
-  { name: "Credit Card", to: "/simple/credit-card", icon: CardIcon },
+const simpleNavigation: NavGroup[] = [
+  {
+    label: "Overview & cashflow",
+    items: [
+      { name: "Summary", to: "/simple/summary", icon: PieIcon },
+      { name: "Spending", to: "/simple/spending", icon: ReceiptIcon },
+      { name: "Income", to: "/simple/income", icon: IncomeIcon },
+    ],
+  },
+  {
+    label: "Planning",
+    items: [
+      { name: "Budget", to: "/simple/budget", icon: TargetIcon },
+      { name: "Bills", to: "/simple/bills", icon: CalendarBoltIcon },
+    ],
+  },
+  {
+    label: "Accounts & wealth",
+    items: [
+      { name: "Accounts", to: "/simple/accounts", icon: WalletIcon },
+      { name: "Credit Card", to: "/simple/credit-card", icon: CardIcon },
+      { name: "Investments", to: "/simple/investments", icon: GrowthIcon },
+    ],
+  },
 ];
 
 export const Sidebar = () => {
@@ -65,7 +97,7 @@ export const Sidebar = () => {
     navigate(isSimpleMode ? "/home" : "/simple/spending");
   };
 
-  const items = isSimpleMode ? simpleNavigation : fullNavigation;
+  const groups = isSimpleMode ? simpleNavigation : fullNavigation;
 
   const rowClass = (active: boolean, tone: "default" | "danger" = "default") =>
     `group flex w-full items-center rounded-lg text-sm transition-colors ${
@@ -116,29 +148,35 @@ export const Sidebar = () => {
       </div>
 
       {/* Main navigation */}
-      <nav aria-label="Main" className={`flex-1 overflow-y-auto pt-3 ${collapsed ? "px-2" : "px-3"}`}>
-        {!collapsed && (
-          <p className="mb-2 px-3 text-[11px] font-medium text-gray-400">{isSimpleMode ? "Simple mode" : "Menu"}</p>
-        )}
-        <ul className="flex flex-col gap-0.5">
-          {items.map((item) => (
-            <li key={item.to}>
-              <NavLink
-                to={item.to}
-                end={item.to === "/simple/spending" || item.to === "/home"}
-                title={collapsed ? item.name : undefined}
-                className={({ isActive }) => rowClass(isActive)}
-              >
-                {({ isActive }) => (
-                  <>
-                    <item.icon active={isActive} className="h-5 w-5" />
-                    {!collapsed && <span className="truncate">{item.name}</span>}
-                  </>
-                )}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
+      <nav aria-label="Main" className={`flex-1 overflow-y-auto pt-3 pb-3 ${collapsed ? "px-2" : "px-3"}`}>
+        {groups.map((group, groupIdx) => (
+          <div key={group.label} className={groupIdx > 0 ? (collapsed ? "mt-2 border-t border-gray-100 pt-2 dark:border-gray-800" : "mt-4") : ""}>
+            {!collapsed && (
+              <p className="mb-1.5 px-3 text-[11px] font-medium text-gray-400">
+                {group.label}
+              </p>
+            )}
+            <ul className="flex flex-col gap-0.5">
+              {group.items.map((item) => (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    end={item.to === "/simple/spending" || item.to === "/home"}
+                    title={collapsed ? item.name : undefined}
+                    className={({ isActive }) => rowClass(isActive)}
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <item.icon active={isActive} className="h-5 w-5" />
+                        {!collapsed && <span className="truncate">{item.name}</span>}
+                      </>
+                    )}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </nav>
 
       {/* Footer */}

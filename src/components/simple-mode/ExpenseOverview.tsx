@@ -12,6 +12,7 @@ import { headerActionClass } from "../common/Button";
 import { StatusBadge } from "../common/StatusBadge";
 import { isNotCounted } from "../../utils/simpleFlows";
 import { spentAcrossBudgets } from "../../utils/simpleBudget";
+import { SpendingArt } from "../dashboard/HeroArt";
 
 const DAILY_LIMIT = 500000;
 
@@ -126,14 +127,17 @@ export const ExpenseOverview = ({
         className="grid grid-cols-1 gap-6 rounded-lg border border-gray-100 bg-white p-5 @3xl:grid-cols-2 @3xl:gap-8 @3xl:p-6 dark:border-gray-800 dark:bg-gray-900"
       >
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Spent in {monthName}</span>
-            <span className="text-3xl font-bold tracking-tight text-gray-900 md:text-4xl dark:text-white">
-              {rp(stats.pure)}
-            </span>
-            <span className="text-sm text-gray-500 dark:text-gray-400">
-              {plural(stats.pureCount, "transaction")} · {rp(stats.dailyAvg)}/day avg · Gross {rp(stats.gross)}
-            </span>
+          <div className="flex items-start gap-3.5">
+            <SpendingArt size={52} />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Spent in {monthName}</span>
+              <span className="text-3xl font-bold tracking-tight text-gray-900 tabular-nums md:text-4xl dark:text-white">
+                {rp(stats.pure)}
+              </span>
+              <span className="text-sm text-gray-500 dark:text-gray-400">
+                {plural(stats.pureCount, "transaction")} · {rp(stats.dailyAvg)}/day avg · Gross {rp(stats.gross)}
+              </span>
+            </div>
           </div>
 
           {/* Today */}
