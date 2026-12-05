@@ -7,6 +7,7 @@ import { Select } from "../common/Select";
 import { DatePicker } from "../common/DatePicker";
 import { useSimpleModeConfig } from "../../hooks/useSimpleModeConfig";
 import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStore";
+import { useAccountsStore } from "../../stores/useAccountsStore";
 import { format, parseISO } from "date-fns";
 import { useEffect, useMemo, useState } from "react";
 import { Modal } from "../common/Modal";
@@ -163,9 +164,11 @@ export const TransactionModal = ({
     }
   }, [fromCC, setValue, isIncome]);
 
+  const setUpAccounts = useAccountsStore((s) => s.accounts);
   const withLogo = (names: string[]) =>
     names.map((n) => ({ value: n, label: n, icon: <BankLogo name={n} size={20} /> }));
-  const banks = withLogo(config?.banks ?? []);
+  const bankNames = [...new Set([...(config?.banks ?? []), ...setUpAccounts.map((a) => a.name)])];
+  const banks = withLogo(bankNames);
   // A new expense started from a card: the "Paid with" choice is fixed to credit card.
   const cardOnly = !isIncome && !initialData && !!presetCreditCard;
   // The cards set up on the Credit Card page (config names only until a card exists), plus a
@@ -199,7 +202,7 @@ export const TransactionModal = ({
     const txData = {
       type: type,
       date: data.date,
-      fromBank: isIncome ? "Outside" : (data.fromCC ? "" : (data.fromBank || "")),
+      fromBank: isIncome ? (initialData?.fromBank || "Outside") : (data.fromCC ? "" : (data.fromBank || "")),
       creditCardName: !isIncome && data.fromCC ? data.creditCardName : paying ? data.paidCard || "" : "",
       // A card bill payment isn't a move to another bank account.
       toBank: paying ? "" : data.toBank,
