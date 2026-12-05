@@ -13,14 +13,14 @@ Kondisi sekarang: Simple Mode sudah bagus untuk **mencatat dan meninjau** (impor
 | ID | Item | Prioritas | Ukuran | Status |
 |----|------|-----------|--------|--------|
 | B1 | Halaman rekonsiliasi per bank / wallet | P0 | L | Todo |
-| B2 | Default bulan ke bulan lalu + bulan dibagi antar halaman | P1 | S | Todo |
+| B2 | Default bulan ke bulan lalu + bulan dibagi antar halaman | P1 | S | Sebagian (bulan dibagi antar halaman selesai) |
 | B3 | Deteksi duplikat saat import | P0 | M | Sebagian (statement Jago sudah; Excel belum) |
 | B4 | Import untuk Income | P2 | S | Todo |
 | B5 | Antrean "Needs review" untuk data yang belum lengkap | P1 | M | Todo |
 | B6 | Ganti info harian dengan perbandingan bulan lalu | P1 | S | Todo |
 | B7 | Status tutup bulan (checklist + kunci) | P2 | M | Todo |
 | B8 | Kartu kredit: hindari hitung ganda & periode tagihan | P1 | M | Butuh keputusan |
-| B9 | Filter tidak lagi bocor antar halaman | P2 | S | Todo |
+| B9 | Filter tidak lagi bocor antar halaman | P2 | S | Selesai |
 | B10 | Kelola kategori lewat UI | P3 | M | Todo |
 | B11 | Import e-statement bank (PDF) | P0 | L | Jago + BCA selesai (BCA dites dengan PDF asli) |
 | B12 | Tagihan weekly lama dihitung ×4–5 setelah redesign | P1 | S | Butuh keputusan |
@@ -72,7 +72,7 @@ Ukuran: S = setengah hari, M = 1–2 hari, L = 3+ hari.
 - Bulan terpilih disimpan di satu store (mis. `useUIStore.selectedMonth`) dan dipakai semua halaman Simple Mode.
 - Opsional: ingat bulan terakhir yang dilihat (localStorage).
 
-**Kriteria selesai.** Pilih November di Expenses → buka Summary → tetap November.
+**Kriteria selesai.** Pilih November di Expenses → buka Summary → tetap November. ✅ Selesai: `useUIStore.simpleMonth` (disimpan di sessionStorage). Sisa: default ke bulan lalu di tanggal 1–10.
 
 **File terkait.** `SimpleModePage.tsx`, `SimpleIncomePage.tsx`, `SimpleSummaryPage.tsx`, `SimpleBudgetPage.tsx`, `stores/useUIStore.ts`.
 
@@ -181,6 +181,8 @@ Ukuran: S = setengah hari, M = 1–2 hari, L = 3+ hari.
 **Masalah.** Filter (kategori, sumber, rentang tanggal) disimpan di satu store global. Filter yang dipasang di Expenses ikut aktif diam-diam di Summary dan Income, sehingga angka terlihat "salah".
 
 **Usulan.** Filter per halaman (state lokal atau dikunci per `type`), atau tampilkan banner "Filter aktif: … · Clear" di setiap halaman yang terpengaruh.
+
+✅ **Selesai.** Filter baris di-reset saat `TransactionList` dibuka/ditinggalkan; Summary tidak lagi menerapkan filter. Bulan tetap dibagi antar halaman (B2).
 
 **File terkait.** `stores/useSimpleTransactionStore.ts`, `TransactionList.tsx`, `ExpenseOverview.tsx`, `IncomeOverview.tsx`, `SimpleSummaryPage.tsx`.
 

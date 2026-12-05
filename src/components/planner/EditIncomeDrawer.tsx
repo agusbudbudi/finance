@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Drawer } from "../common/Drawer";
 import { formatCurrency } from "../../utils/formatters";
 import { MoneyInput } from "../common/form";
-import { buttonClass } from "../common/Button";
+import { Button, buttonClass } from "../common/Button";
+import { useSubmitting } from "../../hooks/useSubmitting";
 
 interface EditIncomeDrawerProps {
   isOpen: boolean;
@@ -33,6 +34,8 @@ export const EditIncomeDrawer = ({
 
   const total = salaryVal + freelance + otherVal;
 
+  const { busy, submit } = useSubmitting();
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     await onSave(salaryVal, otherVal);
@@ -54,19 +57,20 @@ export const EditIncomeDrawer = ({
           >
             Cancel
           </button>
-          <button
+          <Button
             type="submit"
             form="edit-income-form"
-            className={buttonClass("primary", "lg", "flex-[2]")}
+            loading={busy}
+            className="flex-[2]"
           >
             Save income
-          </button>
+          </Button>
         </div>
       }
     >
       <form
         id="edit-income-form"
-        onSubmit={handleSubmit}
+        onSubmit={submit(handleSubmit)}
         className="flex flex-col gap-4"
       >
         <div>

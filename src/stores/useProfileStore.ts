@@ -10,7 +10,8 @@ export const useProfileStore = create<ProfileStore>((set) => ({
     set({ profile });
   },
 
-  updateProfile: (updates: Partial<Profile>) => {
+  updateProfile: async (updates: Partial<Profile>) => {
+    let saved: Profile | null = null;
     set((state) => {
       const baseProfile: Profile = state.profile || {
         userId: "user_default",
@@ -29,8 +30,9 @@ export const useProfileStore = create<ProfileStore>((set) => ({
         updatedAt: new Date().toISOString(),
       };
 
-      StorageService.set("profile", updatedProfile);
+      saved = updatedProfile;
       return { profile: updatedProfile };
     });
+    if (saved) await StorageService.set("profile", saved);
   },
 }));

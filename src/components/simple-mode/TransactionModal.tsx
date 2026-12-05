@@ -18,7 +18,8 @@ import { BankLogo } from "../common/BankLogo";
 import { DetailList } from "../common/layout";
 import { errorClass, labelClass } from "../common/form";
 import { SegmentedControl } from "../common/SegmentedControl";
-import { buttonClass } from "../common/Button";
+import { Button, buttonClass } from "../common/Button";
+import { isNotCounted, notCountedLabel } from "../../utils/simpleFlows";
 
 const expenseSchema = z.object({
   date: z.string().min(1, "Date is required"),
@@ -76,7 +77,7 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
     watch,
     setValue,
     reset,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<FormData>({
     // The schema switches between expense and income; both validate into the merged FormData shape.
     resolver: zodResolver(schema) as unknown as Resolver<FormData>,
@@ -390,20 +391,21 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
       >
         {cameFromView ? "Back" : "Cancel"}
       </button>
-      <button
+      <Button
         type="submit"
         form="transaction-form"
-        className={buttonClass("primary", "lg", "flex-[2]")}
+        loading={isSubmitting}
+        className="flex-[2]"
       >
         {submitLabel}
-      </button>
+      </Button>
     </div>
   );
 
   const details = initialData && (() => {
     const tx = initialData;
     const from = isIncome ? "" : tx.fromCC ? tx.creditCardName || "Credit card" : tx.fromBank;
-    const isSwitching = tx.subCategory === (isIncome ? "Switching In" : "Switching Out");
+    const isSwitching = isNotCounted(tx);
     const rows: [string, React.ReactNode][] = [
       ["Date", format(parseISO(tx.date), "EEEE, d MMMM yyyy")],
       ["Category", tx.category || "—"],
@@ -461,7 +463,7 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
           </p>
           {isSwitching && (
             <p className="mt-1 text-xs text-gray-500">
-              {isIncome ? "Switching In — not counted as income." : "Switching Out — not counted as spending."}
+              {notCountedLabel(tx)}
             </p>
           )}
         </div>

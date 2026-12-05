@@ -38,6 +38,7 @@
       "Elektronik",
       "Perlengkapan Rumah",
       "Lainnya",
+      "Mainan & Hobi",
       "Switching Out"
     ],
     "Utilities": [
@@ -46,6 +47,7 @@
       "Air",
       "Gas",
       "Telepon",
+      "Pulsa & Kuota",
       "Switching Out"
     ],
     "Entertainment": [
@@ -66,7 +68,7 @@
     ],
     "Family": ["Kiriman Keluarga", "Hadiah", "Acara Keluarga", "Switching Out"],
     "Groceries": ["Bulanan", "Pasar", "Supermarket", "Switching Out"],
-    "Travel": ["Tiket", "Hotel", "Akomodasi", "Switching Out"],
+    "Travel": ["Tiket", "Hotel", "Akomodasi", "Transport", "Switching Out"],
     "Payment": ["Top Up", "Tagihan", "Switching Out"],
     "Household Supplies": ["Peralatan", "Kebersihan", "Dapur", "Switching Out"],
     "Admin Fee": ["Bank Fee", "Service Fee", "Switching Out"],
@@ -74,6 +76,21 @@
       "Antar Rekening",
       "Bayar Hutang",
       "Tabungan",
+      "Pinjamkan Uang",
+      "Switching Out"
+    ],
+    "Housing": [
+      "Kos / Sewa",
+      "Iuran / IPL",
+      "Perbaikan Rumah",
+      "Switching Out"
+    ],
+    "Lifestyle": ["Rokok / Vape", "Hobi", "Perawatan Diri", "Switching Out"],
+    "Donation": [
+      "Sedekah / Infaq",
+      "Zakat",
+      "Donasi",
+      "Sumbangan Acara",
       "Switching Out"
     ],
     "Other": ["Lainnya", "Switching Out"]
@@ -89,6 +106,8 @@
       "Others",
       "Switching In"
     ],
+    "Account Transfer": ["Antar Rekening", "Switching In"],
+    "Loan": ["Pengembalian Pinjaman", "Terima Pinjaman", "Switching In"],
     "Other": ["Gift", "Cashback", "Refund", "Others", "Switching In"]
   }
 }

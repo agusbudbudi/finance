@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, Copy, FileText, History, Loader2, Lock, Upload } from "lucide-react";
-import { format, parseISO } from "date-fns";
+import { addDays, format, parseISO } from "date-fns";
 import { Modal } from "../common/Modal";
 import { Select } from "../common/Select";
 import { toast } from "../common/Toast";
 import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStore";
 import { useStatementStore } from "../../stores/useStatementStore";
+import { useProfileStore } from "../../stores/useProfileStore";
 import { useSimpleModeConfig } from "../../hooks/useSimpleModeConfig";
 import { looksLikeJago, parseJagoStatement } from "../../services/import/jagoStatementParser";
 import { looksLikeBca, parseBcaStatement } from "../../services/import/bcaStatementParser";
@@ -16,6 +17,7 @@ import { BankLogo } from "../common/BankLogo";
 import { EmptyState } from "../common/EmptyState";
 import { StatusBadge } from "../common/StatusBadge";
 import { plural } from "../../utils/plural";
+import { ImportRowStatus, type RowImportStatus } from "./ImportRowStatus";
 
 interface Props {
   isOpen: boolean;
@@ -34,15 +36,20 @@ interface Draft {
   category: string;
   subCategory: string;
   description: string;
-  duplicate: "exact" | "possible" | null;
+  /** exact: already imported · possible: entered by hand · transfer: other side of an own-account transfer already recorded */
+  duplicate: "exact" | "possible" | "transfer" | null;
   guessed: boolean;
 }
 
 const rp = (n: number) => `Rp ${Math.abs(n).toLocaleString("id-ID")}`;
 
+const OWN_TRANSFER = "Account Transfer";
+const shiftDay = (date: string, days: number) => format(addDays(parseISO(date), days), "yyyy-MM-dd");
+
 export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Props) => {
   const { transactions, addTransaction } = useSimpleTransactionStore();
   const { saveStatement } = useStatementStore();
+  const ownName = useProfileStore((s) => s.profile?.name);
   const { config } = useSimpleModeConfig();
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -59,6 +66,8 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
   const [isDragging, setIsDragging] = useState(false);
   // Bumped on every reset so a PDF read that finishes after the modal was closed/reset is ignored.
   const readToken = useRef(0);
+  // Progress per draft key while importing (and after a failed run, until the next one).
+  const [rowStatus, setRowStatus] = useState<Record<string, RowImportStatus>>({});
 
   const reset = () => {
     readToken.current++;
@@ -71,6 +80,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
     setDrafts([]);
     setShowInternal(false);
     setProgress(0);
+    setRowStatus({});
   };
 
   const close = () => {
@@ -97,22 +107,40 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
               t.amount === amount &&
               (type === "expense" ? t.fromBank === st.bank : t.toBank === st.bank),
           );
+        // Other side of a transfer between own accounts that's already recorded: money left one bank
+        // on day D and arrived at the other on D or D+1, same amount, filed under Account Transfer.
+        const transferSide =
+          !exact &&
+          !possible &&
+          transactions.some((t) => {
+            if (t.category !== OWN_TRANSFER || t.amount !== amount) return false;
+            const tIsIncome = t.type === "income";
+            if (type === "income" && !tIsIncome) {
+              // Arriving here; the recorded outgoing leg went to this bank (or didn't say where).
+              return (!t.toBank || t.toBank === st.bank) && t.fromBank !== st.bank && (t.date === r.date || t.date === shiftDay(r.date, -1));
+            }
+            if (type === "expense" && tIsIncome) {
+              // Leaving here; the recorded incoming leg landed in another bank on D or D+1.
+              return t.toBank !== st.bank && (t.date === r.date || t.date === shiftDay(r.date, 1));
+            }
+            return false;
+          });
         const guess = suggestCategory(
-          { type, merchant: r.counterparty, text: `${r.counterparty} ${r.notes}`, pocket: r.pocket, time: r.time },
+          { type, merchant: r.counterparty, text: `${r.counterparty} ${r.notes}`, pocket: r.pocket, time: r.time, ownName },
           transactions,
           config,
         );
         return {
           key: `${r.externalId ?? "row"}-${i}`, // index keeps keys unique even if a statement repeats an #ID
           row: r,
-          include: !exact && !possible,
+          include: !exact && !possible && !transferSide,
           type,
-          category: guess?.category ?? "",
-          subCategory: guess?.subCategory ?? "",
+          category: transferSide ? OWN_TRANSFER : (guess?.category ?? ""),
+          subCategory: transferSide ? "Antar Rekening" : (guess?.subCategory ?? ""),
           // BCA detail lines are mostly codes; the parsed counterparty reads better.
           description: st.bank === "BCA" ? r.counterparty || r.type : r.notes || r.counterparty || r.type,
-          duplicate: exact ? "exact" : possible ? "possible" : null,
-          guessed: !!guess,
+          duplicate: exact ? "exact" : possible ? "possible" : transferSide ? "transfer" : null,
+          guessed: transferSide || !!guess,
         };
       });
   };
@@ -182,6 +210,16 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
   const failedChecks = statement?.checks.filter((c) => !c.ok) ?? [];
   const exactCount = drafts.filter((d) => d.duplicate === "exact").length;
   const possibleCount = drafts.filter((d) => d.duplicate === "possible").length;
+  const transferCount = drafts.filter((d) => d.duplicate === "transfer").length;
+
+  // For an own-account transfer, the other bank named in the row (e.g. "JAGO" in a BCA transfer line).
+  const otherBank = (d: Draft): string | undefined => {
+    const text = `${d.row.counterparty} ${d.row.notes} ${d.row.sourceDetail.join(" ")}`.toLowerCase();
+    return (config?.banks ?? [])
+      .filter((b) => b !== statement?.bank)
+      .sort((a, b) => b.length - a.length) // "Mandiri Family" before "Mandiri"
+      .find((b) => new RegExp(`\\b${b.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(text));
+  };
   const allImported = drafts.length > 0 && exactCount === drafts.length;
   const totals = useMemo(
     () => ({
@@ -196,15 +234,20 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
     setStep("importing");
     let count = 0;
     const savedKeys = new Set<string>();
+    let current: string | null = null;
+    setRowStatus(Object.fromEntries(included.map((d) => [d.key, "queued" as const])));
+    const mark = (key: string, status: RowImportStatus) => setRowStatus((s) => ({ ...s, [key]: status }));
     try {
       for (const d of included) {
+        current = d.key;
+        mark(d.key, "saving");
         const amount = Math.abs(d.row.amount);
         await addTransaction({
           id: crypto.randomUUID(),
           type: d.type,
           date: d.row.date,
-          fromBank: d.type === "expense" ? statement.bank : "Outside",
-          toBank: d.type === "income" ? statement.bank : undefined,
+          fromBank: d.type === "expense" ? statement.bank : d.category === OWN_TRANSFER ? (otherBank(d) ?? "Outside") : "Outside",
+          toBank: d.type === "income" ? statement.bank : d.category === OWN_TRANSFER ? otherBank(d) : undefined,
           amount,
           category: d.category,
           subCategory: d.subCategory,
@@ -215,6 +258,8 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
           importSource: `${statement.bank.toLowerCase()}-statement`,
         });
         savedKeys.add(d.key);
+        mark(d.key, "done");
+        current = null;
         count++;
         setProgress(count);
       }
@@ -233,6 +278,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
       onClose();
     } catch (err) {
       console.error(err);
+      if (current) mark(current, "error");
       toast.error("Import stopped", `${count} of ${included.length} saved. Saved rows are now unchecked — press Import again to retry the rest.`);
       setStep("preview");
       // Keep the user's edits; rows that were saved become "already imported" so a retry skips them.
@@ -452,6 +498,20 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
             </div>
           )}
 
+          {transferCount > 0 && (
+            <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200">
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <div>
+                <p className="font-semibold">
+                  {plural(transferCount, "transfer")} between your own accounts already recorded
+                </p>
+                <p className="mt-0.5 text-emerald-800/80 dark:text-emerald-200/80">
+                  The other side is already in your records as Account Transfer (same amount, same or next day). Left unchecked so it isn't counted twice.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Rows */}
           {drafts.length === 0 ? (
             <div className="rounded-lg border border-gray-100 dark:border-gray-800">
@@ -465,7 +525,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
           ) : (
             <ul className="divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-100 dark:divide-gray-800 dark:border-gray-800">
               {drafts.map((d) => (
-                <DraftRow key={d.key} d={d} config={config} onChange={(p) => update(d.key, p)} disabled={step === "importing"} />
+                <DraftRow key={d.key} d={d} config={config} onChange={(p) => update(d.key, p)} disabled={step === "importing"} status={rowStatus[d.key]} />
               ))}
             </ul>
           )}
@@ -530,11 +590,14 @@ const DraftRow = ({
   config,
   onChange,
   disabled,
+  status,
 }: {
   d: Draft;
   config: ReturnType<typeof useSimpleModeConfig>["config"];
   onChange: (p: Partial<Draft>) => void;
   disabled: boolean;
+  /** Import progress for this row; undefined when no import has run for it. */
+  status?: RowImportStatus;
 }) => {
   const catMap = (d.type === "income" ? config?.incomeCategories : config?.categories) ?? {};
   const needsCategory = d.include && (!d.category || !d.subCategory);
@@ -561,6 +624,7 @@ const DraftRow = ({
               </StatusBadge>
             )}
             {d.duplicate === "possible" && <StatusBadge size="sm" tone="warning">Possible duplicate</StatusBadge>}
+            {d.duplicate === "transfer" && <StatusBadge size="sm" tone="success">Own transfer recorded</StatusBadge>}
           </p>
           <p className="truncate text-xs text-gray-500">
             {format(parseISO(d.row.date), "EEE, d MMM")}
@@ -595,10 +659,13 @@ const DraftRow = ({
         </div>
       </div>
 
-      <span className={`text-right text-sm font-semibold md:w-32 ${d.type === "income" ? "text-emerald-600 dark:text-emerald-400" : "text-gray-900 dark:text-white"}`}>
-        {d.type === "income" ? "+ " : "− "}
-        {rp(d.row.amount)}
-      </span>
+      <div className="flex items-center justify-end gap-3 md:w-40 md:shrink-0">
+        <span className={`text-right text-sm font-semibold ${d.type === "income" ? "text-emerald-600 dark:text-emerald-400" : "text-gray-900 dark:text-white"}`}>
+          {d.type === "income" ? "+ " : "− "}
+          {rp(d.row.amount)}
+        </span>
+        {status && <ImportRowStatus status={status} />}
+      </div>
     </li>
   );
 };

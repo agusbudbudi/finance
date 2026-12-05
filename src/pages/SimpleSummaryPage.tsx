@@ -20,6 +20,8 @@ import { PageHeader } from "../components/common/layout";
 import { SegmentedControl } from "../components/common/SegmentedControl";
 import { plural } from "../utils/plural";
 import { CreditCardArt, IncomeArt, SavingsArt, SpendingArt } from "../components/dashboard/HeroArt";
+import { useUIStore } from "../stores/useUIStore";
+import { isNotCounted } from "../utils/simpleFlows";
 
 type Tab = "overview" | "income" | "spending" | "cc";
 type Row = [string, number];
@@ -41,19 +43,20 @@ const groupBy = <T extends { amount: number }>(txs: T[], key: (t: T) => string):
   ).sort((a, b) => b[1] - a[1]);
 
 export const SimpleSummaryPage = () => {
-  const { transactions, filters, applyFilters } = useSimpleTransactionStore();
-  const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
+  const { transactions } = useSimpleTransactionStore();
+  const selectedMonth = useUIStore((s) => s.simpleMonth);
+  const setSelectedMonth = useUIStore((s) => s.setSimpleMonth);
   const [activeTab, setActiveTab] = useState<Tab>("overview");
   const monthName = format(parseISO(`${selectedMonth}-01`), "MMMM");
 
   const s = useMemo(() => {
     const expenses = transactions.filter(
-      (t) => (t.type || "expense") === "expense" && t.date.startsWith(selectedMonth) && applyFilters(t),
+      (t) => (t.type || "expense") === "expense" && t.date.startsWith(selectedMonth),
     );
-    const incomes = transactions.filter((t) => t.type === "income" && t.date.startsWith(selectedMonth) && applyFilters(t));
+    const incomes = transactions.filter((t) => t.type === "income" && t.date.startsWith(selectedMonth));
 
-    const switchingOut = expenses.filter((t) => t.subCategory === "Switching Out");
-    const switchingIn = incomes.filter((t) => t.subCategory === "Switching In");
+    const switchingOut = expenses.filter((t) => isNotCounted(t));
+    const switchingIn = incomes.filter((t) => isNotCounted(t));
     const totalSwitchingOut = sumBy(switchingOut);
     const totalSwitchingIn = sumBy(switchingIn);
 
@@ -64,7 +67,7 @@ export const SimpleSummaryPage = () => {
 
     const cc = expenses.filter((t) => t.fromCC);
     const totalCCExpense = sumBy(cc);
-    const totalPureCCExpense = totalCCExpense - sumBy(cc.filter((t) => t.subCategory === "Switching Out"));
+    const totalPureCCExpense = totalCCExpense - sumBy(cc.filter((t) => isNotCounted(t)));
 
     const sub = (t: { category: string; subCategory: string }) => `${t.category} > ${t.subCategory}`;
     return {
@@ -86,12 +89,12 @@ export const SimpleSummaryPage = () => {
       expenseSubs: groupBy(expenses, sub),
       incomeCats: groupBy(incomes, (t) => t.category),
       incomeSubs: groupBy(incomes, sub),
+      pureIncomeSubs: groupBy(incomes.filter((t) => !isNotCounted(t)), sub),
+      pureExpenseSubs: groupBy(expenses.filter((t) => !isNotCounted(t)), sub),
       ccCats: groupBy(cc, (t) => t.category),
       ccSubs: groupBy(cc, sub),
     };
-    // `filters` is listed on purpose: applyFilters reads it from the store, so changes must recompute.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [transactions, selectedMonth, applyFilters, filters]);
+  }, [transactions, selectedMonth]);
 
   const savingRate = s.totalPureIncome > 0 ? (s.leftOver / s.totalPureIncome) * 100 : null;
 
@@ -164,7 +167,7 @@ export const SimpleSummaryPage = () => {
           <div>
             <h2 className="text-sm font-semibold text-gray-900 dark:text-white">Reimbursement tracking</h2>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              Money you paid out for others or moved away ("Switching Out") vs money that came back ("Switching In").
+              Money you paid out for others, lent or moved away ("Switching Out", Account Transfer) vs money that came back ("Switching In", Loan).
               Neither is counted as income or spending.
             </p>
           </div>
@@ -197,15 +200,15 @@ export const SimpleSummaryPage = () => {
           <SummaryChart
             type="bar"
             title="Income distribution"
-            description="Pure income by source detail (reimbursements excluded)."
-            data={s.incomeSubs}
+            description="Pure income by source detail (reimbursements and loans excluded)."
+            data={s.pureIncomeSubs}
             palette={INCOME_COLORS}
           />
           <SummaryChart
             type="pie"
             title="Spending distribution"
-            description="Pure spending by sub category (transfers excluded)."
-            data={s.expenseSubs}
+            description="Pure spending by sub category (transfers and loans excluded)."
+            data={s.pureExpenseSubs}
             palette={SPENDING_COLORS}
           />
         </div>
@@ -410,7 +413,7 @@ const SummaryChart = ({
       {description && <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{description}</p>}
 
       {chartData.length === 0 ? (
-        <EmptyState illustration="chart" title="No data for this period" description="Try another month or clear the filters." />
+        <EmptyState illustration="chart" title="No data for this period" description="Try another month." />
       ) : (
         <>
           <div className="relative mt-4 h-[280px] w-full">

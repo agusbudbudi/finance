@@ -7,6 +7,7 @@ import { ImportChooserModal } from "../components/simple-mode/ImportChooserModal
 import { StatementImportModal } from "../components/simple-mode/StatementImportModal";
 import type { StatementBank } from "../services/import/statementTypes";
 import { SimpleTransaction } from "../types/simpleTransaction";
+import { useUIStore } from "../stores/useUIStore";
 
 export const SimpleModePage = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -14,7 +15,8 @@ export const SimpleModePage = () => {
   const [isChooserOpen, setIsChooserOpen] = useState(false);
   const [isStatementOpen, setIsStatementOpen] = useState(false);
   const [statementBank, setStatementBank] = useState<StatementBank | undefined>(undefined);
-  const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
+  const selectedMonth = useUIStore((s) => s.simpleMonth);
+  const setSelectedMonth = useUIStore((s) => s.setSimpleMonth);
   const [editingTx, setEditingTx] = useState<SimpleTransaction | null>(null);
   const [drawerMode, setDrawerMode] = useState<"view" | "edit">("edit");
 

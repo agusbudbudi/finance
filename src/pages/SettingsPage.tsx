@@ -25,6 +25,7 @@ import { useUIStore } from "../stores/useUIStore";
 import { useProfileStore } from "../stores/useProfileStore";
 import { useAuthStore } from "../stores/useAuthStore";
 import { buttonClass } from "../components/common/Button";
+import { toast } from "../components/common/Toast";
 
 const RESET_WORD = "RESET";
 
@@ -114,9 +115,16 @@ export const SettingsPage = () => {
     }
   };
 
+  const [resetting, setResetting] = useState(false);
   const confirmReset = async () => {
-    await StorageService.clearAll();
-    window.location.reload();
+    setResetting(true);
+    try {
+      await StorageService.clearAll();
+      window.location.reload();
+    } catch {
+      setResetting(false);
+      toast.error("Couldn't reset data", "Please try again.");
+    }
   };
 
   return (
@@ -294,11 +302,12 @@ export const SettingsPage = () => {
             <SecondaryButton onClick={() => setIsResetOpen(false)}>Cancel</SecondaryButton>
             <button
               type="button"
-              disabled={resetText !== RESET_WORD}
+              disabled={resetText !== RESET_WORD || resetting}
+              aria-busy={resetting || undefined}
               onClick={confirmReset}
               className="flex h-10 items-center gap-2 rounded-lg bg-rose-600 px-4 text-sm font-semibold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <Trash2 className="h-4 w-4" />
+              {resetting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
               Delete everything
             </button>
           </div>

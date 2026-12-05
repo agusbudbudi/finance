@@ -26,6 +26,9 @@ const HUES = {
   slate: { main: "#64748B", light: "#CBD5E1", dark: "#334155" },
   emerald: { main: "#10B981", light: "#A7F3D0", dark: "#047857" },
   gray: { main: "#9CA3AF", light: "#E5E7EB", dark: "#4B5563" },
+  rose: { main: "#F43F5E", light: "#FDA4AF", dark: "#BE123C" },
+  fuchsia: { main: "#D946EF", light: "#F5D0FE", dark: "#A21CAF" },
+  ochre: { main: "#CA8A04", light: "#FDE68A", dark: "#854D0E" },
 } satisfies Record<string, Hue>;
 
 type Drawing = (h: Hue) => ReactNode;
@@ -215,6 +218,39 @@ const D: Record<string, Drawing> = {
       <rect x="11" y="8" width="2" height="13.3" fill={h.light} />
     </>
   ),
+  // Boarding house / apartment block with a key — rent paid to a landlord.
+  building: (h) => (
+    <>
+      <rect x="3" y="2.8" width="14" height="2.6" rx="1" fill={h.dark} />
+      <rect x="4" y="4.6" width="12" height="16.6" rx="1.4" fill={h.main} />
+      <rect x="6.2" y="7.4" width="2.8" height="2.6" rx=".6" fill={h.light} />
+      <rect x="11" y="7.4" width="2.8" height="2.6" rx=".6" fill={h.light} />
+      <rect x="6.2" y="11.6" width="2.8" height="2.6" rx=".6" fill={h.light} />
+      <rect x="11" y="11.6" width="2.8" height="2.6" rx=".6" fill={h.light} />
+      <rect x="8.6" y="16" width="2.8" height="5.2" rx=".6" fill={h.dark} />
+      <circle cx="19" cy="11.6" r="2.3" fill={h.light} stroke={h.dark} strokeWidth="1.4" />
+      <rect x="18.3" y="13.6" width="1.4" height="7" rx=".5" fill={h.dark} />
+      <rect x="19.4" y="17.4" width="1.8" height="1.2" rx=".4" fill={h.dark} />
+      <rect x="19.4" y="19.4" width="1.3" height="1.2" rx=".4" fill={h.dark} />
+    </>
+  ),
+  // Sparkles — personal treats and habits.
+  sparkle: (h) => (
+    <>
+      <path d="M10 2.8c.7 4 2.6 5.9 6.6 6.6-4 .7-5.9 2.6-6.6 6.6-.7-4-2.6-5.9-6.6-6.6 4-.7 5.9-2.6 6.6-6.6z" fill={h.main} />
+      <path d="M17.6 13c.4 2.1 1.3 3 3.4 3.4-2.1.4-3 1.3-3.4 3.4-.4-2.1-1.3-3-3.4-3.4 2.1-.4 3-1.3 3.4-3.4z" fill={h.dark} />
+      <circle cx="18" cy="5" r="1.5" fill={h.light} />
+      <circle cx="6" cy="19.2" r="1.3" fill={h.light} />
+    </>
+  ),
+  // Heart held in an open hand — giving.
+  handheart: (h) => (
+    <>
+      <path d="M12.6 12.4s-4.8-2.8-4.8-6a2.5 2.5 0 0 1 4.8-1.2 2.5 2.5 0 0 1 4.8 1.2c0 3.2-4.8 6-4.8 6z" fill={h.main} />
+      <path d="M5 15h1.6l3.8-1.5a2.6 2.6 0 0 1 2.2.2l1.4.8h2.6a1.5 1.5 0 0 1 0 3H12.2h4.2l3-2a1.5 1.5 0 0 1 1.9 2.3l-3.5 3a3.2 3.2 0 0 1-2.1.8H5z" fill={h.light} />
+      <rect x="2.4" y="14.2" width="3" height="7.6" rx=".9" fill={h.dark} />
+    </>
+  ),
 };
 
 const EXPENSE: Record<string, [keyof typeof D, keyof typeof HUES]> = {
@@ -231,6 +267,9 @@ const EXPENSE: Record<string, [keyof typeof D, keyof typeof HUES]> = {
   "Household Supplies": ["spray", "cyan"],
   "Admin Fee": ["receipt", "slate"],
   "Account Transfer": ["transfer", "emerald"],
+  Housing: ["building", "ochre"],
+  Lifestyle: ["sparkle", "fuchsia"],
+  Donation: ["handheart", "rose"],
   Other: ["tag", "gray"],
   // Recurring bill categories (src/pages/RecurringPage.tsx)
   Subscription: ["phone", "indigo"],
@@ -256,6 +295,8 @@ const INCOME: Record<string, [keyof typeof D, keyof typeof HUES]> = {
   Salary: ["bills", "emerald"],
   Investment: ["chart", "green"],
   Reimbursement: ["refund", "sky"],
+  Loan: ["transfer", "teal"],
+  "Account Transfer": ["transfer", "emerald"],
   Other: ["gift", "amber"],
 };
 

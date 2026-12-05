@@ -33,7 +33,7 @@ export const useInvestmentStore = create<InvestmentStore>((set, get) => {
       set({ investment });
     },
 
-    updateConfig: (monthlyContribution: number, annualReturn: number) => {
+    updateConfig: async (monthlyContribution: number, annualReturn: number) => {
       const current = get().investment;
       if (!current) return;
 
@@ -50,8 +50,8 @@ export const useInvestmentStore = create<InvestmentStore>((set, get) => {
         updated.estimatedAnnualReturn,
       );
 
-      StorageService.set("investments", updated);
       set({ investment: updated });
+      await StorageService.set("investments", updated);
     },
 
     addContribution: (contribution: InvestmentContribution) => {

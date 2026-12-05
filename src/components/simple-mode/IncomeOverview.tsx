@@ -9,8 +9,9 @@ import { EmptyState } from "../common/EmptyState";
 import { MobileActionBar, PageHeader } from "../common/layout";
 import { headerActionClass } from "../common/Button";
 import { StatusBadge } from "../common/StatusBadge";
+import { isNotCounted } from "../../utils/simpleFlows";
+import { plural } from "../../utils/plural";
 
-const SWITCHING_IN = "Switching In";
 const rp = (n: number) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
 
 interface IncomeOverviewProps {
@@ -32,11 +33,11 @@ export const IncomeOverview = ({ month, onMonthChange, onAddClick, onImportClick
     const todayTotal = todayTxs.reduce((s, t) => s + t.amount, 0);
 
     const monthTxs = transactions.filter((t) => t.date.startsWith(month) && isIncome(t) && applyFilters(t));
-    const switchingTxs = monthTxs.filter((t) => t.subCategory === SWITCHING_IN);
+    const switchingTxs = monthTxs.filter((t) => isNotCounted(t));
     const switchingTotal = switchingTxs.reduce((s, t) => s + t.amount, 0);
     const gross = monthTxs.reduce((s, t) => s + t.amount, 0);
     const pure = gross - switchingTotal;
-    const pureTxs = monthTxs.filter((t) => t.subCategory !== SWITCHING_IN);
+    const pureTxs = monthTxs.filter((t) => !isNotCounted(t));
 
     const group = (key: (t: (typeof pureTxs)[number]) => string) => {
       const m = new Map<string, number>();
@@ -166,7 +167,7 @@ export const IncomeOverview = ({ month, onMonthChange, onAddClick, onImportClick
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
           <span>
             <strong className="font-semibold text-gray-900 dark:text-white">{rp(stats.switchingTotal)}</strong> came back
-            from transfers or reimbursements ({stats.switchingCount} records, "Switching In") — not counted as income.
+            from transfers, reimbursements or loans ({plural(stats.switchingCount, "record")}, "Switching In", Account Transfer &amp; Loan) — not counted as income.
           </span>
         </div>
       </section>

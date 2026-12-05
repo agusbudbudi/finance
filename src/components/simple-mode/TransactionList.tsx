@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight, Edit2, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { endOfMonth, format, isToday, isYesterday, parseISO } from "date-fns";
 import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStore";
@@ -14,6 +14,7 @@ import { EmptyState, emptySecondaryBtn } from "../common/EmptyState";
 import { SearchInput } from "../common/form";
 import { FilterBar } from "../common/layout";
 import { SegmentedControl } from "../common/SegmentedControl";
+import { isNotCounted } from "../../utils/simpleFlows";
 
 const PAGE_SIZE = 20;
 const rp = (n: number) => `Rp ${n.toLocaleString("id-ID")}`;
@@ -36,7 +37,6 @@ interface TransactionListProps {
 
 export const TransactionList = ({ type = "expense", month, onEditClick, onViewClick }: TransactionListProps) => {
   const isIncome = type === "income";
-  const switchingSub = isIncome ? "Switching In" : "Switching Out";
   const noun = isIncome ? "income" : "expense";
   const nounPlural = isIncome ? "income records" : "expenses";
   const { transactions, deleteTransaction, filters, setFilters, resetFilters, applyFilters } =
@@ -74,6 +74,21 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
   }, [monthExpenses, applyFilters, filters, search]);
 
   useEffect(() => setPage(1), [month, filters, search]);
+
+  // Row filters belong to this page only: start clean and clear them when leaving, so they don't
+  // carry over to Income / Expenses or silently change the overview totals elsewhere.
+  useEffect(() => {
+    resetFilters();
+    return () => resetFilters();
+  }, [resetFilters]);
+
+  // A date range only makes sense inside the month it was picked for; clear it when the month changes.
+  const prevMonth = useRef(month);
+  useEffect(() => {
+    if (prevMonth.current === month) return;
+    prevMonth.current = month;
+    setFilters({ startDate: "", endDate: "" });
+  }, [month, setFilters]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   // Clamp: deleting the last row on the last page must not leave an empty page.
@@ -259,7 +274,7 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
                 {g.rows.map((tx) => {
                   // Income is stored with fromBank "Outside"; only the receiving bank matters.
                   const from = isIncome ? "" : tx.fromCC ? tx.creditCardName || "Credit card" : tx.fromBank;
-                  const isSwitching = tx.subCategory === switchingSub;
+                  const isSwitching = isNotCounted(tx);
                   return (
                     <li
                       key={tx.id}

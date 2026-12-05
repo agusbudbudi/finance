@@ -18,8 +18,9 @@ import { toast } from "../common/Toast";
 import { Drawer } from "../common/Drawer";
 import { DetailList } from "../common/layout";
 import { MoneyInput, errorClass, inputClass, labelClass } from "../common/form";
-import { buttonClass } from "../common/Button";
+import { Button, buttonClass } from "../common/Button";
 import { StatusBadge } from "../common/StatusBadge";
+import { useSubmitting } from "../../hooks/useSubmitting";
 
 interface AllocationDrawerProps {
   isOpen: boolean;
@@ -113,6 +114,8 @@ export const AllocationDrawer = ({
       })),
     [accounts],
   );
+
+  const { busy, submit } = useSubmitting();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -261,7 +264,7 @@ export const AllocationDrawer = ({
   const form = (
     <form
       id="allocation-drawer-form"
-      onSubmit={handleSubmit}
+      onSubmit={submit(handleSubmit)}
       className="flex flex-col gap-4"
     >
       <div>
@@ -323,13 +326,14 @@ export const AllocationDrawer = ({
       >
         {cameFromView ? "Back" : "Cancel"}
       </button>
-      <button
+      <Button
         type="submit"
         form="allocation-drawer-form"
-        className={buttonClass("primary", "lg", "flex-[2]")}
+        loading={busy}
+        className="flex-[2]"
       >
         {allocation ? "Save changes" : "Add allocation"}
-      </button>
+      </Button>
     </div>
   );
 

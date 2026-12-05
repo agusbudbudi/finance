@@ -7,7 +7,8 @@ import { BankLogo } from "../common/BankLogo";
 import { formatCurrency } from "../../utils/formatters";
 import { toast } from "../common/Toast";
 import { CATEGORY_BADGE_STYLES } from "./IncomeStreamDrawer";
-import { buttonClass } from "../common/Button";
+import { Button, buttonClass } from "../common/Button";
+import { useSubmitting } from "../../hooks/useSubmitting";
 
 interface AllocateIncomeDrawerProps {
   income: FreelanceIncome | null;
@@ -65,6 +66,8 @@ export const AllocateIncomeDrawer = ({
       })),
     [accounts],
   );
+
+  const { busy, submit } = useSubmitting();
 
   // Keep the drawer mounted (closed) so it can slide in/out.
   if (!income) return <Drawer isOpen={false} onClose={onClose} title="Allocate income split">{null}</Drawer>;
@@ -138,20 +141,21 @@ export const AllocateIncomeDrawer = ({
           >
             Cancel
           </button>
-          <button
+          <Button
             type="submit"
             form="allocate-income-form"
             disabled={!isValid}
-            className={buttonClass("primary", "lg", "flex-[2]")}
+            loading={busy}
+            className="flex-[2]"
           >
             Confirm split
-          </button>
+          </Button>
         </div>
       }
     >
       <form
         id="allocate-income-form"
-        onSubmit={handleSubmit}
+        onSubmit={submit(handleSubmit)}
         className="flex flex-col gap-5"
       >
         <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-100 bg-gray-50/70 p-4 dark:border-gray-800 dark:bg-gray-800/40">

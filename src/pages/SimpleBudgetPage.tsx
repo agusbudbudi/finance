@@ -12,8 +12,11 @@ import { categoryOptions } from "../components/simple-mode/CategoryIllustration"
 import { EmptyState, emptyPrimaryBtn } from "../components/common/EmptyState";
 import { MobileActionBar, PageHeader } from "../components/common/layout";
 import { inputClass, labelClass } from "../components/common/form";
-import { buttonClass, headerActionClass } from "../components/common/Button";
+import { Button, buttonClass, headerActionClass } from "../components/common/Button";
 import { plural } from "../utils/plural";
+import { useUIStore } from "../stores/useUIStore";
+import { isNotCounted } from "../utils/simpleFlows";
+import { useSubmitting } from "../hooks/useSubmitting";
 
 interface Config {
   categories: Record<string, string[]>;
@@ -28,9 +31,8 @@ const formatRupiah = (val: string) => {
 const parseRupiah = (val: string) => Number(val.replace(/\D/g, "")) || 0;
 
 export const SimpleBudgetPage = () => {
-  const [selectedMonth, setSelectedMonth] = useState(
-    new Date().toISOString().slice(0, 7),
-  );
+  const selectedMonth = useUIStore((s) => s.simpleMonth);
+  const setSelectedMonth = useUIStore((s) => s.setSimpleMonth);
   const [config, setConfig] = useState<Config | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<SimpleBudgetItem | null>(null);
@@ -59,13 +61,13 @@ export const SimpleBudgetPage = () => {
     [config, form.category],
   );
 
-  // Monthly pure income (exclude Switching In)
+  // Monthly pure income (excludes Switching In and loans)
   const monthlyPureIncome = useMemo(() => {
     const incomes = transactions.filter(
       (t) => t.type === "income" && t.date.startsWith(selectedMonth),
     );
     const switchingIn = incomes
-      .filter((t) => t.subCategory === "Switching In")
+      .filter((t) => isNotCounted(t))
       .reduce((s, t) => s + t.amount, 0);
     return incomes.reduce((s, t) => s + t.amount, 0) - switchingIn;
   }, [transactions, selectedMonth]);
@@ -119,6 +121,8 @@ export const SimpleBudgetPage = () => {
     });
     setIsModalOpen(true);
   };
+
+  const { busy: savingBudget, run: runSave } = useSubmitting();
 
   const handleSave = async () => {
     if (!form.name || !form.category || !form.subCategory || !form.amountRaw)
@@ -266,7 +270,8 @@ export const SimpleBudgetPage = () => {
         subCategories={subCategories}
         categories={config ? Object.keys(config.categories) : []}
         onClose={closeDrawer}
-        onSave={handleSave}
+        onSave={() => runSave(handleSave)}
+        saving={savingBudget}
         isEdit={!!editingItem}
       />
 
@@ -380,6 +385,7 @@ const BudgetDrawer = ({
   subCategories,
   onClose,
   onSave,
+  saving,
   isEdit,
 }: {
   isOpen: boolean;
@@ -389,6 +395,7 @@ const BudgetDrawer = ({
   subCategories: string[];
   onClose: () => void;
   onSave: () => void;
+  saving: boolean;
   isEdit: boolean;
 }) => {
   useEffect(() => {
@@ -415,14 +422,15 @@ const BudgetDrawer = ({
           >
             Cancel
           </button>
-          <button
+          <Button
             type="submit"
             form="budget-form"
             disabled={!isValid}
-            className={buttonClass("primary", "lg", "flex-[2]")}
+            loading={saving}
+            className="flex-[2]"
           >
             {isEdit ? "Save changes" : "Add budget"}
-          </button>
+          </Button>
         </div>
       }
     >

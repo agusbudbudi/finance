@@ -1,4 +1,5 @@
 import { ButtonHTMLAttributes } from "react";
+import { Loader2 } from "lucide-react";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger-icon";
 type Size = "lg" | "md" | "sm";
@@ -23,14 +24,33 @@ export const buttonClass = (variant: Variant = "primary", size: Size = "lg", ext
     VARIANT[variant]
   } ${variant === "danger-icon" ? (size === "lg" ? "h-11 w-11" : size === "md" ? "h-10 w-10" : "h-8 w-8") : SIZE[size]} ${extra}`;
 
+/** Spinner shown inside a button while its action runs. */
+export const ButtonSpinner = () => <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />;
+
+/**
+ * `loading`: shows a spinner and disables the button (use while saving). The label stays,
+ * so the button keeps its width and the user still sees what is happening.
+ */
 export const Button = ({
   variant = "primary",
   size = "lg",
   className = "",
   type = "button",
+  loading = false,
+  disabled,
+  children,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size }) => (
-  <button type={type} className={buttonClass(variant, size, className)} {...rest} />
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; loading?: boolean }) => (
+  <button
+    type={type}
+    className={buttonClass(variant, size, className)}
+    disabled={disabled || loading}
+    aria-busy={loading || undefined}
+    {...rest}
+  >
+    {loading && <ButtonSpinner />}
+    {children}
+  </button>
 );
 
 /**

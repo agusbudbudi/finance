@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { format } from "date-fns";
 import { useProfileStore } from "../../stores/useProfileStore";
 import { useBudgetStore } from "../../stores/useBudgetStore";
 import { useAuthStore } from "../../stores/useAuthStore";
@@ -6,7 +7,8 @@ import { Modal } from "../common/Modal";
 import { Select } from "../common/Select";
 import { toast } from "../common/Toast";
 import { MoneyInput, inputClass, labelClass } from "../common/form";
-import { buttonClass } from "../common/Button";
+import { Button, buttonClass } from "../common/Button";
+import { useSubmitting } from "../../hooks/useSubmitting";
 
 interface ProfileModalProps {
   isOpen: boolean;
@@ -46,23 +48,25 @@ export const ProfileModal = ({ isOpen, onClose }: ProfileModalProps) => {
   const previewName = formData.name.trim() || user?.email?.split("@")[0] || "User";
   const avatarUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(previewName)}&background=eef3ff&color=3069fe&bold=true`;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const { busy, submit } = useSubmitting();
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const salaryNum = parseInt(formData.monthlySalary.replace(/\D/g, "")) || 0;
     const dayNum = parseInt(formData.salaryDay) || 1;
 
-    updateProfile({
+    await updateProfile({
       name: formData.name.trim(),
       monthlySalary: salaryNum,
       salaryDay: Math.min(Math.max(dayNum, 1), 31),
     });
 
     // Also update the current budget's salary if it exists
-    const currentMonthStr = new Date().toISOString().slice(0, 7);
+    const currentMonthStr = format(new Date(), "yyyy-MM");
     const targetBudget = currentBudget || getBudgetByMonth(currentMonthStr);
     if (targetBudget) {
-      updateBudget(targetBudget.id, {
+      await updateBudget(targetBudget.id, {
         income: {
           ...targetBudget.income,
           salary: salaryNum,
@@ -89,18 +93,19 @@ export const ProfileModal = ({ isOpen, onClose }: ProfileModalProps) => {
           >
             Cancel
           </button>
-          <button
+          <Button
             type="submit"
             form="profile-form"
             disabled={!formData.name.trim()}
-            className={buttonClass("primary", "lg", "flex-[2]")}
+            loading={busy}
+            className="flex-[2]"
           >
             Save profile
-          </button>
+          </Button>
         </div>
       }
     >
-      <form id="profile-form" onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <form id="profile-form" onSubmit={submit(handleSubmit)} className="flex flex-col gap-5">
         {/* Identity preview */}
         <div className="flex items-center gap-3 rounded-lg bg-gray-50 p-3 dark:bg-gray-800/60">
           <img src={avatarUrl} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
