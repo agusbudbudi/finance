@@ -86,6 +86,7 @@ const INCOME_RULES: [RegExp, string, string][] = [
 const hourOf = (time?: string) => (time ? parseInt(time.split(":")[0], 10) : NaN);
 
 const NOTE_RULES: [RegExp, (time?: string) => [string, string]][] = [
+  [/pajak bunga|koreksi bunga/i, () => ["Admin Fee", "Bank Fee"]],
   [/sarapan|breakfast/i, () => ["Food & Beverage", "Sarapan"]],
   [/makan|lunch|dinner|padang|warteg|bakso|nasi|ayam|sate|resto/i, (t) => ["Food & Beverage", hourOf(t) < 16 ? "Makan Siang" : "Makan Malam"]],
   [/snack|jajan/i, () => ["Food & Beverage", "Snack"]],
@@ -154,6 +155,8 @@ export const suggestCategory = (input: Input, history: SimpleTransaction[], conf
   // numbers so history still recognises the same merchant / ATM.
   const merchant = normalise(input.merchant).replace(/^(\d+ )+/, "");
 
+  const allText = `${input.merchant} ${input.text} ${input.bankType ?? ""}`;
+
   // 0. Transfer to/from the user's own name: moving own money, not income or spending.
   if (isOwnName(`${input.merchant} ${input.text}`, input.ownName) && valid(config, input.type, "Account Transfer", "Antar Rekening"))
     return { category: "Account Transfer", subCategory: "Antar Rekening", reason: "own-account" };
@@ -162,7 +165,7 @@ export const suggestCategory = (input: Input, history: SimpleTransaction[], conf
   // payment only moves money (not spending again).
   if (
     input.type === "expense" &&
-    CARD_PAYMENT.test(`${input.merchant} ${input.text} ${input.bankType ?? ""}`) &&
+    CARD_PAYMENT.test(allText) &&
     valid(config, "expense", "Account Transfer", "Bayar Kartu Kredit")
   )
     return { category: "Account Transfer", subCategory: "Bayar Kartu Kredit", reason: "card-payment" };
@@ -177,6 +180,8 @@ export const suggestCategory = (input: Input, history: SimpleTransaction[], conf
   if (input.type === "income") {
     for (const [re, cat, sub] of INCOME_RULES)
       if (re.test(input.text) && valid(config, "income", cat, sub)) return { category: cat, subCategory: sub, reason: "notes" };
+    if (/\bdeposito\b/i.test(allText) && !/\bbunga\b|interest|pajak/i.test(allText) && valid(config, "income", "Account Transfer", "Antar Rekening"))
+      return { category: "Account Transfer", subCategory: "Antar Rekening", reason: "notes" };
     return null;
   }
 
@@ -188,6 +193,9 @@ export const suggestCategory = (input: Input, history: SimpleTransaction[], conf
       const [cat, sub] = pick(input.time);
       if (valid(config, "expense", cat, sub)) return { category: cat, subCategory: sub, reason: "notes" };
     }
+
+  if (/\bdeposito\b/i.test(allText) && !/\bbunga\b|interest|koreksi bunga|pajak/i.test(allText) && valid(config, "expense", "Account Transfer", "Antar Rekening"))
+    return { category: "Account Transfer", subCategory: "Antar Rekening", reason: "notes" };
 
   if (input.pocket)
     for (const [re, cat, sub] of POCKET_RULES)

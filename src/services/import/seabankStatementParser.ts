@@ -183,8 +183,8 @@ export const parseSeabankStatement = (segs: TextSegment[]): ParsedStatement => {
         notes: note ? `${title} · ${note}` : "",
         amount,
         balance: bal ? parseMoney(bal.text) : null,
-        // Placing money into / taking it out of a SeaBank time deposit is moving your own money.
-        kind: /deposito/i.test(`${title} ${type}`) ? "internal" : amount < 0 ? "expense" : "income",
+        // Every row in TABUNGAN changes Tabungan's closing balance (including deposito interest/tax & placements/maturities).
+        kind: amount < 0 ? "expense" : "income",
         knownType,
       });
     }

@@ -31,7 +31,14 @@ export const resolveAccount = (accounts: Account[], name?: string): Account | un
 
 /** How a transaction moves money in or out of accounts, by bank name. */
 export const transactionFlows = (t: SimpleTransaction): { name: string; delta: number }[] => {
-  if (t.type === "income") return t.toBank ? [{ name: t.toBank, delta: t.amount }] : [];
+  if (t.type === "income") {
+    const flows: { name: string; delta: number }[] = t.toBank ? [{ name: t.toBank, delta: t.amount }] : [];
+    // Incoming own-account transfer imported from a statement names the source account in fromBank.
+    if (t.category === "Account Transfer" && !NOT_AN_ACCOUNT.has(norm(t.fromBank ?? ""))) {
+      flows.push({ name: t.fromBank, delta: -t.amount });
+    }
+    return flows;
+  }
   if (t.fromCC) return []; // a card charge leaves the bank accounts alone until the bill is paid
   const flows = [{ name: t.fromBank, delta: -t.amount }];
   if (t.toBank) flows.push({ name: t.toBank, delta: t.amount }); // moved to another own account
