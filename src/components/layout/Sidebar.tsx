@@ -1,22 +1,21 @@
 import { NavLink, useNavigate } from "react-router-dom";
+import { ChevronLeft, X, ShieldCheck, Zap } from "lucide-react";
 import {
-  LayoutDashboard,
-  ListChecks,
-  CreditCard as CardIcon,
-  TrendingUp,
-  Briefcase,
-  Wallet,
-  ChevronLeft,
-  X,
-  ShieldCheck,
-  Receipt,
-  Zap,
-  PieChart,
-  Target,
-  LucideIcon,
-} from "lucide-react";
+  BriefcaseIcon,
+  CalendarBoltIcon,
+  CardIcon,
+  ChecklistIcon,
+  GrowthIcon,
+  IncomeIcon,
+  NavIconProps,
+  OverviewIcon,
+  PieIcon,
+  ReceiptIcon,
+  TargetIcon,
+  WalletIcon,
+} from "./navIcons";
 import { useUIStore } from "../../stores/useUIStore";
-import { useEffect, useState } from "react";
+import { ComponentType, useEffect, useState } from "react";
 
 const DESKTOP_QUERY = "(min-width: 1024px)"; // Tailwind lg
 const useIsDesktop = () => {
@@ -30,24 +29,24 @@ const useIsDesktop = () => {
   return isDesktop;
 };
 
-type NavItem = { name: string; to: string; icon: LucideIcon };
+type NavItem = { name: string; to: string; icon: ComponentType<NavIconProps> };
 
 const fullNavigation: NavItem[] = [
-  { name: "Overview", to: "/dashboard", icon: LayoutDashboard },
-  { name: "Liquid Assets", to: "/buckets", icon: Wallet },
-  { name: "Credit System", to: "/credit-card", icon: CardIcon },
-  { name: "Income Streams", to: "/freelance", icon: Briefcase },
-  { name: "Budget Strategy", to: "/planner", icon: ListChecks },
-  { name: "Transactions", to: "/expense", icon: Receipt },
-  { name: "Automated Bills", to: "/recurring", icon: Zap },
-  { name: "Wealth Growth", to: "/investment", icon: TrendingUp },
+  { name: "Home", to: "/home", icon: OverviewIcon },
+  { name: "Accounts", to: "/accounts", icon: WalletIcon },
+  { name: "Credit Card", to: "/credit-card", icon: CardIcon },
+  { name: "Income", to: "/income", icon: BriefcaseIcon },
+  { name: "Budget", to: "/budget", icon: ChecklistIcon },
+  { name: "Spending", to: "/spending", icon: ReceiptIcon },
+  { name: "Bills", to: "/bills", icon: CalendarBoltIcon },
+  { name: "Investments", to: "/investments", icon: GrowthIcon },
 ];
 
 const simpleNavigation: NavItem[] = [
-  { name: "Expenses", to: "/simple", icon: Receipt },
-  { name: "Income", to: "/simple/income", icon: Briefcase },
-  { name: "Summary", to: "/simple/summary", icon: PieChart },
-  { name: "Budget Planner", to: "/simple/budget", icon: Target },
+  { name: "Spending", to: "/simple/spending", icon: ReceiptIcon },
+  { name: "Income", to: "/simple/income", icon: IncomeIcon },
+  { name: "Summary", to: "/simple/summary", icon: PieIcon },
+  { name: "Budget", to: "/simple/budget", icon: TargetIcon },
 ];
 
 export const Sidebar = () => {
@@ -60,7 +59,7 @@ export const Sidebar = () => {
 
   const handleToggleMode = () => {
     toggleSimpleMode();
-    navigate(isSimpleMode ? "/dashboard" : "/simple");
+    navigate(isSimpleMode ? "/home" : "/simple/spending");
   };
 
   const items = isSimpleMode ? simpleNavigation : fullNavigation;
@@ -123,12 +122,16 @@ export const Sidebar = () => {
             <li key={item.to}>
               <NavLink
                 to={item.to}
-                end={item.to === "/simple" || item.to === "/dashboard"}
+                end={item.to === "/simple/spending" || item.to === "/home"}
                 title={collapsed ? item.name : undefined}
                 className={({ isActive }) => rowClass(isActive)}
               >
-                <item.icon className="h-[18px] w-[18px] shrink-0" />
-                {!collapsed && <span className="truncate">{item.name}</span>}
+                {({ isActive }) => (
+                  <>
+                    <item.icon active={isActive} className="h-5 w-5" />
+                    {!collapsed && <span className="truncate">{item.name}</span>}
+                  </>
+                )}
               </NavLink>
             </li>
           ))}

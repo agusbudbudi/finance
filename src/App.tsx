@@ -32,9 +32,9 @@ function SimpleModeRedirect() {
     if (isPublicPath) return;
 
     if (isSimpleMode && !location.pathname.startsWith("/simple")) {
-      navigate("/simple", { replace: true });
+      navigate("/simple/spending", { replace: true });
     } else if (!isSimpleMode && location.pathname.startsWith("/simple")) {
-      navigate("/dashboard", { replace: true });
+      navigate("/home", { replace: true });
     }
   }, [isSimpleMode, location.pathname, navigate]);
 
@@ -54,19 +54,30 @@ function App() {
       <MasterPasswordGuard>
         <Routes>
           <Route path="/" element={<AppLayout />}>
-          <Route index element={<Navigate to="dashboard" replace />} />
-          <Route path="dashboard" element={<Dashboard />} />
-          <Route path="simple" element={<SimpleModePage />} />
+          <Route index element={<Navigate to="home" replace />} />
+          <Route path="home" element={<Dashboard />} />
+          <Route path="accounts" element={<BucketPortfolioPage />} />
+          <Route path="credit-card" element={<CreditCardPage />} />
+          <Route path="income" element={<FreelancePage />} />
+          <Route path="budget" element={<MonthlyPlanner />} />
+          <Route path="spending" element={<ExpensePage />} />
+          <Route path="bills" element={<RecurringPage />} />
+          <Route path="investments" element={<InvestmentPage />} />
+
+          <Route path="simple" element={<Navigate to="spending" replace />} />
+          <Route path="simple/spending" element={<SimpleModePage />} />
           <Route path="simple/income" element={<SimpleIncomePage />} />
           <Route path="simple/summary" element={<SimpleSummaryPage />} />
           <Route path="simple/budget" element={<SimpleBudgetPage />} />
-          <Route path="planner" element={<MonthlyPlanner />} />
-          <Route path="credit-card" element={<CreditCardPage />} />
-          <Route path="investment" element={<InvestmentPage />} />
-          <Route path="freelance" element={<FreelancePage />} />
-          <Route path="expense" element={<ExpensePage />} />
-          <Route path="buckets" element={<BucketPortfolioPage />} />
-          <Route path="recurring" element={<RecurringPage />} />
+
+          {/* Old URLs → new ones, so bookmarks keep working */}
+          <Route path="dashboard" element={<Navigate to="/home" replace />} />
+          <Route path="buckets" element={<Navigate to="/accounts" replace />} />
+          <Route path="freelance" element={<Navigate to="/income" replace />} />
+          <Route path="planner" element={<Navigate to="/budget" replace />} />
+          <Route path="expense" element={<Navigate to="/spending" replace />} />
+          <Route path="recurring" element={<Navigate to="/bills" replace />} />
+          <Route path="investment" element={<Navigate to="/investments" replace />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
         </Routes>
