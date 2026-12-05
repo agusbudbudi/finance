@@ -8,6 +8,7 @@ import { CloudSyncService } from "../../services/supabase/cloudSyncService";
 import { SupabaseStorageService } from "../../services/supabase/supabaseStorageService";
 import { StorageService } from "../../services/storage/storageService";
 import { rehydrateStores } from "../../services/storage/storeHydration";
+import { buttonClass } from "../common/Button";
 
 const VAULT_FEATURES = [
   { icon: ShieldCheck, label: "AES-256 client-side encryption" },
@@ -140,7 +141,7 @@ export const MasterPasswordGuard: React.FC<{ children: React.ReactNode }> = ({ c
             <button
               type="submit"
               disabled={isSyncing}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary-500 text-sm font-semibold text-white transition-colors hover:bg-primary-600 disabled:bg-primary-300"
+              className={buttonClass("primary", "lg", "w-full")}
             >
               {isSyncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unlock className="h-4 w-4" />}
               {isSyncing ? "Syncing & decrypting…" : "Unlock vault"}

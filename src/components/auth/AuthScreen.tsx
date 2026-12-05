@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   ShieldCheck,
 } from "lucide-react";
+import { buttonClass } from "../common/Button";
 
 const FEATURES = [
   { icon: TrendingUp, label: "Wealth Growth Tracking" },
@@ -144,7 +145,7 @@ export const AuthScreen: React.FC = () => {
             <button
               type="submit"
               disabled={loading}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary-500 text-sm font-semibold text-white transition-colors hover:bg-primary-600 disabled:bg-primary-300"
+              className={buttonClass("primary", "lg", "w-full")}
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
