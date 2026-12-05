@@ -17,6 +17,8 @@ import { plural } from "../utils/plural";
 import { useUIStore } from "../stores/useUIStore";
 import { isNotCounted } from "../utils/simpleFlows";
 import { useSubmitting } from "../hooks/useSubmitting";
+import { ALL_SUB_CATEGORIES, budgetTransactions, spentAcrossBudgets } from "../utils/simpleBudget";
+import { BudgetBreakdownBar, type BudgetSegment } from "../components/simple-mode/BudgetBreakdownBar";
 
 interface Config {
   categories: Record<string, string[]>;
@@ -76,14 +78,10 @@ export const SimpleBudgetPage = () => {
   const budgetStats = useMemo(
     () =>
       budgets.map((b) => {
-        const matching = transactions.filter(
-          (t) =>
-            (t.type === "expense" || !t.type) &&
-            t.date.startsWith(selectedMonth) &&
-            t.category === b.category &&
-            t.subCategory === b.subCategory,
-        );
+        const matching = budgetTransactions(b, transactions, selectedMonth);
         const spent = matching.reduce((s, t) => s + t.amount, 0);
+        // Category-wide budget: spending per sub category, coloured by its place in the config.
+        const segments = b.subCategory ? [] : budgetSegments(matching, config?.categories[b.category] ?? []);
         const remaining = b.amount - spent;
         const pctIncome =
           monthlyPureIncome > 0 ? (b.amount / monthlyPureIncome) * 100 : 0;
@@ -96,13 +94,15 @@ export const SimpleBudgetPage = () => {
           pctIncome,
           pctUsed,
           txCount: matching.length,
+          segments,
         };
       }),
-    [budgets, transactions, selectedMonth, monthlyPureIncome],
+    [budgets, transactions, selectedMonth, monthlyPureIncome, config],
   );
 
   const totalBudget = budgets.reduce((s, b) => s + b.amount, 0);
-  const totalSpent = budgetStats.reduce((s, b) => s + b.spent, 0);
+  // Each transaction once, even if it matches a category budget and a sub category budget.
+  const totalSpent = useMemo(() => spentAcrossBudgets(budgets, transactions, selectedMonth), [budgets, transactions, selectedMonth]);
   const totalRemaining = totalBudget - totalSpent;
 
   const openAdd = () => {
@@ -125,7 +125,7 @@ export const SimpleBudgetPage = () => {
   const { busy: savingBudget, run: runSave } = useSubmitting();
 
   const handleSave = async () => {
-    if (!form.name || !form.category || !form.subCategory || !form.amountRaw)
+    if (!form.name || !form.category || !form.amountRaw)
       return;
     const amount = parseRupiah(form.amountRaw);
     if (editingItem) {
@@ -294,6 +294,37 @@ export const SimpleBudgetPage = () => {
 
 const rp = (n: number) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
 
+const SERIES_SLOTS = 8;
+
+/**
+ * Spending per sub category for a category-wide budget. Each sub category keeps the colour of its
+ * position in the config (so colours don't shift month to month); past 8 they fold into "Other".
+ */
+const budgetSegments = (txs: { subCategory: string; amount: number }[], subOrder: string[]): BudgetSegment[] => {
+  const bySub = new Map<string, { amount: number; count: number }>();
+  for (const t of txs) {
+    const cur = bySub.get(t.subCategory) ?? { amount: 0, count: 0 };
+    bySub.set(t.subCategory, { amount: cur.amount + t.amount, count: cur.count + 1 });
+  }
+  const slotOf = (name: string) => {
+    const i = subOrder.indexOf(name);
+    return i >= 0 && i < SERIES_SLOTS ? i : SERIES_SLOTS; // unknown / 9th+ → Other
+  };
+  const known: (BudgetSegment & { slot: number })[] = [];
+  const other = { amount: 0, count: 0 };
+  for (const [name, v] of bySub) {
+    const slot = slotOf(name);
+    if (slot === SERIES_SLOTS) {
+      other.amount += v.amount;
+      other.count += v.count;
+    } else known.push({ name, ...v, slot, color: `var(--series-${slot + 1})` });
+  }
+  known.sort((a, b) => a.slot - b.slot);
+  const segs: BudgetSegment[] = known.map(({ slot: _slot, ...s }) => s);
+  if (other.amount > 0) segs.push({ name: "Other", ...other, color: "var(--series-other)" });
+  return segs;
+};
+
 const barColor = (pct: number) => (pct >= 90 ? "bg-rose-500" : pct >= 70 ? "bg-amber-500" : "bg-primary-500");
 
 const BudgetRow = ({
@@ -312,6 +343,7 @@ const BudgetRow = ({
     pctIncome: number;
     pctUsed: number;
     txCount: number;
+    segments: BudgetSegment[];
   };
   onEdit: () => void;
   onDelete: () => void;
@@ -325,7 +357,7 @@ const BudgetRow = ({
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">{item.name}</p>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            {item.category} · {item.subCategory}
+            {item.category} · {item.subCategory || ALL_SUB_CATEGORIES}
           </p>
         </div>
         <div className="order-last w-full sm:order-none sm:w-auto sm:text-right">
@@ -346,10 +378,16 @@ const BudgetRow = ({
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
-          <div className={`h-full rounded-full ${barColor(item.pctUsed)}`} style={{ width: `${item.pctUsed}%` }} />
-        </div>
+      <div className="flex items-start gap-3">
+        {item.segments.length > 0 ? (
+          <div className="flex-1 pt-0.5">
+            <BudgetBreakdownBar segments={item.segments} budget={item.amount} />
+          </div>
+        ) : (
+          <div className="mt-1.5 h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+            <div className={`h-full rounded-full ${barColor(item.pctUsed)}`} style={{ width: `${item.pctUsed}%` }} />
+          </div>
+        )}
         <span className={`w-12 text-right text-xs font-semibold ${isOver ? "text-rose-600 dark:text-rose-400" : "text-gray-700 dark:text-gray-300"}`}>
           {realPct.toFixed(0)}%
         </span>
@@ -405,7 +443,7 @@ const BudgetDrawer = ({
     return () => window.removeEventListener("keydown", onKey);
   }, [isOpen, onClose]);
 
-  const isValid = form.name && form.category && form.subCategory && form.amountRaw;
+  const isValid = form.name && form.category && form.amountRaw;
   const title = isEdit ? "Edit budget" : "Add budget";
 
   return (
@@ -479,19 +517,24 @@ const BudgetDrawer = ({
             />
           </div>
           <div>
-            <label htmlFor="budget-sub" className={labelClass}>Sub category</label>
+            <label htmlFor="budget-sub" className={labelClass}>
+              Sub category <span className="font-normal text-gray-400">(optional)</span>
+            </label>
             <Select
               id="budget-sub"
               value={form.subCategory}
               onChange={(v) => setForm((f) => ({ ...f, subCategory: v }))}
               options={subCategories}
-              placeholder={form.category ? "Select" : "Pick category first"}
+              emptyOption={form.category ? ALL_SUB_CATEGORIES : undefined}
+              placeholder="Pick category first"
               disabled={!form.category}
             />
           </div>
         </div>
         <p className="text-xs text-gray-400">
-          Spending in this category + sub category is counted against the limit automatically, every month.
+          {form.category && !form.subCategory
+            ? `All spending in ${form.category} counts against the limit, every month (transfers and Switching Out excluded).`
+            : "Spending in this category + sub category is counted against the limit automatically, every month."}
         </p>
       </form>
     </Drawer>
