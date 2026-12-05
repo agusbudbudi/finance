@@ -16,6 +16,7 @@ interface Brand {
 
 // Logos in /public/logos: BCA, Mandiri, GoPay, ShopeePay from each brand's official website;
 // Jago, BRI, SeaBank, Permata, OVO, DANA from Wikimedia Commons (official sites blocked automated access).
+// blu: white wordmark cut from the logo supplied by the user, shown on its teal tile (onBrand).
 // *-icon files are the symbol cropped from the official wordmark so it stays legible at 14–20px.
 const BRANDS: Brand[] = [
   { slug: "bca", match: /^bca\b/i, color: "#0060AF", initials: "BCA", file: "bca.svg", onBrand: true },
@@ -23,7 +24,7 @@ const BRANDS: Brand[] = [
   { slug: "mandiri", match: /^mandiri\b/i, color: "#003D79", initials: "M", file: "mandiri-icon.png", onBrand: true },
   { slug: "bri", match: /^bri\b/i, color: "#0A58C4", initials: "BRI", file: "bri-icon.png" },
   { slug: "seabank", match: /^sea\s?bank\b/i, color: "#EE6A11", initials: "S", file: "seabank-icon.png" },
-  { slug: "blu", match: /^blu\b/i, color: "#00B4C5", initials: "blu" },
+  { slug: "blu", match: /^blu\b/i, color: "#54CED3", initials: "blu", file: "blu-icon.png", onBrand: true },
   { slug: "permata", match: /^permata\b/i, color: "#0066FF", initials: "P", file: "permata-icon.png" },
   { slug: "ovo", match: /^ovo\b/i, color: "#5B47A8", initials: "OVO", file: "ovo-icon.png", onBrand: true },
   { slug: "gopay", match: /^go\s?pay\b/i, color: "#00AED6", initials: "G", file: "gopay-icon.png" },
