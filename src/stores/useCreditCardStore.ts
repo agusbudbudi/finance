@@ -8,7 +8,7 @@ import {
 import { StorageService } from "../services/storage/storageService";
 import { CreditCardCalculator } from "../services/calculations/creditCardCalculator";
 import { dueDateFor } from "../utils/recurring";
-import { addMonths, format } from "date-fns";
+import { addMonths, format, parseISO } from "date-fns";
 
 export const useCreditCardStore = create<CreditCardStore>((set, get) => ({
   cards: StorageService.get<CreditCard[]>("creditCards") || [],
@@ -20,6 +20,12 @@ export const useCreditCardStore = create<CreditCardStore>((set, get) => ({
 
   addCard: async (card: CreditCard) => {
     const updated = [...get().cards, card];
+    await StorageService.set("creditCards", updated);
+    set({ cards: updated });
+  },
+
+  removeCard: async (id: string) => {
+    const updated = get().cards.filter((c) => c.id !== id);
     await StorageService.set("creditCards", updated);
     set({ cards: updated });
   },
@@ -149,6 +155,96 @@ export const useCreditCardStore = create<CreditCardStore>((set, get) => ({
     await StorageService.set("creditCards", updated);
     set({ cards: updated });
     return statement;
+  },
+
+  autoCloseCycles: async (today = new Date()) => {
+    const todayStr = format(today, "yyyy-MM-dd");
+    const thisMonth = format(today, "yyyy-MM");
+    const created: CreditCardStatement[] = [];
+
+    const updated = get().cards.map((card) => {
+      let txs = card.currentMonth.transactions || [];
+      if (txs.length === 0) return card;
+      const statements = [...card.statements];
+      const day = card.billingCycle.statementDate;
+
+      // First month to look at: the one after the latest statement, else the earliest charge's.
+      const lastMonth = statements.map((s) => s.month).sort().pop();
+      let month = lastMonth
+        ? format(addMonths(parseISO(`${lastMonth}-01`), 1), "yyyy-MM")
+        : txs.map((t) => t.date.slice(0, 7)).sort()[0];
+
+      for (; month <= thisMonth && txs.length > 0; month = format(addMonths(parseISO(`${month}-01`), 1), "yyyy-MM")) {
+        const statementDate = dueDateFor(month, day);
+        if (statementDate > todayStr) break; // this month's statement day hasn't come yet
+        if (statements.some((s) => s.month === month)) continue; // closed by hand already
+        const billed = txs.filter((t) => t.date.slice(0, 10) <= statementDate);
+        if (billed.length === 0) continue; // nothing to bill → no empty statement
+        const statement: CreditCardStatement = {
+          id: crypto.randomUUID(),
+          month,
+          statementDate,
+          dueDate: dueDateFor(format(addMonths(parseISO(`${month}-01`), 1), "yyyy-MM"), card.billingCycle.dueDate),
+          totalSpent: billed.reduce((s, t) => s + t.amount, 0),
+          isPaid: false,
+          paidAt: null,
+          transactions: billed,
+        };
+        statements.unshift(statement);
+        created.push(statement);
+        txs = txs.filter((t) => !billed.includes(t));
+      }
+
+      if (statements.length === card.statements.length) return card;
+      const spent = txs.reduce((s, t) => s + t.amount, 0);
+      return {
+        ...card,
+        statements,
+        currentMonth: {
+          spent,
+          transactions: txs,
+          availableCredit: CreditCardCalculator.getAvailableCredit(card.creditLimit, spent),
+          utilizationRate: CreditCardCalculator.getUtilizationRate(spent, card.creditLimit),
+        },
+      };
+    });
+
+    if (created.length === 0) return [];
+    await StorageService.set("creditCards", updated);
+    set({ cards: updated });
+    return created;
+  },
+
+  applyBillPayment: async ({ txId, cardId, date, amount }) => {
+    // No card named → look at every card's statements.
+    const candidates = cardId ? get().cards.filter((c) => c.id === cardId) : get().cards;
+    const day = date.slice(0, 10);
+    // Oldest first, so a late payment settles the bill that has waited longest.
+    const target = candidates
+      .flatMap((c) => c.statements.map((s) => ({ cardId: c.id, s })))
+      .filter(({ s }) => !s.isPaid && s.statementDate.slice(0, 10) <= day && s.totalSpent <= amount)
+      .sort((a, b) => a.s.statementDate.localeCompare(b.s.statementDate))[0];
+    if (!target) return null;
+
+    const paid: CreditCardStatement = { ...target.s, isPaid: true, paidAt: day, paidByTxId: txId };
+    const updated = get().cards.map((c) =>
+      c.id === target.cardId ? { ...c, statements: c.statements.map((s) => (s.id === paid.id ? paid : s)) } : c,
+    );
+    await StorageService.set("creditCards", updated);
+    set({ cards: updated });
+    return paid;
+  },
+
+  revertBillPayment: async (txId: string) => {
+    if (!get().cards.some((c) => c.statements.some((s) => s.paidByTxId === txId))) return;
+    const updated = get().cards.map((c) => ({
+      ...c,
+      statements: c.statements.map((s) =>
+        s.paidByTxId === txId ? { ...s, isPaid: false, paidAt: null, paidByTxId: undefined } : s,
+      ),
+    }));
+    await StorageService.set("creditCards", updated);
+    set({ cards: updated });
   },
 
   markStatementPaid: async (cardId: string, statementId: string) => {

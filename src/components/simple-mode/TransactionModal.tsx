@@ -19,12 +19,15 @@ import { DetailList } from "../common/layout";
 import { errorClass, labelClass } from "../common/form";
 import { SegmentedControl } from "../common/SegmentedControl";
 import { Button, buttonClass } from "../common/Button";
-import { isNotCounted, notCountedLabel } from "../../utils/simpleFlows";
+import { isCardBillPayment, isNotCounted, notCountedLabel } from "../../utils/simpleFlows";
+import { useCreditCardStore } from "../../stores/useCreditCardStore";
 
 const expenseSchema = z.object({
   date: z.string().min(1, "Date is required"),
   fromBank: z.string().optional(),
   creditCardName: z.string().optional(),
+  /** Bayar Kartu Kredit only: which card the bill was for ("" = match automatically). */
+  paidCard: z.string().optional(),
   toBank: z.string().optional(),
   amount: z.number().min(1, "Amount must be greater than 0"),
   category: z.string().min(1, "Category is required"),
@@ -37,6 +40,8 @@ const incomeSchema = z.object({
   date: z.string().min(1, "Date is required"),
   fromBank: z.string().optional(),
   creditCardName: z.string().optional(),
+  /** Bayar Kartu Kredit only: which card the bill was for ("" = match automatically). */
+  paidCard: z.string().optional(),
   toBank: z.string().min(1, "Receiving bank is required"),
   amount: z.number().min(1, "Amount must be greater than 0"),
   category: z.string().min(1, "Category is required"),
@@ -47,6 +52,9 @@ const incomeSchema = z.object({
 
 type FormData = z.infer<typeof expenseSchema> & z.infer<typeof incomeSchema>;
 
+/** The card a saved bill payment was for (kept in creditCardName, since it wasn't paid by card). */
+const paidCardOf = (tx: SimpleTransaction) => (isCardBillPayment(tx) ? tx.creditCardName || "" : "");
+
 interface TransactionModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -56,9 +64,19 @@ interface TransactionModalProps {
   asDrawer?: boolean;
   /** "view" opens a read-only detail panel with an Edit button (drawer only). */
   mode?: "view" | "edit";
+  /** New expense only: start as paid with this credit card (e.g. opened from the Credit Card page). */
+  presetCreditCard?: string;
 }
 
-export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer = false, mode = "edit" }: TransactionModalProps) => {
+export const TransactionModal = ({
+  isOpen,
+  onClose,
+  type,
+  initialData,
+  asDrawer = false,
+  mode = "edit",
+  presetCreditCard,
+}: TransactionModalProps) => {
   const { config, isLoading } = useSimpleModeConfig();
   const { addTransaction, updateTransaction, deleteTransaction } = useSimpleTransactionStore();
   // View mode only makes sense for an existing transaction.
@@ -88,6 +106,7 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
       description: "",
       fromBank: "",
       creditCardName: "",
+      paidCard: "",
       toBank: "",
       category: "",
       subCategory: "",
@@ -104,28 +123,34 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
           description: initialData.description || "",
           fromBank: initialData.fromBank || "",
           creditCardName: initialData.creditCardName || "",
+          paidCard: paidCardOf(initialData),
           toBank: initialData.toBank || "",
           category: initialData.category || "",
           subCategory: initialData.subCategory || "",
         });
       } else {
+        const preset = !isIncome && presetCreditCard ? presetCreditCard : "";
         reset({
           date: format(new Date(), "yyyy-MM-dd"),
-          fromCC: false,
+          fromCC: !!preset,
           amount: 0,
           description: "",
           fromBank: "",
-          creditCardName: "",
+          creditCardName: preset,
+          paidCard: "",
           toBank: "",
           category: "",
           subCategory: "",
         });
       }
     }
-  }, [isOpen, initialData, reset]);
+  }, [isOpen, initialData, reset, isIncome, presetCreditCard]);
 
   const fromCC = watch("fromCC");
   const selectedCategory = watch("category");
+  const selectedSub = watch("subCategory");
+  // Bayar Kartu Kredit from a bank: ask which card instead of "Transfer to".
+  const payingCardBill = isCardBillPayment({ type, fromCC, category: selectedCategory, subCategory: selectedSub });
 
   // Reset dependent fields when fromCC or category changes
   useEffect(() => {
@@ -141,7 +166,19 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
   const withLogo = (names: string[]) =>
     names.map((n) => ({ value: n, label: n, icon: <BankLogo name={n} size={20} /> }));
   const banks = withLogo(config?.banks ?? []);
-  const creditCards = withLogo(config?.creditCards ?? []);
+  // A new expense started from a card: the "Paid with" choice is fixed to credit card.
+  const cardOnly = !isIncome && !initialData && !!presetCreditCard;
+  // The cards set up on the Credit Card page (config names only until a card exists), plus a
+  // preset or the edited transaction's own card name, so the select never shows empty.
+  const setUpCards = useCreditCardStore((s) => s.cards);
+  const creditCards = [
+    ...(setUpCards.length > 0
+      ? setUpCards.map((c) => ({ value: c.cardName, label: c.cardName, icon: <BankLogo name={c.bank} size={20} /> }))
+      : withLogo(config?.creditCards ?? [])),
+  ];
+  for (const extra of [presetCreditCard, initialData?.creditCardName]) {
+    if (extra && !creditCards.some((o) => o.value === extra)) creditCards.push(...withLogo([extra]));
+  }
   const categoryMap = (isIncome ? config?.incomeCategories : config?.categories) ?? {};
 
   // Every category › sub category pair, so the user can search a sub category directly.
@@ -158,12 +195,14 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
   };
 
   const onSubmit = async (data: FormData) => {
+    const paying = isCardBillPayment({ type, fromCC: data.fromCC, category: data.category, subCategory: data.subCategory });
     const txData = {
       type: type,
       date: data.date,
       fromBank: isIncome ? "Outside" : (data.fromCC ? "" : (data.fromBank || "")),
-      creditCardName: (!isIncome && data.fromCC) ? data.creditCardName : "",
-      toBank: data.toBank,
+      creditCardName: !isIncome && data.fromCC ? data.creditCardName : paying ? data.paidCard || "" : "",
+      // A card bill payment isn't a move to another bank account.
+      toBank: paying ? "" : data.toBank,
       amount: data.amount,
       category: data.category,
       subCategory: data.subCategory,
@@ -174,18 +213,35 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
     const noun = isIncome ? "Income" : "Expense";
     const amountText = `Rp ${data.amount.toLocaleString("id-ID")}`;
     try {
+      const id = initialData?.id ?? crypto.randomUUID();
       if (initialData) {
-        await updateTransaction(initialData.id, txData);
+        await updateTransaction(id, txData);
         toast.success(`${noun} updated`, amountText);
       } else {
         await addTransaction({
           ...txData,
-          id: crypto.randomUUID(),
+          id,
           createdAt: new Date().toISOString(),
         });
         toast.success(`${noun} saved`, `${amountText} · ${data.category}`);
       }
+      if (isCardBillPayment(txData)) {
+        const settled = useCreditCardStore
+          .getState()
+          .cards.flatMap((c) => c.statements)
+          .find((s) => s.paidByTxId === id);
+        if (settled) {
+          toast.success("Card statement paid", `${format(parseISO(`${settled.month}-01`), "MMMM yyyy")} · Rp ${settled.totalSpent.toLocaleString("id-ID")}`);
+        } else if (useCreditCardStore.getState().cards.some((c) => c.statements.some((s) => !s.isPaid))) {
+          // The payment is saved either way; this only says the card still shows a bill as unpaid.
+          toast.error("Statement still unpaid", "No unpaid statement dated on or before this payment is covered by its amount.");
+        }
+      }
     } catch (err) {
+      if (err instanceof Error && err.message === "billed") {
+        toast.error("Already on a card statement", "This charge was billed when the cycle closed, so it can't be edited.");
+        return;
+      }
       console.error(err);
       toast.error(`Couldn't save ${noun.toLowerCase()}`, "Please try again.");
       return;
@@ -212,6 +268,7 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
       description: initialData.description || "",
       fromBank: initialData.fromBank || "",
       creditCardName: initialData.creditCardName || "",
+      paidCard: paidCardOf(initialData),
       toBank: initialData.toBank || "",
       category: initialData.category || "",
       subCategory: initialData.subCategory || "",
@@ -268,17 +325,24 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
 
       {!isIncome && (
         <div>
-          <span className={labelClass}>Paid with</span>
-          <SegmentedControl
-            aria-label="Paid with"
-            value={fromCC ? "cc" : "bank"}
-            onChange={(v) => setValue("fromCC", v === "cc")}
-            options={[
-              { value: "bank", label: "Bank / wallet" },
-              { value: "cc", label: "Credit card" },
-            ]}
-          />
-          <div className="mt-2">
+          {cardOnly ? (
+            // Opened from the Credit Card page: always paid by card, only which card is asked.
+            <span className={labelClass}>Credit card</span>
+          ) : (
+            <>
+              <span className={labelClass}>Paid with</span>
+              <SegmentedControl
+                aria-label="Paid with"
+                value={fromCC ? "cc" : "bank"}
+                onChange={(v) => setValue("fromCC", v === "cc")}
+                options={[
+                  { value: "bank", label: "Bank / wallet" },
+                  { value: "cc", label: "Credit card" },
+                ]}
+              />
+            </>
+          )}
+          <div className={cardOnly ? "" : "mt-2"}>
             <Controller
               key={fromCC ? "cc" : "bank"}
               control={control}
@@ -377,7 +441,33 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
         </div>
       </div>
 
-      {!isIncome && !fromCC && (
+      {payingCardBill && setUpCards.length > 0 && (
+        <div>
+          <label htmlFor="tx-paidcard" className={labelClass}>Card paid</label>
+          <Controller
+            control={control}
+            name="paidCard"
+            render={({ field }) => (
+              <Select
+                id="tx-paidcard"
+                value={field.value ?? ""}
+                onChange={field.onChange}
+                options={setUpCards.map((c) => ({
+                  value: c.cardName,
+                  label: `${c.cardName} ·· ${c.lastFourDigits}`,
+                  icon: <BankLogo name={c.bank} size={20} />,
+                }))}
+                emptyOption={setUpCards.length > 1 ? "Any card (match automatically)" : `${setUpCards[0].cardName} ·· ${setUpCards[0].lastFourDigits}`}
+              />
+            )}
+          />
+          <p className="mt-1 text-xs text-gray-400">
+            Marks that card's oldest unpaid statement as paid when this amount covers it.
+          </p>
+        </div>
+      )}
+
+      {!isIncome && !fromCC && !payingCardBill && (
         <div>
           <label htmlFor="tx-transfer" className={labelClass}>Transfer to (optional)</label>
           <Controller

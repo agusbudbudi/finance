@@ -6,22 +6,24 @@ import { formatCurrency } from "../../utils/formatters";
 import { Drawer } from "../common/Drawer";
 import { Select } from "../common/Select";
 import { BankLogo } from "../common/BankLogo";
-import { CategoryIllustration, categoryOptions } from "../simple-mode/CategoryIllustration";
+import { CategoryIllustration } from "../simple-mode/CategoryIllustration";
+import { categoryLabel, expenseCategoryOptions } from "../expense/expenseMeta";
 import { DetailList } from "../common/layout";
 import { MoneyInput, errorClass, inputClass, labelClass } from "../common/form";
 import { Button, buttonClass } from "../common/Button";
 
-/** Usage categories (stored value) → illustration category name. */
-export const USAGE_CATEGORIES: { value: string; label: string; illustration: string }[] = [
-  { value: "Food", label: "Food & Dining", illustration: "Food & Beverage" },
-  { value: "Shopping", label: "Shopping", illustration: "Shopping" },
-  { value: "Transport", label: "Transport", illustration: "Transportation" },
-  { value: "Utilities", label: "Utilities", illustration: "Utilities" },
-  { value: "Other", label: "Other", illustration: "Other" },
-];
-export const usageIllustration = (category: string) =>
-  USAGE_CATEGORIES.find((c) => c.value === category)?.illustration ?? category;
-export const usageLabel = (category: string) => USAGE_CATEGORIES.find((c) => c.value === category)?.label ?? category;
+/**
+ * Categories card usage was logged under before it went through Spending. Kept only so older charges
+ * still show a proper label and drawing; new charges carry the Spending category.
+ */
+const LEGACY_USAGE: Record<string, { label: string; illustration: string }> = {
+  Food: { label: "Food & Dining", illustration: "Food & Beverage" },
+  Transport: { label: "Transport", illustration: "Transportation" },
+};
+export const usageIllustration = (category: string) => LEGACY_USAGE[category]?.illustration ?? category;
+export const usageLabel = (category: string) => LEGACY_USAGE[category]?.label ?? categoryLabel(category);
+
+const DEFAULT_USAGE_CATEGORY = "Food & Drink";
 
 export interface ProfilePayload {
   bank: string;
@@ -44,6 +46,8 @@ interface CreditCardDrawerProps {
   /** True when the entry was mirrored from an expense in Spending. */
   transactionLinked?: boolean;
   onDeleteTransaction?: (tx: CreditCardTransaction) => void;
+  /** Shown as a delete button while editing an existing card. */
+  onDeleteCard?: () => void;
   card: CreditCard | undefined;
   onClose: () => void;
   onSaveProfile: (p: ProfilePayload) => Promise<void>;
@@ -61,6 +65,7 @@ export const CreditCardDrawer = ({
   onSaveProfile,
   onLogUsage,
   onDeleteTransaction,
+  onDeleteCard,
 }: CreditCardDrawerProps) => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -68,7 +73,7 @@ export const CreditCardDrawer = ({
   // Usage form
   const [merchant, setMerchant] = useState("");
   const [amount, setAmount] = useState(0);
-  const [category, setCategory] = useState("Food");
+  const [category, setCategory] = useState(DEFAULT_USAGE_CATEGORY);
 
   // Profile form
   const [bank, setBank] = useState("");
@@ -85,7 +90,7 @@ export const CreditCardDrawer = ({
     if (mode === "usage") {
       setMerchant("");
       setAmount(0);
-      setCategory("Food");
+      setCategory(DEFAULT_USAGE_CATEGORY);
     } else {
       setBank(card?.bank ?? "");
       setCardName(card?.cardName ?? "");
@@ -96,15 +101,8 @@ export const CreditCardDrawer = ({
     }
   }, [mode, card?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const catOptions = useMemo(
-    () =>
-      categoryOptions(USAGE_CATEGORIES.map((c) => c.illustration)).map((o, i) => ({
-        ...o,
-        value: USAGE_CATEGORIES[i].value,
-        label: USAGE_CATEGORIES[i].label,
-      })),
-    [],
-  );
+  // Same list as the Spending form, since the usage is saved as an expense.
+  const catOptions = useMemo(() => expenseCategoryOptions(), []);
 
   const run = async (fn: () => Promise<void>) => {
     setSaving(true);
@@ -178,8 +176,8 @@ export const CreditCardDrawer = ({
         <Select id="cc-category" value={category} onChange={setCategory} options={catOptions} />
       </div>
       <p className="rounded-md bg-gray-50 px-3.5 py-2.5 text-xs text-gray-500 dark:bg-gray-800/60 dark:text-gray-400">
-        Adds to the current statement cycle only. To also count it as spending, log it in Spending with this card
-        as “Paid from” instead.
+        Saved as an expense in Spending paid with this card, so it counts toward spending and the current
+        statement cycle.
       </p>
     </form>
   );
@@ -328,6 +326,17 @@ export const CreditCardDrawer = ({
           <div key="view">{viewFooter}</div>
         ) : (
         <div key="form" className="flex gap-2">
+          {mode === "profile" && card && onDeleteCard && (
+            <button
+              type="button"
+              onClick={onDeleteCard}
+              aria-label="Delete card"
+              title="Delete card"
+              className={buttonClass("danger-icon", "lg", "shrink-0")}
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}

@@ -69,6 +69,7 @@ function App() {
           <Route path="simple/income" element={<SimpleIncomePage />} />
           <Route path="simple/summary" element={<SimpleSummaryPage />} />
           <Route path="simple/budget" element={<SimpleBudgetPage />} />
+          <Route path="simple/credit-card" element={<CreditCardPage />} />
 
           {/* Old URLs → new ones, so bookmarks keep working */}
           <Route path="dashboard" element={<Navigate to="/home" replace />} />
