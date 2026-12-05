@@ -8,17 +8,19 @@ import { MonthSelector } from "../components/common/MonthSelector";
 import { toast } from "../components/common/Toast";
 import { confirmDialog } from "../components/common/ConfirmDialog";
 import { Drawer } from "../components/common/Drawer";
-import { categoryOptions } from "../components/simple-mode/CategoryIllustration";
+import { CategoryIllustration, categoryOptions, getCategoryColor } from "../components/simple-mode/CategoryIllustration";
 import { EmptyState, emptyPrimaryBtn } from "../components/common/EmptyState";
-import { MobileActionBar, PageHeader } from "../components/common/layout";
+import { DetailList, MobileActionBar, PageHeader } from "../components/common/layout";
 import { inputClass, labelClass } from "../components/common/form";
 import { Button, buttonClass, headerActionClass } from "../components/common/Button";
 import { plural } from "../utils/plural";
 import { useUIStore } from "../stores/useUIStore";
 import { isNotCounted } from "../utils/simpleFlows";
 import { useSubmitting } from "../hooks/useSubmitting";
-import { ALL_SUB_CATEGORIES, budgetTransactions, spentAcrossBudgets } from "../utils/simpleBudget";
+import { ALL_SUB_CATEGORIES, budgetTransactions, spentAcrossBudgets, spentByCategory } from "../utils/simpleBudget";
 import { BudgetBreakdownBar, type BudgetSegment } from "../components/simple-mode/BudgetBreakdownBar";
+import { format, parseISO } from "date-fns";
+import type { SimpleTransaction } from "../types/simpleTransaction";
 
 interface Config {
   categories: Record<string, string[]>;
@@ -38,6 +40,8 @@ export const SimpleBudgetPage = () => {
   const [config, setConfig] = useState<Config | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<SimpleBudgetItem | null>(null);
+  // Budget open in the read-only detail view (the form can sit on top of it while editing).
+  const [viewId, setViewId] = useState<string | null>(null);
 
   // Form state
   const [form, setForm] = useState({
@@ -95,6 +99,7 @@ export const SimpleBudgetPage = () => {
           pctUsed,
           txCount: matching.length,
           segments,
+          transactions: matching,
         };
       }),
     [budgets, transactions, selectedMonth, monthlyPureIncome, config],
@@ -104,8 +109,18 @@ export const SimpleBudgetPage = () => {
   // Each transaction once, even if it matches a category budget and a sub category budget.
   const totalSpent = useMemo(() => spentAcrossBudgets(budgets, transactions, selectedMonth), [budgets, transactions, selectedMonth]);
   const totalRemaining = totalBudget - totalSpent;
+  // Total bar split by category, in config order, coloured like each category's illustration.
+  const totalSegments = useMemo<BudgetSegment[]>(() => {
+    const byCat = spentByCategory(budgets, transactions, selectedMonth);
+    const order = Object.keys(config?.categories ?? {});
+    const rank = (c: string) => (order.indexOf(c) === -1 ? order.length : order.indexOf(c));
+    return [...byCat.entries()]
+      .sort(([a], [b]) => rank(a) - rank(b))
+      .map(([name, v]) => ({ name, ...v, color: getCategoryColor(name) }));
+  }, [budgets, transactions, selectedMonth, config]);
 
   const openAdd = () => {
+    setViewId(null);
     setEditingItem(null);
     setForm({ name: "", category: "", subCategory: "", amountRaw: "" });
     setIsModalOpen(true);
@@ -147,13 +162,37 @@ export const SimpleBudgetPage = () => {
       await addBudget(newItem);
     }
     toast.success(editingItem ? "Budget updated" : "Budget added", `${form.name} · Rp ${amount.toLocaleString("id-ID")}`);
-    setIsModalOpen(false);
+    setIsModalOpen(false); // an edit opened from the detail view returns to it
+  };
+
+  const deleteItem = async (item: SimpleBudgetItem) => {
+    const ok = await confirmDialog({
+      title: "Delete budget?",
+      description: `"${item.name}" will be removed. This action can't be undone.`,
+    });
+    if (!ok) return;
+    try {
+      await deleteBudget(item.id);
+      if (viewId === item.id) setViewId(null);
+      toast.success("Budget deleted", item.name);
+    } catch {
+      toast.error("Couldn't delete budget", "Please try again.");
+    }
   };
 
   const usedPct = totalBudget > 0 ? (totalSpent / totalBudget) * 100 : 0;
   const budgetOfIncome = monthlyPureIncome > 0 ? (totalBudget / monthlyPureIncome) * 100 : null;
   const isOverall = totalRemaining < 0;
-  const closeDrawer = () => setIsModalOpen(false);
+  const viewItem = viewId ? (budgetStats.find((b) => b.id === viewId) ?? null) : null;
+  const closeDrawer = () => {
+    setIsModalOpen(false);
+    setViewId(null);
+  };
+  // Cancel in the form: back to the detail view when the edit came from it, otherwise close.
+  const cancelForm = () => {
+    setIsModalOpen(false);
+    if (!(editingItem && viewId === editingItem.id)) setViewId(null);
+  };
 
   return (
     <div className="flex w-full items-start">
@@ -210,9 +249,13 @@ export const SimpleBudgetPage = () => {
               </span>
             </div>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
-            <div className={`h-full rounded-full ${barColor(usedPct)}`} style={{ width: `${Math.min(usedPct, 100)}%` }} />
-          </div>
+          {totalSegments.length > 0 && totalBudget > 0 ? (
+            <BudgetBreakdownBar segments={totalSegments} budget={totalBudget} budgetLabel="total budget" />
+          ) : (
+            <div className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+              <div className={`h-full rounded-full ${barColor(usedPct)}`} style={{ width: `${Math.min(usedPct, 100)}%` }} />
+            </div>
+          )}
           {monthlyPureIncome > 0 && (
             <div className="flex items-start gap-2.5 rounded-md bg-gray-50 px-3.5 py-3 text-sm text-gray-600 dark:bg-gray-800/60 dark:text-gray-300">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
@@ -242,20 +285,15 @@ export const SimpleBudgetPage = () => {
                 <BudgetRow
                   key={item.id}
                   item={item}
-                  onEdit={() => openEdit(item)}
-                  onDelete={async () => {
-                    const ok = await confirmDialog({
-                      title: "Delete budget?",
-                      description: `"${item.name}" will be removed. This action can't be undone.`,
-                    });
-                    if (!ok) return;
-                    try {
-                      await deleteBudget(item.id);
-                      toast.success("Budget deleted", item.name);
-                    } catch {
-                      toast.error("Couldn't delete budget", "Please try again.");
-                    }
+                  onView={() => {
+                    setIsModalOpen(false);
+                    setViewId(item.id);
                   }}
+                  onEdit={() => {
+                    setViewId(null);
+                    openEdit(item);
+                  }}
+                  onDelete={() => deleteItem(item)}
                 />
               ))}
             </ul>
@@ -264,7 +302,12 @@ export const SimpleBudgetPage = () => {
       </div>
 
       <BudgetDrawer
-        isOpen={isModalOpen}
+        isOpen={isModalOpen || !!viewItem}
+        view={isModalOpen ? null : viewItem}
+        month={selectedMonth}
+        onCancel={cancelForm}
+        onEditView={() => viewItem && openEdit(viewItem)}
+        onDeleteView={() => viewItem && deleteItem(viewItem)}
         form={form}
         setForm={setForm}
         subCategories={subCategories}
@@ -327,8 +370,140 @@ const budgetSegments = (txs: { subCategory: string; amount: number }[], subOrder
 
 const barColor = (pct: number) => (pct >= 90 ? "bg-rose-500" : pct >= 70 ? "bg-amber-500" : "bg-primary-500");
 
+type BudgetStat = SimpleBudgetItem & {
+  spent: number;
+  remaining: number;
+  pctIncome: number;
+  pctUsed: number;
+  txCount: number;
+  segments: BudgetSegment[];
+  transactions: SimpleTransaction[];
+};
+
+const BudgetStatusBadge = ({ item }: { item: Pick<BudgetStat, "remaining" | "pctUsed"> }) => {
+  const isOver = item.remaining < 0;
+  return (
+    <span
+      className={`rounded px-2 py-0.5 text-xs font-semibold ${
+        isOver
+          ? "bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-300"
+          : item.pctUsed >= 70
+            ? "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
+            : "bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-300"
+      }`}
+    >
+      {isOver ? "Limit exceeded" : item.pctUsed >= 70 ? "Getting close" : "On track"}
+    </span>
+  );
+};
+
+/** Read-only budget detail: totals, breakdown (chart + table) and the month's matching transactions. */
+const BudgetView = ({ item, month }: { item: BudgetStat; month: string }) => {
+  const isOver = item.remaining < 0;
+  const realPct = item.amount > 0 ? (item.spent / item.amount) * 100 : 0;
+  const monthLabel = format(parseISO(`${month}-01`), "MMMM yyyy");
+  const txs = [...item.transactions].sort(
+    (a, b) => b.date.localeCompare(a.date) || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""),
+  );
+  const MAX_TX = 30;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex items-start gap-3">
+        <CategoryIllustration category={item.category} size={48} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-base font-semibold text-gray-900 dark:text-white">{item.name}</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            {item.category} · {item.subCategory || ALL_SUB_CATEGORIES}
+          </p>
+        </div>
+        <BudgetStatusBadge item={item} />
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <div>
+          <p className="text-xs text-gray-500 dark:text-gray-400">Spent in {monthLabel}</p>
+          <p className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
+            {rp(item.spent)} <span className="text-base font-normal text-gray-400">/ {rp(item.amount)}</span>
+          </p>
+          <p className={`text-sm font-medium ${isOver ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+            {isOver ? `${rp(Math.abs(item.remaining))} over budget` : `${rp(item.remaining)} available`}
+          </p>
+        </div>
+        {item.segments.length > 0 ? (
+          <BudgetBreakdownBar segments={item.segments} budget={item.amount} />
+        ) : (
+          <div className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+            <div className={`h-full rounded-full ${barColor(item.pctUsed)}`} style={{ width: `${item.pctUsed}%` }} />
+          </div>
+        )}
+      </div>
+
+      <DetailList
+        rows={[
+          ["Monthly limit", rp(item.amount)],
+          ["Spent", `${rp(item.spent)} · ${realPct.toFixed(0)}%`],
+          [isOver ? "Over by" : "Remaining", rp(Math.abs(item.remaining))],
+          ["Share of income", `${item.pctIncome.toFixed(1)}%`],
+          ["Transactions", String(item.txCount)],
+        ]}
+      />
+
+      {item.segments.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h3 className="text-sm font-semibold text-gray-900 dark:text-white">By sub category</h3>
+          <ul className="divide-y divide-gray-100 rounded-lg border border-gray-100 dark:divide-gray-800 dark:border-gray-800">
+            {item.segments.map((s) => (
+              <li key={s.name} className="flex items-center gap-2.5 px-3 py-2.5 text-sm">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: s.color }} aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate text-gray-700 dark:text-gray-200">
+                  {s.name} <span className="text-xs text-gray-400">· {plural(s.count, "transaction")}</span>
+                </span>
+                <span className="font-semibold text-gray-900 dark:text-white">{rp(s.amount)}</span>
+                <span className="w-11 text-right text-xs tabular-nums text-gray-500 dark:text-gray-400">
+                  {item.amount > 0 ? ((s.amount / item.amount) * 100).toFixed(0) : 0}%
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="flex flex-col gap-2">
+        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Transactions in {monthLabel}</h3>
+        {txs.length === 0 ? (
+          <p className="rounded-lg bg-gray-50 px-3 py-4 text-center text-sm text-gray-500 dark:bg-gray-800/50 dark:text-gray-400">
+            Nothing spent against this budget yet.
+          </p>
+        ) : (
+          <ul className="divide-y divide-gray-100 rounded-lg border border-gray-100 dark:divide-gray-800 dark:border-gray-800">
+            {txs.slice(0, MAX_TX).map((t) => (
+              <li key={t.id} className="flex items-center gap-3 px-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-gray-900 dark:text-white">{t.description || t.subCategory}</p>
+                  <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                    {format(parseISO(t.date), "EEE, d MMM")} · {t.subCategory}
+                    {t.fromCC ? ` · ${t.creditCardName || "Credit card"}` : t.fromBank ? ` · ${t.fromBank}` : ""}
+                  </p>
+                </div>
+                <span className="shrink-0 text-sm font-semibold text-gray-900 dark:text-white">{rp(t.amount)}</span>
+              </li>
+            ))}
+            {txs.length > MAX_TX && (
+              <li className="px-3 py-2.5 text-center text-xs text-gray-500 dark:text-gray-400">
+                and {plural(txs.length - MAX_TX, "more transaction")}
+              </li>
+            )}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+};
+
 const BudgetRow = ({
   item,
+  onView,
   onEdit,
   onDelete,
 }: {
@@ -345,6 +520,7 @@ const BudgetRow = ({
     txCount: number;
     segments: BudgetSegment[];
   };
+  onView: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) => {
@@ -352,8 +528,22 @@ const BudgetRow = ({
   const realPct = item.amount > 0 ? (item.spent / item.amount) * 100 : 0;
 
   return (
-    <li className="group flex flex-col gap-3 px-4 py-4 md:px-5">
+    <li
+      role="button"
+      tabIndex={0}
+      aria-label={`View ${item.name}`}
+      onClick={onView}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onView();
+        }
+      }}
+      className="group flex cursor-pointer flex-col gap-3 px-4 py-4 outline-none transition-colors hover:bg-gray-50/70 focus-visible:bg-gray-50 md:px-5 dark:hover:bg-gray-800/40 dark:focus-visible:bg-gray-800/60"
+    >
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+        <CategoryIllustration category={item.category} size={40} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">{item.name}</p>
           <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -369,10 +559,10 @@ const BudgetRow = ({
           </p>
         </div>
         <div className="flex items-center md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-          <button type="button" onClick={onEdit} aria-label={`Edit ${item.name}`} className="p-1.5 text-gray-400 hover:text-primary-500">
+          <button type="button" onClick={(e) => { e.stopPropagation(); onEdit(); }} aria-label={`Edit ${item.name}`} className="p-1.5 text-gray-400 hover:text-primary-500">
             <Edit2 className="h-4 w-4" />
           </button>
-          <button type="button" onClick={onDelete} aria-label={`Delete ${item.name}`} className="p-1.5 text-gray-400 hover:text-rose-500">
+          <button type="button" onClick={(e) => { e.stopPropagation(); onDelete(); }} aria-label={`Delete ${item.name}`} className="p-1.5 text-gray-400 hover:text-rose-500">
             <Trash2 className="h-4 w-4" />
           </button>
         </div>
@@ -397,17 +587,7 @@ const BudgetRow = ({
         <span>
           {item.pctIncome.toFixed(1)}% of income · {plural(item.txCount, "transaction")}
         </span>
-        <span
-          className={`rounded px-2 py-0.5 font-semibold ${
-            isOver
-              ? "bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-300"
-              : item.pctUsed >= 70
-                ? "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
-                : "bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-300"
-          }`}
-        >
-          {isOver ? "Limit exceeded" : item.pctUsed >= 70 ? "Getting close" : "On track"}
-        </span>
+        <BudgetStatusBadge item={item} />
       </div>
     </li>
   );
@@ -425,7 +605,18 @@ const BudgetDrawer = ({
   onSave,
   saving,
   isEdit,
+  view,
+  month,
+  onCancel,
+  onEditView,
+  onDeleteView,
 }: {
+  /** When set (and the form isn't open), the drawer shows this budget read-only. */
+  view: BudgetStat | null;
+  month: string;
+  onCancel: () => void;
+  onEditView: () => void;
+  onDeleteView: () => void;
   isOpen: boolean;
   form: BudgetForm;
   setForm: React.Dispatch<React.SetStateAction<BudgetForm>>;
@@ -444,7 +635,7 @@ const BudgetDrawer = ({
   }, [isOpen, onClose]);
 
   const isValid = form.name && form.category && form.amountRaw;
-  const title = isEdit ? "Edit budget" : "Add budget";
+  const title = view ? "Budget details" : isEdit ? "Edit budget" : "Add budget";
 
   return (
     <Drawer
@@ -452,10 +643,26 @@ const BudgetDrawer = ({
       onClose={onClose}
       title={title}
       footer={
-        <div className="flex gap-2">
+        view ? (
+          <div key="view-footer" className="flex gap-2">
+            <button
+              type="button"
+              onClick={onDeleteView}
+              aria-label={`Delete ${view.name}`}
+              className={buttonClass("danger-icon", "lg")}
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+            <button type="button" onClick={onEditView} className={buttonClass("primary", "lg", "flex-1")}>
+              <Edit2 className="h-4 w-4" />
+              Edit budget
+            </button>
+          </div>
+        ) : (
+        <div key="form-footer" className="flex gap-2">
           <button
             type="button"
-            onClick={onClose}
+            onClick={onCancel}
             className={buttonClass("secondary", "lg", "flex-1")}
           >
             Cancel
@@ -470,8 +677,12 @@ const BudgetDrawer = ({
             {isEdit ? "Save changes" : "Add budget"}
           </Button>
         </div>
+        )
       }
     >
+      {view ? (
+        <BudgetView item={view} month={month} />
+      ) : (
       <form
         id="budget-form"
         onSubmit={(e) => {
@@ -537,6 +748,7 @@ const BudgetDrawer = ({
             : "Spending in this category + sub category is counted against the limit automatically, every month."}
         </p>
       </form>
+      )}
     </Drawer>
   );
 };

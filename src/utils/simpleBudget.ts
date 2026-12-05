@@ -28,3 +28,14 @@ export const spentAcrossBudgets = (budgets: SimpleBudgetItem[], txs: SimpleTrans
   txs
     .filter((t) => t.date.startsWith(month) && budgets.some((b) => budgetCovers(b, t)))
     .reduce((s, t) => s + t.amount, 0);
+
+/** Budgeted spending per category in a month (each transaction once), for the total breakdown. */
+export const spentByCategory = (budgets: SimpleBudgetItem[], txs: SimpleTransaction[], month: string) => {
+  const byCat = new Map<string, { amount: number; count: number }>();
+  for (const t of txs) {
+    if (!t.date.startsWith(month) || !budgets.some((b) => budgetCovers(b, t))) continue;
+    const cur = byCat.get(t.category) ?? { amount: 0, count: 0 };
+    byCat.set(t.category, { amount: cur.amount + t.amount, count: cur.count + 1 });
+  }
+  return byCat;
+};

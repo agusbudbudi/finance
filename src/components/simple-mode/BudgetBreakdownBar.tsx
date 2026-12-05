@@ -17,7 +17,16 @@ const pctOf = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100
  * a hover/focus tooltip (sub category, spent, % of the budget, transactions) and a legend.
  * Over budget, the bar fills completely and a tick marks where the limit is.
  */
-export const BudgetBreakdownBar = ({ segments, budget }: { segments: BudgetSegment[]; budget: number }) => {
+export const BudgetBreakdownBar = ({
+  segments,
+  budget,
+  budgetLabel = "budget",
+}: {
+  segments: BudgetSegment[];
+  budget: number;
+  /** What the percentages are of, e.g. "budget" or "total budget". */
+  budgetLabel?: string;
+}) => {
   const [active, setActive] = useState<number | null>(null);
   const spent = segments.reduce((s, x) => s + x.amount, 0);
   const scale = Math.max(budget, spent); // over budget: the bar is the total spent
@@ -60,8 +69,11 @@ export const BudgetBreakdownBar = ({ segments, budget }: { segments: BudgetSegme
               onMouseEnter={() => setActive(i)}
               onFocus={() => setActive(i)}
               onBlur={() => setActive(null)}
-              onClick={() => setActive((a) => (a === i ? null : i))}
-              aria-label={`${s.name}: ${rp(s.amount)}, ${pctOf(s.amount, budget).toFixed(0)}% of budget, ${s.count} transactions`}
+              onClick={(e) => {
+                e.stopPropagation(); // tapping a segment shows its tooltip, it doesn't open the row
+                setActive((a) => (a === i ? null : i));
+              }}
+              aria-label={`${s.name}: ${rp(s.amount)}, ${pctOf(s.amount, budget).toFixed(0)}% of ${budgetLabel}, ${s.count} transactions`}
             />
           ))}
         </div>
@@ -78,7 +90,7 @@ export const BudgetBreakdownBar = ({ segments, budget }: { segments: BudgetSegme
             </p>
             <p className="mt-1 text-gray-700 dark:text-gray-200">
               <span className="font-semibold">{rp(shown.amount)}</span>
-              <span className="text-gray-500 dark:text-gray-400"> · {pctOf(shown.amount, budget).toFixed(0)}% of budget</span>
+              <span className="text-gray-500 dark:text-gray-400"> · {pctOf(shown.amount, budget).toFixed(0)}% of {budgetLabel}</span>
             </p>
             <p className="text-gray-500 dark:text-gray-400">
               {pctOf(shown.amount, spent).toFixed(0)}% of spending · {shown.count} {shown.count === 1 ? "transaction" : "transactions"}
