@@ -4,6 +4,7 @@ export const BANKS = [
   "BRI",
   "BNI",
   "SeaBank",
+  "Blu",
   "Permata",
   "OVO",
   "GoPay",

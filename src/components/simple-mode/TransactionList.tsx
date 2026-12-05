@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight, Edit2, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ArrowRight, Edit2, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { endOfMonth, format, isToday, isYesterday, parseISO } from "date-fns";
 import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStore";
 import { useSimpleModeConfig } from "../../hooks/useSimpleModeConfig";
@@ -15,8 +15,8 @@ import { SearchInput } from "../common/form";
 import { FilterBar } from "../common/layout";
 import { SegmentedControl } from "../common/SegmentedControl";
 import { isNotCounted } from "../../utils/simpleFlows";
+import { LoadMore, useLoadMore } from "../common/LoadMore";
 
-const PAGE_SIZE = 20;
 const rp = (n: number) => `Rp ${n.toLocaleString("id-ID")}`;
 
 const dayLabel = (iso: string) => {
@@ -44,7 +44,6 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
   const { config } = useSimpleModeConfig();
   const [search, setSearch] = useState("");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [page, setPage] = useState(1);
 
   const hasStoreFilters = Object.values(filters).some((v) => v !== "" && v !== null);
   const hasAnyFilter = hasStoreFilters || search.trim() !== "";
@@ -73,8 +72,6 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monthExpenses, applyFilters, filters, search]);
 
-  useEffect(() => setPage(1), [month, filters, search]);
-
   // Row filters belong to this page only: start clean and clear them when leaving, so they don't
   // carry over to Income / Expenses or silently change the overview totals elsewhere.
   useEffect(() => {
@@ -90,12 +87,9 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
     setFilters({ startDate: "", endDate: "" });
   }, [month, setFilters]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  // Clamp: deleting the last row on the last page must not leave an empty page.
-  const currentPage = Math.min(page, totalPages);
-  const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const { visible: pageItems, shown, total, hasMore, loadMore } = useLoadMore(filtered, [month, filters, search]);
 
-  // Group current page by day; day totals use every filtered tx of that day.
+  // Group loaded rows by day; day totals use every filtered tx of that day.
   const groups = useMemo(() => {
     const dayTotals = new Map<string, number>();
     filtered.forEach((t) => dayTotals.set(t.date, (dayTotals.get(t.date) || 0) + t.amount));
@@ -377,33 +371,7 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
             </div>
           ))}
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-gray-100 px-4 py-3 md:px-5 dark:border-gray-800">
-              <span className="text-xs text-gray-500">
-                Page {currentPage} of {totalPages} · {filtered.length} {nounPlural}
-              </span>
-              <div className="flex gap-1.5">
-                <button
-                  type="button"
-                  aria-label="Previous page"
-                  disabled={currentPage === 1}
-                  onClick={() => setPage(Math.max(1, currentPage - 1))}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-600 disabled:opacity-30 dark:border-gray-800 dark:text-gray-300"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next page"
-                  disabled={currentPage === totalPages}
-                  onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-600 disabled:opacity-30 dark:border-gray-800 dark:text-gray-300"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          )}
+          <LoadMore shown={shown} total={total} hasMore={hasMore} onLoadMore={loadMore} noun={nounPlural} />
         </section>
       )}
     </div>

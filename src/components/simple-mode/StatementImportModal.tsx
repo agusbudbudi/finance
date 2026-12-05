@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, Copy, FileText, History, Loader2, Lock, Upload } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, Copy, FileText, History, Loader2, Lock, Search, Upload } from "lucide-react";
 import { addDays, format, parseISO } from "date-fns";
 import { Modal } from "../common/Modal";
 import { Select } from "../common/Select";
@@ -10,9 +10,11 @@ import { useProfileStore } from "../../stores/useProfileStore";
 import { useSimpleModeConfig } from "../../hooks/useSimpleModeConfig";
 import { looksLikeJago, parseJagoStatement } from "../../services/import/jagoStatementParser";
 import { looksLikeBca, parseBcaStatement } from "../../services/import/bcaStatementParser";
+import { looksLikeSeabank, parseSeabankStatement } from "../../services/import/seabankStatementParser";
+import { looksLikeBlu, parseBluStatement } from "../../services/import/bluStatementParser";
 import type { ParsedStatement, StatementBank, StatementRow } from "../../services/import/statementTypes";
 import { suggestCategory } from "../../services/import/categorySuggest";
-import { CategoryIllustration, categoryOptions } from "./CategoryIllustration";
+import { CategoryIllustration, parseSubCategoryValue, subCategoryOptions, subCategoryValue } from "./CategoryIllustration";
 import { BankLogo } from "../common/BankLogo";
 import { EmptyState } from "../common/EmptyState";
 import { StatusBadge } from "../common/StatusBadge";
@@ -137,8 +139,8 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
           type,
           category: transferSide ? OWN_TRANSFER : (guess?.category ?? ""),
           subCategory: transferSide ? "Antar Rekening" : (guess?.subCategory ?? ""),
-          // BCA detail lines are mostly codes; the parsed counterparty reads better.
-          description: st.bank === "BCA" ? r.counterparty || r.type : r.notes || r.counterparty || r.type,
+          // BCA / blu detail lines are mostly codes and refs; the parsed counterparty reads better.
+          description: st.bank === "BCA" || st.bank === "Blu" ? r.counterparty || r.type : r.notes || r.counterparty || r.type,
           duplicate: exact ? "exact" : possible ? "possible" : transferSide ? "transfer" : null,
           guessed: transferSide || !!guess,
         };
@@ -159,12 +161,20 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
         setStep("pick");
         return;
       }
-      const st = looksLikeJago(segs) ? parseJagoStatement(segs) : looksLikeBca(segs) ? parseBcaStatement(segs) : null;
+      const st = looksLikeJago(segs)
+        ? parseJagoStatement(segs)
+        : looksLikeBca(segs)
+          ? parseBcaStatement(segs)
+          : looksLikeSeabank(segs)
+            ? parseSeabankStatement(segs)
+            : looksLikeBlu(segs)
+              ? parseBluStatement(segs)
+              : null;
       if (!st) {
         setError(
           expectedBank
             ? `This doesn't look like a ${expectedBank} e-statement. Use the original PDF from your ${expectedBank} app.`
-            : "This doesn't look like a supported statement. Jago monthly statements and BCA e-statements are supported.",
+            : "This doesn't look like a supported statement. Jago, BCA, SeaBank and blu e-statements are supported.",
         );
         setStep("pick");
         return;
@@ -361,7 +371,11 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
                   ? "Rekening Tahapan e-statement from myBCA / KlikBCA"
                   : expectedBank === "Jago"
                     ? "Monthly statement from the Jago app"
-                    : "Supported: Bank Jago monthly statement · BCA e-statement"}
+                    : expectedBank === "SeaBank"
+                      ? "Rekening Koran e-statement from the SeaBank app"
+                      : expectedBank === "Blu"
+                        ? "bluAccount e-statement from the blu app"
+                        : "Supported: Jago · BCA · SeaBank · blu e-statements"}
               </p>
             </div>
           </button>
@@ -440,7 +454,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
             <div className="flex items-start gap-2.5 rounded-md bg-emerald-50 px-3.5 py-3 text-sm text-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-300">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                {statement.bank === "BCA"
+                {statement.bank !== "Jago"
                   ? "Every balance on the statement matches the transactions read — nothing was missed."
                   : `All ${statement.pockets.length} pockets add up to the statement's closing balances — nothing was missed.`}
               </span>
@@ -519,7 +533,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
                 size="sm"
                 illustration="search"
                 title="No spending or income found"
-                description={bank === "BCA" ? "This statement only has transfers between your own accounts and pockets." : "This statement only has movements between your own pockets."}
+                description={bank !== "Jago" ? "This statement only has transfers between your own accounts and pockets." : "This statement only has movements between your own pockets."}
               />
             </div>
           ) : (
@@ -540,7 +554,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
                 className="flex w-full items-center justify-between px-4 py-3 text-left text-sm text-gray-600 dark:text-gray-300"
               >
                 <span>
-                  {bank === "BCA" ? (
+                  {bank !== "Jago" ? (
                     <>
                       <strong className="font-semibold text-gray-900 dark:text-white">{plural(internalRows.length, "transfer")} between your own accounts and pockets</strong> skipped — moving your own money isn't income or spending. Transfer fees and pocket interest are still imported.
                     </>
@@ -600,6 +614,8 @@ const DraftRow = ({
   status?: RowImportStatus;
 }) => {
   const catMap = (d.type === "income" ? config?.incomeCategories : config?.categories) ?? {};
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- catMap is derived from config + type
+  const subOptions = useMemo(() => subCategoryOptions(catMap, d.type), [config, d.type]);
   const needsCategory = d.include && (!d.category || !d.subCategory);
 
   return (
@@ -634,29 +650,22 @@ const DraftRow = ({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 md:w-[380px]">
-        <div className="flex-1">
-          <Select
-            size="sm"
-            aria-label="Category"
-            value={d.category}
-            onChange={(v) => onChange({ category: v, subCategory: v === d.category ? d.subCategory : "" })}
-            options={categoryOptions(Object.keys(catMap), d.type)}
-            placeholder="Category"
-            disabled={disabled || !d.include}
-          />
-        </div>
-        <div className="flex-1">
-          <Select
-            size="sm"
-            aria-label="Sub category"
-            value={d.subCategory}
-            onChange={(v) => onChange({ subCategory: v })}
-            options={(d.category && catMap[d.category]) || []}
-            placeholder="Sub category"
-            disabled={disabled || !d.include || !d.category}
-          />
-        </div>
+      <div className="md:w-[320px]">
+        {/* One searchable picker: type a sub category ("kopi") or a category ("food") — sets both. */}
+        <Select
+          size="sm"
+          aria-label="Category and sub category"
+          value={subCategoryValue(d.category, d.subCategory)}
+          onChange={(v) => {
+            const pair = parseSubCategoryValue(v);
+            if (pair) onChange(pair);
+          }}
+          options={subOptions}
+          searchable
+          placeholder={d.category ? `${d.category} — pick a sub category` : "Search sub category"}
+          triggerIcon={<Search className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />}
+          disabled={disabled || !d.include}
+        />
       </div>
 
       <div className="flex items-center justify-end gap-3 md:w-40 md:shrink-0">

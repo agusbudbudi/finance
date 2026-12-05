@@ -11,6 +11,7 @@ import { plural } from "../../utils/plural";
 import { headerActionClass } from "../common/Button";
 import { StatusBadge } from "../common/StatusBadge";
 import { isNotCounted } from "../../utils/simpleFlows";
+import { spentAcrossBudgets } from "../../utils/simpleBudget";
 
 const DAILY_LIMIT = 500000;
 
@@ -64,20 +65,7 @@ export const ExpenseOverview = ({
 
     // Budget (same matching rule as the Budget page)
     const budgetTotal = budgets.reduce((s, b) => s + b.amount, 0);
-    const budgetSpent = budgets.reduce(
-      (s, b) =>
-        s +
-        transactions
-          .filter(
-            (t) =>
-              isExpense(t) &&
-              t.date.startsWith(month) &&
-              t.category === b.category &&
-              t.subCategory === b.subCategory,
-          )
-          .reduce((x, t) => x + t.amount, 0),
-      0,
-    );
+    const budgetSpent = spentAcrossBudgets(budgets, transactions, month);
 
     return {
       todayTotal,

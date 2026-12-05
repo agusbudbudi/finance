@@ -43,6 +43,7 @@ const MERCHANT_RULES: [RegExp, string, string][] = [
   [/netflix/i, "Entertainment", "Netflix"],
   [/spotify/i, "Entertainment", "Spotify"],
   [/youtube/i, "Entertainment", "YouTube Premium"],
+  [/apple services|apple\.com|itunes|icloud|google one|disney|vidio|prime video|\bviu\b|wetv|anthropic|claude\.ai|openai|chatgpt/i, "Entertainment", "Subscription"],
   [/cgv|xxi|cinepolis|bioskop/i, "Entertainment", "Bioskop"],
   [/pln|listrik/i, "Utilities", "Listrik"],
   [/indihome|biznet|first media|myrepublic|internet/i, "Utilities", "Internet"],
