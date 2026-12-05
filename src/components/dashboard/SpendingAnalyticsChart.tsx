@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { ChevronRight, Target, ArrowUpRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import {
   ResponsiveContainer,
   BarChart,
@@ -7,12 +7,12 @@ import {
   XAxis,
   YAxis,
   Tooltip,
-  Cell,
+  CartesianGrid,
 } from "recharts";
-import { Card } from "../common/Card";
 import { formatCurrency } from "../../utils/formatters";
 
 interface ExpenseDataItem {
+  month: string;
   name: string;
   spent: number;
   earned: number;
@@ -20,122 +20,188 @@ interface ExpenseDataItem {
 
 interface SpendingAnalyticsChartProps {
   expenseData: ExpenseDataItem[];
-  monthlyExpenses: number;
-  budgetLimit: number;
-  hasBudget: boolean;
 }
+
+const shortAxis = (v: number) => {
+  if (v === 0) return "0";
+  if (v >= 1_000_000) {
+    const jt = v / 1_000_000;
+    return `${jt % 1 === 0 ? jt.toFixed(0) : jt.toFixed(1)} jt`;
+  }
+  if (v >= 1_000) return `${Math.round(v / 1_000)} rb`;
+  return String(v);
+};
 
 export const SpendingAnalyticsChart = ({
   expenseData,
-  monthlyExpenses,
-  budgetLimit,
-  hasBudget,
 }: SpendingAnalyticsChartProps) => {
   const navigate = useNavigate();
 
+  const monthsCount = expenseData.length;
+  const avgEarned =
+    monthsCount > 0
+      ? expenseData.reduce((s, d) => s + d.earned, 0) / monthsCount
+      : 0;
+  const avgSpent =
+    monthsCount > 0
+      ? expenseData.reduce((s, d) => s + d.spent, 0) / monthsCount
+      : 0;
+
   return (
-    <Card
-      title="Income vs Spending"
-      subtitle="Financial performance"
-      className="lg:col-span-2"
+    <section
+      aria-label="Income versus spending trend"
+      className="flex flex-col rounded-lg border border-gray-100 bg-white p-5 dark:border-gray-800 dark:bg-gray-900"
     >
-      <div className="flex justify-between items-end mb-6">
-        <div className="flex gap-4">
-          <div className="flex items-center gap-2">
-            <div className="w-2.5 h-2.5 rounded-full bg-slate-200 dark:bg-slate-700"></div>
-            <span className="text-xs font-medium text-gray-500">Income</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-2.5 h-2.5 rounded-full bg-primary-500"></div>
-            <span className="text-xs font-medium text-gray-500">Expenses</span>
-          </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-gray-900 dark:text-white">
+            Income vs spending
+          </h2>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+            Last {Math.max(1, monthsCount)} {monthsCount === 1 ? "month" : "months"} cashflow comparison
+          </p>
         </div>
-        <div className="flex items-center gap-1 text-sm font-bold text-gray-900 dark:text-white cursor-pointer bg-gray-50 dark:bg-gray-800 px-3 py-1.5 rounded-full border border-gray-100 dark:border-gray-700">
-          Last 6 Months <ChevronRight className="w-3 h-3 ml-1" />
+
+        <button
+          type="button"
+          onClick={() => navigate("/budget")}
+          className="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+        >
+          Budget
+          <ArrowRight className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-3 dark:border-gray-800">
+        <div className="flex items-center gap-4 text-xs">
+          <span className="inline-flex items-center gap-1.5 text-gray-600 dark:text-gray-300">
+            <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />
+            Income
+            <strong className="font-semibold text-gray-900 tabular-nums dark:text-white">
+              avg {shortAxis(avgEarned)}
+            </strong>
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-gray-600 dark:text-gray-300">
+            <span className="h-2.5 w-2.5 rounded-sm bg-primary-500" />
+            Spending
+            <strong className="font-semibold text-gray-900 tabular-nums dark:text-white">
+              avg {shortAxis(avgSpent)}
+            </strong>
+          </span>
         </div>
       </div>
 
-      <div className="h-64 w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={expenseData}
-            margin={{ top: 0, right: 0, left: -20, bottom: 0 }}
+      {expenseData.length === 0 ? (
+        <div className="flex h-60 flex-col items-center justify-center text-center">
+          <p className="text-sm font-medium text-gray-500 dark:text-gray-400">
+            No monthly budgets recorded yet
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate("/budget")}
+            className="mt-2 text-xs font-semibold text-primary-600 hover:underline dark:text-primary-400"
           >
-            <XAxis
-              dataKey="name"
-              axisLine={false}
-              tickLine={false}
-              tick={{ fontSize: 10, fill: "#94a3b8", fontWeight: 700 }}
-              dy={10}
-            />
-            <YAxis hide />
-            <Tooltip
-              cursor={{ fill: "transparent" }}
-              content={({ active, payload }) => {
-                if (active && payload && payload.length >= 2) {
+            Create your first monthly plan →
+          </button>
+        </div>
+      ) : (
+        <div className="mt-4 h-60 w-full min-w-0">
+          <ResponsiveContainer width="100%" height={240} minWidth={0}>
+            <BarChart
+              data={expenseData}
+              margin={{ top: 8, right: 4, left: 0, bottom: 0 }}
+              barGap={4}
+            >
+              <CartesianGrid
+                strokeDasharray="3 3"
+                vertical={false}
+                stroke="rgba(148,163,184,0.22)"
+              />
+              <XAxis
+                dataKey="name"
+                axisLine={false}
+                tickLine={false}
+                tick={{ fontSize: 11, fill: "#9ca3af", fontWeight: 500 }}
+                dy={6}
+              />
+              <YAxis
+                axisLine={false}
+                tickLine={false}
+                tick={{ fontSize: 11, fill: "#9ca3af" }}
+                tickFormatter={shortAxis}
+                width={46}
+              />
+              <Tooltip
+                cursor={{ fill: "rgba(148,163,184,0.1)" }}
+                content={({ active, payload, label }) => {
+                  if (!active || !payload || payload.length === 0) return null;
+                  const earned = Number(
+                    payload.find((p) => p.dataKey === "earned")?.value || 0,
+                  );
+                  const spent = Number(
+                    payload.find((p) => p.dataKey === "spent")?.value || 0,
+                  );
+                  const net = earned - spent;
                   return (
-                    <div className="bg-gray-900 border border-white/10 p-3 rounded-xl shadow-2xl backdrop-blur-md">
-                      <div className="space-y-1.5">
-                        <div className="flex items-center gap-2">
-                          <div className="w-1.5 h-1.5 rounded-full bg-primary-500"></div>
-                          <span className="text-[10px] font-black text-white/60 uppercase tracking-widest">Spent</span>
-                          <span className="text-xs font-black text-white ml-auto">
-                            {formatCurrency(payload[0].value as number)}
+                    <div className="rounded-lg border border-gray-200 bg-white p-3 text-xs shadow-lg dark:border-gray-700 dark:bg-gray-900">
+                      <p className="mb-2 font-semibold text-gray-900 dark:text-white">
+                        {label}
+                      </p>
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-6">
+                          <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
+                            <span className="h-2 w-2 rounded-sm bg-emerald-500" />
+                            Income
+                          </span>
+                          <span className="font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+                            {formatCurrency(earned)}
                           </span>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <div className="w-1.5 h-1.5 rounded-full bg-slate-400"></div>
-                          <span className="text-[10px] font-black text-white/60 uppercase tracking-widest">Income</span>
-                          <span className="text-xs font-black text-white ml-auto">
-                            {formatCurrency(payload[1].value as number)}
+                        <div className="flex items-center justify-between gap-6">
+                          <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
+                            <span className="h-2 w-2 rounded-sm bg-primary-500" />
+                            Spending
+                          </span>
+                          <span className="font-semibold text-gray-900 tabular-nums dark:text-white">
+                            {formatCurrency(spent)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-6 border-t border-gray-100 pt-1 dark:border-gray-800">
+                          <span className="text-gray-500 dark:text-gray-400">
+                            Net
+                          </span>
+                          <span
+                            className={`font-semibold tabular-nums ${
+                              net >= 0
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-rose-600 dark:text-rose-400"
+                            }`}
+                          >
+                            {net >= 0 ? "+" : "-"}
+                            {formatCurrency(Math.abs(net))}
                           </span>
                         </div>
                       </div>
                     </div>
                   );
-                }
-                return null;
-              }}
-            />
-            {/* Expense Bar */}
-            <Bar dataKey="spent" radius={[4, 4, 0, 0]} barSize={10}>
-              {expenseData.map((_entry, index) => (
-                <Cell key={`cell-spent-${index}`} fill="#3069fe" />
-              ))}
-            </Bar>
-            {/* Income Bar */}
-            <Bar dataKey="earned" radius={[4, 4, 0, 0]} barSize={10}>
-              {expenseData.map((_entry, index) => (
-                <Cell
-                  key={`cell-inc-${index}`}
-                  fill="currentColor"
-                  className="text-slate-200 dark:text-slate-700"
-                />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-
-      <div 
-        onClick={() => navigate("/planner")}
-        className="mt-8 p-4 md:p-6 bg-primary-500 rounded-xl text-white flex items-center justify-between shadow-lg shadow-primary-500/20 cursor-pointer transition-all hover:scale-[1.01] hover:brightness-110 active:scale-[0.99] group"
-      >
-        <div className="flex items-center gap-4">
-          <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-white/20 flex items-center justify-center transition-transform group-hover:rotate-12">
-            <Target className="w-5 h-5 md:w-6 md:h-6 text-white" />
-          </div>
-          <div>
-            <p className="text-sm font-bold text-white">Monthly Strategy</p>
-            <p className="text-xs text-white/70">
-              {hasBudget
-                ? `Completion: ${Math.round((monthlyExpenses / budgetLimit) * 100) || 0}% of budget used`
-                : "No active budget set for this month"}
-            </p>
-          </div>
+                }}
+              />
+              <Bar
+                dataKey="earned"
+                fill="#10b981"
+                radius={[4, 4, 0, 0]}
+                maxBarSize={18}
+              />
+              <Bar
+                dataKey="spent"
+                fill="#3069fe"
+                radius={[4, 4, 0, 0]}
+                maxBarSize={18}
+              />
+            </BarChart>
+          </ResponsiveContainer>
         </div>
-        <ArrowUpRight className="w-6 h-6 opacity-50 group-hover:opacity-100 transition-opacity" />
-      </div>
-    </Card>
+      )}
+    </section>
   );
 };
