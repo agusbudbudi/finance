@@ -36,9 +36,11 @@ interface BankLogoProps {
   name: string; // bank / wallet / card name as stored, e.g. "BCA CC", "Mandiri Family"
   size?: number; // px
   className?: string;
+  /** White single-colour mark with no tile — for use on dark surfaces (e.g. the card visual). */
+  mono?: boolean;
 }
 
-export const BankLogo = ({ name, size = 20, className = "" }: BankLogoProps) => {
+export const BankLogo = ({ name, size = 20, className = "", mono = false }: BankLogoProps) => {
   const brand = findBrand(name);
   const candidates = brand
     ? brand.file
@@ -55,8 +57,8 @@ export const BankLogo = ({ name, size = 20, className = "" }: BankLogoProps) => 
   if (src) {
     return (
       <span
-        className={`inline-flex shrink-0 items-center justify-center overflow-hidden ${brand?.onBrand ? "" : "bg-white ring-1 ring-inset ring-gray-200 dark:ring-gray-700"} ${className}`}
-        style={{ ...box, borderRadius: radius, backgroundColor: brand?.onBrand ? brand.color : undefined }}
+        className={`inline-flex shrink-0 items-center justify-center overflow-hidden ${mono || brand?.onBrand ? "" : "bg-white ring-1 ring-inset ring-gray-200 dark:ring-gray-700"} ${className}`}
+        style={{ ...box, borderRadius: radius, backgroundColor: !mono && brand?.onBrand ? brand.color : undefined }}
         title={name}
         aria-hidden="true"
       >
@@ -64,8 +66,8 @@ export const BankLogo = ({ name, size = 20, className = "" }: BankLogoProps) => 
           src={src}
           alt=""
           onError={() => setAttempt((a) => a + 1)}
-          className="h-full w-full object-contain"
-          style={{ padding: Math.max(1, Math.round(size * 0.12)) }}
+          className={`h-full w-full object-contain ${mono ? "brightness-0 invert" : ""}`}
+          style={{ padding: mono ? 0 : Math.max(1, Math.round(size * 0.12)) }}
           draggable={false}
         />
       </span>
@@ -80,8 +82,8 @@ export const BankLogo = ({ name, size = 20, className = "" }: BankLogoProps) => 
       style={{
         ...box,
         borderRadius: radius,
-        backgroundColor: brand?.color,
-        color: brand ? brand.ink ?? "#FFFFFF" : undefined,
+        backgroundColor: mono ? "rgba(255,255,255,0.15)" : brand?.color,
+        color: mono ? "#FFFFFF" : brand ? brand.ink ?? "#FFFFFF" : undefined,
         fontSize: Math.max(7, Math.round(size * (initials.length > 2 ? 0.32 : 0.42))),
       }}
       title={name}

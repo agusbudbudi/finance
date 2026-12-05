@@ -75,47 +75,6 @@ body {
   }
 }
 
-@layer components {
-  .card {
-    @apply rounded-xl border transition-all duration-300 bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800 shadow-lg shadow-black/2 overflow-hidden;
-  }
-
-  .glass-card {
-    @apply bg-white/80 dark:bg-gray-900/80 backdrop-blur-md rounded-xl border border-white/20 dark:border-white/5 shadow-lg ;
-  }
-
-  .btn {
-    @apply px-4 py-3 md:px-6 md:py-3 rounded-xl font-semibold transition-all duration-200 active:scale-95 flex items-center justify-center gap-2;
-  }
-
-  .btn-pill {
-    @apply px-4 py-1.5 rounded-full text-sm font-medium transition-all;
-  }
-
-  .btn-primary {
-    @apply bg-primary-500 hover:bg-primary-600 text-white shadow-lg  shadow-primary-500/20;
-  }
-
-  .btn-secondary {
-    @apply bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border border-gray-100 dark:border-gray-700;
-  }
-
-  .input {
-    @apply w-full px-3 py-2.5 md:px-4 md:py-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all;
-  }
-
-  .pill-nav {
-    @apply flex items-center bg-gray-100 dark:bg-gray-800 rounded-full p-1;
-  }
-
-  .pill-nav-item {
-    @apply px-4 py-2 rounded-full text-sm font-medium transition-all;
-  }
-
-  .pill-nav-item.active {
-    @apply bg-white dark:bg-gray-700 text-primary-500 dark:text-primary-400 shadow-sm;
-  }
-}
 
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
@@ -190,5 +149,13 @@ body {
   .auth-illustration,
   .auth-illustration * {
     animation: none !important;
+  }
+}
+
+/* Hide scrollbars but keep scrolling (used by Modal body and horizontal filter rows) */
+@utility scrollbar-hide {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
   }
 }
