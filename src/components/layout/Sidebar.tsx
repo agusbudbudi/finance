@@ -48,6 +48,7 @@ const simpleNavigation: NavItem[] = [
   { name: "Summary", to: "/simple/summary", icon: PieIcon },
   { name: "Budget", to: "/simple/budget", icon: TargetIcon },
   { name: "Accounts", to: "/simple/accounts", icon: WalletIcon },
+  { name: "Bills", to: "/simple/bills", icon: CalendarBoltIcon },
   { name: "Credit Card", to: "/simple/credit-card", icon: CardIcon },
 ];
 

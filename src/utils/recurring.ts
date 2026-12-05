@@ -45,7 +45,10 @@ export interface BillForMonth {
  * - yearly: due only in dueMonth. Templates saved before dueMonth existed are treated as due every month
  *   (the old behaviour) until the user sets a due month.
  */
-export const billForMonth = (sub: RecurringTransaction, month: string): BillForMonth => {
+export const billForMonth = (
+  sub: Pick<RecurringTransaction, "frequency" | "amount" | "dueDay" | "dueWeekday" | "dueMonth">,
+  month: string,
+): BillForMonth => {
   if (sub.frequency === "weekly") {
     const weekday = sub.dueWeekday ?? 1;
     const dates = weekdayDatesIn(month, weekday);
