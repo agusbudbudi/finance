@@ -77,7 +77,7 @@ export const Dashboard = () => {
 
   return (
     <div className="flex w-full items-start">
-      <div className="min-w-0 flex-1 space-y-5 pb-24 md:pb-8">
+      <div className="min-w-0 flex-1 space-y-5 pb-24 md:pb-8 @container">
         {/* Page Header */}
         <PageHeader
           title="Home"

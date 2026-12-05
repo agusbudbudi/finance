@@ -207,7 +207,7 @@ export const CreditCardPage = () => {
   if (!card) {
     return (
       <div className="flex w-full items-start">
-        <div className="min-w-0 flex-1 space-y-5 pb-8">
+        <div className="min-w-0 flex-1 space-y-5 pb-8 @container">
           <header>
             <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">Credit Card</h1>
             <p className="text-sm text-gray-500 dark:text-gray-400">Track usage, limit and statements for your card.</p>
@@ -240,7 +240,7 @@ export const CreditCardPage = () => {
 
   return (
     <div className="flex w-full items-start">
-      <div className="min-w-0 flex-1 space-y-5 pb-28 md:pb-8">
+      <div className="min-w-0 flex-1 space-y-5 pb-28 md:pb-8 @container">
         {/* Header */}
         <PageHeader
           title="Credit Card"
@@ -294,7 +294,7 @@ export const CreditCardPage = () => {
         {/* Card + summary */}
         <section
           aria-label="Card summary"
-          className="grid grid-cols-1 gap-6 rounded-lg border border-gray-100 bg-white p-5 md:grid-cols-[minmax(0,20rem)_1fr] md:gap-8 md:p-6 dark:border-gray-800 dark:bg-gray-900"
+          className="grid grid-cols-1 gap-6 rounded-lg border border-gray-100 bg-white p-5 @3xl:grid-cols-[minmax(0,20rem)_1fr] @3xl:gap-8 @3xl:p-6 dark:border-gray-800 dark:bg-gray-900"
         >
           {/* Card visual */}
           <div className="relative flex aspect-[1.586] w-full flex-col justify-between overflow-hidden rounded-xl bg-gray-900 p-5 text-white shadow-[0_16px_40px_-12px_rgba(9,21,51,0.35)] dark:bg-gray-800">
@@ -372,7 +372,7 @@ export const CreditCardPage = () => {
               </p>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 border-t border-gray-100 pt-4 dark:border-gray-800">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3 border-t border-gray-100 pt-4 dark:border-gray-800">
               <div>
                 <p className="text-xs text-gray-500 dark:text-gray-400">Remaining</p>
                 <p className="text-sm font-bold text-gray-900 tabular-nums md:text-base dark:text-white">

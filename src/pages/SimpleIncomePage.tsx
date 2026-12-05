@@ -32,7 +32,7 @@ export const SimpleIncomePage = () => {
 
   return (
     <div className="flex w-full items-start">
-      <div className="min-w-0 flex-1 space-y-5 pb-28 md:pb-0">
+      <div className="min-w-0 flex-1 space-y-5 pb-28 md:pb-0 @container">
         <IncomeOverview
           month={selectedMonth}
           onMonthChange={setSelectedMonth}

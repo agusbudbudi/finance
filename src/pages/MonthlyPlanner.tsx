@@ -356,7 +356,7 @@ export const MonthlyPlanner = () => {
 
   return (
     <div className="flex w-full items-start">
-      <div className="min-w-0 flex-1 space-y-5 pb-28 md:pb-8">
+      <div className="min-w-0 flex-1 space-y-5 pb-28 md:pb-8 @container">
         {/* Header */}
         <PageHeader
           title="Budget"
@@ -418,7 +418,7 @@ export const MonthlyPlanner = () => {
         {/* Summary Card: Income + Distribution Progress */}
         <section
           aria-label="Budget summary"
-          className="grid grid-cols-1 gap-6 rounded-lg border border-gray-100 bg-white p-5 md:grid-cols-2 md:gap-8 md:p-6 dark:border-gray-800 dark:bg-gray-900"
+          className="grid grid-cols-1 gap-6 rounded-lg border border-gray-100 bg-white p-5 @3xl:grid-cols-2 @3xl:gap-8 @3xl:p-6 dark:border-gray-800 dark:bg-gray-900"
         >
           {/* Left: Monthly Income */}
           <div className="flex flex-col justify-between gap-4">
@@ -493,13 +493,13 @@ export const MonthlyPlanner = () => {
           </div>
 
           {/* Right: Allocation Progress */}
-          <div className="flex flex-col justify-between gap-4 border-t border-gray-100 pt-5 md:border-l md:border-t-0 md:pl-8 md:pt-0 dark:border-gray-800">
-            <div className="grid grid-cols-3 gap-3">
+          <div className="flex flex-col justify-between gap-4 border-t border-gray-100 pt-5 @3xl:border-l @3xl:border-t-0 @3xl:pl-8 @3xl:pt-0 dark:border-gray-800">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3">
               <div className="flex flex-col gap-0.5">
                 <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
                   Planned
                 </span>
-                <span className="text-base font-bold text-gray-900 tabular-nums md:text-lg dark:text-white">
+                <span className="whitespace-nowrap text-base font-bold text-gray-900 tabular-nums md:text-lg dark:text-white">
                   {formatCurrency(totalAllocated)}
                 </span>
                 <span className="text-[11px] text-gray-400">
@@ -511,7 +511,7 @@ export const MonthlyPlanner = () => {
                 <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
                   Distributed
                 </span>
-                <span className="text-base font-bold text-emerald-600 tabular-nums md:text-lg dark:text-emerald-400">
+                <span className="whitespace-nowrap text-base font-bold text-emerald-600 tabular-nums md:text-lg dark:text-emerald-400">
                   {formatCurrency(totalDistributed)}
                 </span>
                 <span className="text-[11px] text-gray-400">
@@ -524,7 +524,7 @@ export const MonthlyPlanner = () => {
                   Buffer
                 </span>
                 <span
-                  className={`text-base font-bold tabular-nums md:text-lg ${
+                  className={`whitespace-nowrap text-base font-bold tabular-nums md:text-lg ${
                     remainingToAllocate < 0
                       ? "text-rose-600 dark:text-rose-400"
                       : "text-gray-900 dark:text-white"

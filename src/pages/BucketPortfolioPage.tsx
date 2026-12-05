@@ -196,7 +196,7 @@ export const BucketPortfolioPage = () => {
 
   return (
     <div className="flex w-full items-start">
-      <div className="min-w-0 flex-1 space-y-5 pb-28 md:pb-8">
+      <div className="min-w-0 flex-1 space-y-5 pb-28 md:pb-8 @container">
         {/* Header */}
         <PageHeader
           title="Accounts"
@@ -247,7 +247,7 @@ export const BucketPortfolioPage = () => {
         {/* Summary Card: Net Liquidity + Purpose Distribution */}
         <section
           aria-label="Accounts summary"
-          className="grid grid-cols-1 gap-6 rounded-lg border border-gray-100 bg-white p-5 md:grid-cols-2 md:gap-8 md:p-6 dark:border-gray-800 dark:bg-gray-900"
+          className="grid grid-cols-1 gap-6 rounded-lg border border-gray-100 bg-white p-5 @3xl:grid-cols-2 @3xl:gap-8 @3xl:p-6 dark:border-gray-800 dark:bg-gray-900"
         >
           {/* Left: Totals & Runway */}
           <div className="flex flex-col justify-between gap-4">
@@ -302,7 +302,7 @@ export const BucketPortfolioPage = () => {
           </div>
 
           {/* Right: Distribution by Purpose (Interactive filter) */}
-          <div className="flex flex-col gap-3 border-t border-gray-100 pt-5 md:border-l md:border-t-0 md:pl-8 md:pt-0 dark:border-gray-800">
+          <div className="flex flex-col gap-3 border-t border-gray-100 pt-5 @3xl:border-l @3xl:border-t-0 @3xl:pl-8 @3xl:pt-0 dark:border-gray-800">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
                 Distribution by purpose
