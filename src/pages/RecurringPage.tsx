@@ -1,675 +1,413 @@
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
+import { format, parseISO, subMonths } from "date-fns";
+import { AlertCircle, CheckCircle2, Copy, Plus, Zap } from "lucide-react";
 import { useRecurringStore } from "../stores/useRecurringStore";
 import { useAccountsStore } from "../stores/useAccountsStore";
-import { useCreditCardStore } from "../stores/useCreditCardStore";
-import { Card } from "../components/common/Card";
-import { Modal } from "../components/common/Modal";
-import { EmptyState } from "../components/common/EmptyState";
+import { RecurringTransaction } from "../types/recurring";
+import { formatCurrency } from "../utils/formatters";
+import { billForMonth } from "../utils/recurring";
 import { MonthSelector } from "../components/common/MonthSelector";
-import { SelectInput } from "../components/common/SelectInput";
-import { CurrencyInput } from "../components/common/CurrencyInput";
-import { RowActions } from "../components/common/RowActions";
-import { formatCurrency, getMonthName } from "../utils/formatters";
-import {
-  Plus,
-  Calendar,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  CreditCard,
-  Wallet,
-  Zap,
-  Home,
-  Droplets,
-  Smartphone,
-  ShieldCheck,
-  Banknote,
-  BanknoteArrowDown,
-  Copy,
-} from "lucide-react";
-import { RecurringTransaction, RecurringFrequency } from "../types/recurring";
-import { MONTHS } from "../utils/constants";
-
-const FREQUENCIES: RecurringFrequency[] = ["monthly", "yearly", "weekly"];
-const CATEGORIES = [
-  "Subscription",
-  "Utilities",
-  "Rent",
-  "Insurance",
-  "Loan",
-  "Other",
-];
+import { BankLogo } from "../components/common/BankLogo";
+import { toast } from "../components/common/Toast";
+import { CategoryIllustration } from "../components/simple-mode/CategoryIllustration";
+import { RecurringDrawer, RecurringPayload, usePaidFrom } from "../components/recurring/RecurringDrawer";
+import { PostBillDrawer } from "../components/recurring/PostBillDrawer";
+import { EmptyState } from "../components/common/EmptyState";
+import { MobileActionBar, PageHeader } from "../components/common/layout";
+import { headerActionClass } from "../components/common/Button";
+import { plural } from "../utils/plural";
 
 export const RecurringPage = () => {
-  const {
-    subscriptions,
-    addSubscription,
-    updateSubscription,
-    deleteSubscription,
-    postTransaction,
-  } = useRecurringStore();
+  const { subscriptions, addSubscription, updateSubscription, deleteSubscription, postTransaction, duplicateFromMonth } =
+    useRecurringStore();
   const { accounts } = useAccountsStore();
-  const { cards } = useCreditCardStore();
+  const paidFrom = usePaidFrom();
 
-  const [selectedMonth, setSelectedMonth] = useState(
-    new Date().toISOString().slice(0, 7),
+  const [selectedMonth, setSelectedMonth] = useState(format(new Date(), "yyyy-MM"));
+  const [drawer, setDrawer] = useState<{ mode: "view" | "edit"; id: string | null } | null>(null);
+  // Posting replaces the bill drawer (one side panel at a time); from the detail view it returns there.
+  const [pending, setPending] = useState<{ id: string; fromView: boolean } | null>(null);
+  const [isPosting, setIsPosting] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+
+  // Templates belong to one month; posting uses the selected month. Close the drawer when the month
+  // changes so a bill from month A can't be posted into month B.
+  const changeMonth = (m: string) => {
+    setSelectedMonth(m);
+    setDrawer(null);
+    setPending(null);
+  };
+
+  const monthLabel = format(parseISO(`${selectedMonth}-01`), "MMMM yyyy");
+  const prevMonth = format(subMonths(parseISO(`${selectedMonth}-01`), 1), "yyyy-MM");
+  const prevMonthName = format(parseISO(`${prevMonth}-01`), "MMMM");
+
+  const monthSubs = useMemo(
+    () => subscriptions.filter((s) => s.month === selectedMonth).sort((a, b) => a.dueDay - b.dueDay),
+    [subscriptions, selectedMonth],
   );
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [isPostConfirmOpen, setIsPostConfirmOpen] = useState(false);
-  const [pendingPostId, setPendingPostId] = useState<string | null>(null);
-  const [postError, setPostError] = useState<string | null>(null);
+  const prevCount = useMemo(() => subscriptions.filter((s) => s.month === prevMonth).length, [subscriptions, prevMonth]);
 
-  const currentMonth = new Date().toISOString().slice(0, 7);
-
-  const [formData, setFormData] = useState({
-    name: "",
-    amount: "",
-    category: "Subscription",
-    frequency: "monthly" as RecurringFrequency,
-    dueDay: "1",
-    accountId: "",
-    note: "",
-  });
-
-  const filteredSubs = useMemo(() => {
-    return subscriptions.filter((s) => s.month === selectedMonth);
-  }, [subscriptions, selectedMonth]);
+  // What each template costs this month (weekly = amount × occurrences, yearly only in its due month).
+  const bills = useMemo(
+    () => new Map(monthSubs.map((s) => [s.id, billForMonth(s, selectedMonth)])),
+    [monthSubs, selectedMonth],
+  );
 
   const stats = useMemo(() => {
-    const activeMonthlySubs = filteredSubs.filter((s) => s.isActive && s.frequency === "monthly");
-    
-    const totalMonthly = activeMonthlySubs.reduce((sum, s) => sum + s.amount, 0);
-
-    const postedThisMonthAmount = activeMonthlySubs
-      .filter((s) => s.lastPosted === selectedMonth)
-      .reduce((sum, s) => sum + s.amount, 0);
-
-    const pendingThisMonthAmount = totalMonthly - postedThisMonthAmount;
-
-    const pendingThisMonthCount = activeMonthlySubs.filter(
-      (s) => s.lastPosted !== selectedMonth,
-    ).length;
-
-    const highestBill = activeMonthlySubs.length > 0 
-      ? activeMonthlySubs.reduce((prev, current) => (prev.amount > current.amount) ? prev : current)
-      : null;
-
-    return { 
-      totalMonthly, 
-      pendingThisMonthCount, 
-      postedThisMonthAmount, 
-      pendingThisMonthAmount,
-      highestBill
+    const due = monthSubs.filter((s) => s.isActive && bills.get(s.id)!.isDue);
+    const amountOf = (s: RecurringTransaction) => bills.get(s.id)!.amount;
+    const posted = due.filter((s) => s.lastPosted === selectedMonth);
+    const total = due.reduce((sum, s) => sum + amountOf(s), 0);
+    const postedAmount = posted.reduce((sum, s) => sum + amountOf(s), 0);
+    const highest = due.length ? due.reduce((a, b) => (amountOf(b) > amountOf(a) ? b : a)) : null;
+    return {
+      total,
+      postedAmount,
+      postedCount: posted.length,
+      pendingAmount: total - postedAmount,
+      pendingCount: due.length - posted.length,
+      highest,
+      highestAmount: highest ? amountOf(highest) : 0,
+      pct: total > 0 ? (postedAmount / total) * 100 : 0,
     };
-  }, [filteredSubs, selectedMonth]);
+  }, [monthSubs, bills, selectedMonth]);
 
-  const handleEdit = (sub: RecurringTransaction) => {
-    setEditingId(sub.id);
-    setFormData({
-      name: sub.name,
-      amount: sub.amount.toString(),
-      category: sub.category,
-      frequency: sub.frequency,
-      dueDay: sub.dueDay.toString(),
-      accountId: sub.accountId,
-      note: sub.note || "",
-    });
-    setIsModalOpen(true);
-  };
+  const drawerSub = drawer?.id ? subscriptions.find((s) => s.id === drawer.id) ?? null : null;
+  const pendingPost = pending ? subscriptions.find((s) => s.id === pending.id) ?? null : null;
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const amountNum = parseInt(formData.amount);
-    const dayNum = parseInt(formData.dueDay);
-    if (isNaN(amountNum) || isNaN(dayNum) || !formData.accountId) return;
+  const openAdd = () => setDrawer({ mode: "edit", id: null });
 
-    const isBank = accounts.some((a) => a.id === formData.accountId);
-
-    const payload: any = {
-      name: formData.name,
-      amount: amountNum,
-      category: formData.category,
-      frequency: formData.frequency,
-      dueDay: dayNum,
-      accountId: formData.accountId,
-      accountType: isBank ? "bank" : "credit_card",
-      note: formData.note,
-      isActive: true,
-      month: selectedMonth,
+  const handleSave = async (p: RecurringPayload, existingId?: string) => {
+    const isBank = accounts.some((a) => a.id === p.accountId);
+    const base = {
+      ...p,
+      accountType: (isBank ? "bank" : "credit_card") as RecurringTransaction["accountType"],
     };
-
-    if (editingId) {
-      updateSubscription(editingId, payload);
+    if (existingId) {
+      if (subscriptions.find((s) => s.id === existingId)?.lastPosted === selectedMonth) {
+        throw new Error("Posted bills are locked");
+      }
+      await updateSubscription(existingId, base);
     } else {
-      addSubscription({
-        ...payload,
-        id: crypto.randomUUID(),
-      });
+      await addSubscription({ ...base, id: crypto.randomUUID(), month: selectedMonth });
     }
-
-    setIsModalOpen(false);
-    setEditingId(null);
-    setFormData({
-      name: "",
-      amount: "",
-      category: "Subscription",
-      frequency: "monthly",
-      dueDay: "1",
-      accountId: "",
-      note: "",
-    });
   };
 
-  const handleConfirmPost = () => {
-    if (!pendingPostId) return;
-    
-    const sub = subscriptions.find((s) => s.id === pendingPostId);
-    if (!sub?.accountId) {
-      setPostError("Please edit this template and select a 'Paid From' account before posting.");
+  const requestPost = (sub: RecurringTransaction, fromView = false) => {
+    if (!sub.isActive) {
+      toast.error("This bill is paused", "Edit it and turn Active back on to post it.");
       return;
     }
-
-    postTransaction(pendingPostId, selectedMonth);
-    setIsPostConfirmOpen(false);
-    setPendingPostId(null);
-    setPostError(null);
+    if (!billForMonth(sub, selectedMonth).isDue) {
+      toast.error("Not due this month", "Yearly bills can only be posted in their due month.");
+      return;
+    }
+    if (!paidFrom(sub.accountId)) {
+      toast.error("Paid from is required", "Edit this bill and choose an account or card before posting.");
+      return;
+    }
+    setDrawer(null);
+    setPending({ id: sub.id, fromView });
   };
 
+  const closePost = () => {
+    const back = pending?.fromView ? pending.id : null;
+    setPending(null);
+    if (back) setDrawer({ mode: "view", id: back });
+  };
+
+  const confirmPost = async () => {
+    if (!pendingPost || isPosting) return;
+    setIsPosting(true);
+    try {
+      await postTransaction(pendingPost.id, selectedMonth);
+      toast.success("Bill posted", `${pendingPost.name} · ${formatCurrency(billForMonth(pendingPost, selectedMonth).amount)}`);
+      closePost();
+    } catch {
+      toast.error("Couldn't post bill", "Please try again.");
+    } finally {
+      setIsPosting(false);
+    }
+  };
+
+  const handleImport = async () => {
+    // Guard against double clicks: each run appends a full copy of last month.
+    if (isImporting || monthSubs.length > 0) return;
+    setIsImporting(true);
+    try {
+      await duplicateFromMonth(prevMonth, selectedMonth);
+      toast.success("Bills imported", `Copied ${prevCount} from ${prevMonthName}`);
+    } catch {
+      toast.error("Couldn't import bills", "Please try again.");
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
+  const pendingPaidFrom = pendingPost ? paidFrom(pendingPost.accountId) : null;
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-700 pb-28 md:pb-10">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 md:gap-6">
-        <div className="flex justify-between items-center w-full md:w-auto">
-          <div>
-            <h2 className="text-2xl md:text-3xl font-black text-gray-900 dark:text-white tracking-tight">
-              Recurring Ledger
-            </h2>
-            <p className="text-gray-500 dark:text-white/70 font-medium text-xs md:text-sm">
-              Automate your fixed monthly obligations
-            </p>
-          </div>
-          <div className="md:hidden shrink-0">
-            <MonthSelector value={selectedMonth} onChange={setSelectedMonth} />
-          </div>
-        </div>
-        <div className="hidden md:flex items-center gap-3">
-          <MonthSelector value={selectedMonth} onChange={setSelectedMonth} />
-          <button
-            onClick={() => {
-              setEditingId(null);
-              setIsModalOpen(true);
-            }}
-            className="btn bg-primary-500 dark:bg-white text-white dark:text-primary-500 hover:opacity-90 shadow-lg shadow-black/10"
-          >
-            <Plus className="w-5 h-5" />
-            Add Recurring
-          </button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Sticky Summary */}
-        <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-6">
-          <Card
-            variant="blue"
-            className="border-none relative overflow-hidden group shadow-2xl shadow-primary-500/20"
-            bodyClassName="p-6"
-          >
-            <div className="absolute -right-4 -bottom-4 w-32 h-32 bg-white/10 rounded-full blur-2xl group-hover:scale-150 transition-all duration-700"></div>
-            <div className="relative z-10 text-white">
-              <p className="text-white/60 text-[10px] font-black uppercase tracking-widest mb-1">
-                Estimated Monthly Fix
-              </p>
-              <h3 className="text-3xl lg:text-4xl font-black tracking-tight mb-6">
-                {formatCurrency(stats.totalMonthly)}
-              </h3>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-white/10 rounded-xl p-3">
-                  <p className="text-white/60 text-[10px] font-black uppercase tracking-widest mb-1">Posted</p>
-                  <p className="font-black text-green-300 text-base lg:text-lg">
-                    {formatCurrency(stats.postedThisMonthAmount)}
-                  </p>
-                  <p className="text-[10px] font-bold text-white/50 mt-1">{filteredSubs.length - stats.pendingThisMonthCount} bills</p>
-                </div>
-                <div className="bg-white/10 rounded-xl p-3">
-                  <p className="text-white/60 text-[10px] font-black uppercase tracking-widest mb-1">Pending</p>
-                  <p className="font-black text-white text-base lg:text-lg">
-                    {formatCurrency(stats.pendingThisMonthAmount)}
-                  </p>
-                  <p className="text-[10px] font-bold text-white/50 mt-1">{stats.pendingThisMonthCount} bills</p>
-                </div>
-              </div>
-
-              {stats.highestBill && (
-                <div className="mt-4 flex justify-between items-center text-sm px-2 dark:bg-black/10 rounded-lg p-2 border border-white/10">
-                  <div className="flex items-center gap-2">
-                    <span className="text-white/60 font-bold uppercase tracking-widest text-[10px]">Highest Bill</span>
-                    <span className="px-2 py-0.5 rounded-full bg-white/20 text-[8px] font-black uppercase tracking-widest text-white">
-                      {stats.highestBill.name}
-                    </span>
-                  </div>
-                  <span className="font-black text-white/90">
-                    {formatCurrency(stats.highestBill.amount)}
-                  </span>
-                </div>
-              )}
-            </div>
-          </Card>
-
-          <Card className="flex flex-col justify-center" bodyClassName="p-6">
-            <div className="flex items-center gap-4">
-              <div
-                className={`w-10 h-10 rounded-xl flex items-center justify-center ${stats.pendingThisMonthCount > 0 ? "bg-amber-50 dark:bg-amber-900/10 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/20" : "bg-green-50 dark:bg-green-900/10 text-green-600 dark:text-green-400 border border-green-100 dark:border-green-900/20"}`}
-              >
-                {stats.pendingThisMonthCount > 0 ? (
-                  <AlertCircle className="w-5 h-5" />
-                ) : (
-                  <CheckCircle2 className="w-5 h-5" />
-                )}
-              </div>
-              <div>
-                <h4 className="text-lg font-black text-gray-900 dark:text-white capitalize tracking-tight">
-                  Status Check
-                </h4>
-                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mt-1">
-                  {stats.pendingThisMonthCount > 0
-                    ? `${stats.pendingThisMonthCount} bills to post`
-                    : "All clear for this month"}
-                </p>
-              </div>
-            </div>
-          </Card>
-        </div>
-
-        {/* Right Column: Ledger List */}
-        <div className="lg:col-span-8">
-          <Card
-            title="Recurring Registry"
-            subtitle={`Monthly templates for ${getMonthName(selectedMonth)}`}
-            className="shadow-sm"
-            action={
-              filteredSubs.length === 0 && (
-                <button
-                  onClick={() => {
-                    const prevIdx = MONTHS.indexOf(selectedMonth) - 1;
-                    if (prevIdx >= 0) {
-                      useRecurringStore
-                        .getState()
-                        .duplicateFromMonth(MONTHS[prevIdx], selectedMonth);
-                    }
-                  }}
-                  className="flex items-center gap-2 px-4 py-2 text-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/10 text-xs font-black uppercase tracking-widest rounded-xl transition-all"
-                >
-                  <Copy className="w-4 h-4" /> Import from Prev Month
-                </button>
-              )
-            }
-          >
-            <div className="space-y-4">
-              {filteredSubs.map((sub) => (
-                <div
-                  key={sub.id}
-                  className={`relative group bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-xl p-4 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-6 transition-all duration-300 hover:border-primary-200`}
-                >
-                  <div className="flex items-start md:items-center gap-4 md:gap-5">
-                    <div
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${
-                        sub.category === "Subscription"
-                          ? "bg-blue-50 text-blue-500 border-blue-100 dark:bg-blue-900/10 dark:text-blue-400 dark:border-blue-900/20"
-                          : sub.category === "Utilities"
-                            ? "bg-amber-50 text-amber-500 border-amber-100 dark:bg-amber-900/10 dark:text-amber-400 dark:border-amber-900/20"
-                            : sub.category === "Rent"
-                              ? "bg-purple-50 text-purple-500 border-purple-100 dark:bg-purple-900/10 dark:text-purple-400 dark:border-purple-900/20"
-                              : sub.category === "Insurance"
-                                ? "bg-emerald-50 text-emerald-500 border-emerald-100 dark:bg-emerald-900/10 dark:text-emerald-400 dark:border-emerald-900/20"
-                                : sub.category === "Loan"
-                                  ? "bg-rose-50 text-rose-500 border-rose-100 dark:bg-rose-900/10 dark:text-rose-400 dark:border-rose-900/20"
-                                  : "bg-gray-50 text-gray-500 border-gray-100 dark:bg-gray-900 dark:text-gray-400 dark:border-gray-800"
-                      }`}
-                    >
-                      {sub.category === "Subscription" && (
-                        <Smartphone className="w-5 h-5" />
-                      )}
-                      {sub.category === "Utilities" && (
-                        <Droplets className="w-5 h-5" />
-                      )}
-                      {sub.category === "Rent" && <Home className="w-5 h-5" />}
-                      {sub.category === "Insurance" && (
-                        <ShieldCheck className="w-5 h-5" />
-                      )}
-                      {sub.category === "Loan" && (
-                        <Banknote className="w-5 h-5" />
-                      )}
-                      {!Object.keys({
-                        Subscription: 1,
-                        Utilities: 1,
-                        Rent: 1,
-                        Insurance: 1,
-                        Loan: 1,
-                      }).includes(sub.category) && (
-                        <Calendar className="w-5 h-5" />
-                      )}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <h4 className="font-black text-gray-900 dark:text-white text-lg tracking-tight leading-none">
-                          {sub.name}
-                        </h4>
-                        <span className="px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-[8px] font-black uppercase text-gray-500 tracking-widest border border-gray-200 dark:border-gray-700">
-                          {sub.category}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-3 text-xs font-bold text-gray-400">
-                        <div className="flex items-center gap-1">
-                          <Clock className="w-3 h-3" /> Day {sub.dueDay}
-                        </div>
-                        <span>•</span>
-                        <div className="flex items-center gap-1">
-                          {(() => {
-                            const accountName =
-                              accounts.find((a) => a.id === sub.accountId)?.name ||
-                              cards.find((c) => c.id === sub.accountId)?.bank;
-                            return accountName ? (
-                              <>
-                                <BanknoteArrowDown className="w-4 h-4 text-primary-500" />
-                                {accountName}
-                              </>
-                            ) : (
-                              <span className="flex items-center gap-1 text-orange-500 dark:text-orange-400 normal-case tracking-normal">
-                                <AlertCircle className="w-3 h-3 shrink-0" />
-                                Paid From is required
-                              </span>
-                            );
-                          })()}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between md:justify-end gap-4 md:gap-6 border-t md:border-t-0 border-gray-50 dark:border-gray-800 pt-3 md:pt-0">
-                    <div className="text-left md:text-right">
-                      <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-0.5 md:mb-1">
-                        Amount
-                      </p>
-                      <p className="text-lg md:text-xl font-black text-gray-900 dark:text-white leading-none">
-                        {formatCurrency(sub.amount)}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 md:gap-6">
-                      {sub.lastPosted === selectedMonth ? (
-                        <div 
-                          className="p-2.5 rounded-xl bg-green-50 dark:bg-green-900/10 text-green-600 flex items-center justify-center border border-green-100 dark:border-green-900/20"
-                          title="Posted"
-                        >
-                          <CheckCircle2 className="w-4 h-4" />
-                        </div>
-                      ) : (
-                        <button
-                          onClick={() => {
-                            setPendingPostId(sub.id);
-                            setIsPostConfirmOpen(true);
-                            setPostError(null);
-                          }}
-                          className="btn btn-primary bg-primary-500 text-white shadow-lg shadow-primary-500/20 px-4 md:px-6 py-2 md:py-2.5 rounded-xl flex items-center gap-1.5 active:scale-95 transition-all text-xs md:text-sm font-bold"
-                        >
-                          <Zap className="w-4 h-4" />
-                          <span className="hidden sm:inline-block">Post</span>
-                        </button>
-                      )}
-
-                            <RowActions
-                              onEdit={() => handleEdit(sub)}
-                              onDelete={() => deleteSubscription(sub.id)}
-                            />
-                    </div>
-                  </div>
-                </div>
-              ))}
-
-              {filteredSubs.length === 0 && (
-                <EmptyState
-                  icon={Zap}
-                  title="No recurring transactions for this month"
-                  description="Add your first recurring payment or import templates from the previous month."
-                />
-              )}
-            </div>
-          </Card>
-        </div>
-      </div>
-
-      <Modal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title={editingId ? "Modify Recurring" : "New Recurring Transaction"}
-      >
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-[10px] font-black text-gray-400 uppercase mb-2 tracking-widest">
-                Name / Description
-              </label>
-              <input
-                type="text"
-                required
-                value={formData.name}
-                onChange={(e) =>
-                  setFormData({ ...formData, name: e.target.value })
-                }
-                className="w-full px-4 py-3 rounded-xl border-2 border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 dark:text-white font-bold outline-none focus:border-primary-500"
-                placeholder="e.g. Netflix"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-gray-400 uppercase mb-2 tracking-widest">
-                Amount
-              </label>
-              <CurrencyInput
-                required
-                value={formData.amount}
-                onChange={(val) =>
-                  setFormData({ ...formData, amount: val })
-                }
-                className="w-full px-4 py-3 rounded-xl border-2 border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 dark:text-white font-bold outline-none focus:border-primary-500 font-sans"
-                placeholder="Rp 0"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-[10px] font-black text-gray-400 uppercase mb-2 tracking-widest">
-                Category
-              </label>
-              <SelectInput
-                value={formData.category}
-                onChange={(e) =>
-                  setFormData({ ...formData, category: e.target.value })
-                }
-                className="px-4 py-3 rounded-xl border-2 border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 dark:text-white font-bold outline-none focus:border-primary-500"
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </SelectInput>
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-gray-400 uppercase mb-2 tracking-widest">
-                Due Day (1-31)
-              </label>
-              <input
-                type="number"
-                min="1"
-                max="31"
-                required
-                value={formData.dueDay}
-                onChange={(e) =>
-                  setFormData({ ...formData, dueDay: e.target.value })
-                }
-                className="w-full px-4 py-3 rounded-xl border-2 border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 dark:text-white font-bold outline-none focus:border-primary-500"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-[10px] font-black text-gray-400 uppercase mb-2 tracking-widest">
-              Paid From
-            </label>
-            <SelectInput
-              required
-              value={formData.accountId}
-              onChange={(e) =>
-                setFormData({ ...formData, accountId: e.target.value })
-              }
-              className="px-4 py-3 rounded-xl border-2 border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 dark:text-white font-bold outline-none focus:border-primary-500"
-            >
-              <option value="">Select Account</option>
-              <optgroup label="Bank Accounts">
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.bank}: {a.name}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Credit Cards">
-                {cards.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.bank} (**** {c.lastFourDigits})
-                  </option>
-                ))}
-              </optgroup>
-            </SelectInput>
-          </div>
-
-          <div className="flex gap-4 pt-4">
+    <div className="flex w-full items-start">
+      <div className="min-w-0 flex-1 space-y-5 pb-28 md:pb-8">
+        {/* Header */}
+        <PageHeader
+          title="Bills"
+          description={<>Fixed monthly obligations for {monthLabel}.</>}
+          actions={
+            <>
+              <MonthSelector value={selectedMonth} onChange={changeMonth} />
             <button
               type="button"
-              onClick={() => setIsModalOpen(false)}
-              className="flex-1 btn btn-secondary"
+              onClick={openAdd}
+              className={headerActionClass()}
             >
-              Cancel
+              <Plus className="h-4 w-4" />
+              Add recurring
             </button>
-            <button type="submit" className="flex-1 btn btn-primary">
-              Save Template
-            </button>
-          </div>
-        </form>
-      </Modal>
+            </>
+          }
+        />
 
-      {/* Post Confirmation Modal */}
-      <Modal
-        isOpen={isPostConfirmOpen}
-        onClose={() => {
-          setIsPostConfirmOpen(false);
-          setPostError(null);
-        }}
-        title="Confirm Recurring Post"
-      >
-        <div className="space-y-6">
-          {pendingPostId &&
-            subscriptions.find((s) => s.id === pendingPostId) && (
-              <div className="flex items-center gap-4 p-4 bg-primary-50 dark:bg-primary-900/10 rounded-xl border border-primary-100 dark:border-primary-900/20">
-                <div className="w-12 h-12 rounded-xl bg-primary-500 text-white flex items-center justify-center shadow-lg ">
-                  <Zap className="w-6 h-6" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-black text-primary-500 uppercase tracking-widest">
-                    Posting Obligation
-                  </p>
-                  <p className="text-xl font-black text-primary-900 dark:text-primary-100">
-                    {formatCurrency(
-                      subscriptions.find((s) => s.id === pendingPostId)!.amount,
-                    )}
-                  </p>
-                </div>
+        {/* Summary */}
+        <section
+          aria-label="Recurring summary"
+          className="grid grid-cols-1 gap-6 rounded-lg border border-gray-100 bg-white p-5 md:grid-cols-2 md:gap-8 md:p-6 dark:border-gray-800 dark:bg-gray-900"
+        >
+          <div className="flex flex-col justify-between gap-4">
+            <div>
+              <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Due this month</span>
+              <p className="mt-1 text-3xl font-bold tracking-tight text-gray-900 tabular-nums md:text-4xl dark:text-white">
+                {formatCurrency(stats.total)}
+              </p>
+            </div>
+            {stats.highest && (
+              <div className="flex items-center justify-between gap-3 rounded-md bg-gray-50 px-3.5 py-2.5 text-xs dark:bg-gray-800/60">
+                <span className="inline-flex min-w-0 items-center gap-2 text-gray-500 dark:text-gray-400">
+                  Highest bill
+                  <span className="truncate font-semibold text-gray-900 dark:text-white">{stats.highest.name}</span>
+                </span>
+                <span className="shrink-0 font-semibold text-gray-900 tabular-nums dark:text-white">
+                  {formatCurrency(stats.highestAmount)}
+                </span>
               </div>
             )}
-
-          <div className="space-y-3 px-1">
-            <div className="flex justify-between items-center text-sm">
-              <span className="text-gray-400 font-bold">Template</span>
-              <span className="font-black text-gray-900 dark:text-white uppercase tracking-tight text-right">
-                {pendingPostId &&
-                  subscriptions.find((s) => s.id === pendingPostId)?.name}
-              </span>
-            </div>
-            <div className="flex justify-between items-center text-sm">
-              <span className="text-gray-400 font-bold">Billing Month</span>
-              <span className="font-black text-gray-900 dark:text-white">
-                {getMonthName(selectedMonth)}
-              </span>
-            </div>
-            <div className="flex justify-between items-center text-sm">
-              <span className="text-gray-400 font-bold">Deducted From</span>
-              <span className="font-black text-primary-500">
-                {pendingPostId &&
-                  (accounts.find(
-                    (a) =>
-                      a.id ===
-                      subscriptions.find((s) => s.id === pendingPostId)
-                        ?.accountId,
-                  )?.name ||
-                    cards.find(
-                      (c) =>
-                        c.id ===
-                        subscriptions.find((s) => s.id === pendingPostId)
-                          ?.accountId,
-                    )?.bank ||
-                    "-")}
-              </span>
-            </div>
           </div>
 
-          <div className="p-4 bg-amber-50 dark:bg-amber-900/10 rounded-xl border border-amber-100 dark:border-amber-900/20">
-            <p className="text-[10px] text-amber-800 dark:text-amber-200 font-medium leading-relaxed">
-              Confirming will automatically record a transaction for this month.
-              After posting, this data cannot be edited or deleted.
-            </p>
+          <div className="flex flex-col justify-between gap-4 border-t border-gray-100 pt-5 md:border-l md:border-t-0 md:pl-8 md:pt-0 dark:border-gray-800">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Posted</span>
+                <span className="text-base font-bold text-emerald-600 tabular-nums md:text-lg dark:text-emerald-400">
+                  {formatCurrency(stats.postedAmount)}
+                </span>
+                <span className="text-[11px] text-gray-400">{plural(stats.postedCount, "bill")}</span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Pending</span>
+                <span className="text-base font-bold text-gray-900 tabular-nums md:text-lg dark:text-white">
+                  {formatCurrency(stats.pendingAmount)}
+                </span>
+                <span className="text-[11px] text-gray-400">{plural(stats.pendingCount, "bill")}</span>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <div className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                <div
+                  className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                  style={{ width: `${Math.min(stats.pct, 100)}%` }}
+                />
+              </div>
+              <p
+                className={`flex items-center gap-1.5 text-xs font-medium ${
+                  stats.pendingCount > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
+                }`}
+              >
+                {stats.pendingCount > 0 ? <AlertCircle className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                {stats.pendingCount > 0 ? `${plural(stats.pendingCount, "bill")} to post` : "All clear for this month"}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* List */}
+        <section
+          aria-label="Recurring bills"
+          className="overflow-hidden rounded-lg border border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-900"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 bg-gray-50/70 px-4 py-2.5 text-xs md:px-5 dark:border-gray-800 dark:bg-gray-800/40">
+            <span className="font-semibold text-gray-700 dark:text-gray-300">
+              Bills · {monthSubs.filter((s) => s.lastPosted === selectedMonth).length} of {monthSubs.length} posted
+            </span>
+            {monthSubs.length === 0 && prevCount > 0 && (
+              <button
+                type="button"
+                onClick={handleImport}
+                disabled={isImporting}
+                className="inline-flex items-center gap-1.5 font-semibold text-primary-600 hover:text-primary-700 dark:text-primary-400"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                Import from {prevMonthName}
+              </button>
+            )}
           </div>
 
-          {postError && (
-            <div className="p-4 bg-red-50 dark:bg-red-900/10 rounded-xl border border-red-100 dark:border-red-900/20 flex gap-3 text-red-600 dark:text-red-400">
-              <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-              <p className="text-sm font-bold">{postError}</p>
-            </div>
+          {monthSubs.length === 0 ? (
+            <EmptyState
+              illustration="calendar"
+              title={<>No recurring bills for {monthLabel}</>}
+              description={<>Add subscriptions, rent, insurance or loan payments{prevCount > 0 ? ", or copy last month's list" : ""}.</>}
+              action={
+                <>
+                  <button
+                  type="button"
+                  onClick={openAdd}
+                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary-500 px-4 text-sm font-semibold text-white hover:bg-primary-600"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add recurring
+                </button>
+                {prevCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleImport}
+                    disabled={isImporting}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-200 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-800 dark:text-gray-200 dark:hover:bg-gray-800"
+                  >
+                    <Copy className="h-4 w-4" />
+                    Import from {prevMonthName}
+                  </button>
+                )}
+                </>
+              }
+            />
+          ) : (
+            <ul className="divide-y divide-gray-50 dark:divide-gray-800">
+              {monthSubs.map((sub) => {
+                const pf = paidFrom(sub.accountId);
+                const isPosted = sub.lastPosted === selectedMonth;
+                const isSelected = drawer?.id === sub.id;
+                const bill = bills.get(sub.id)!;
+                const inactive = !isPosted && (!sub.isActive || !bill.isDue);
+                return (
+                  <li
+                    key={sub.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`View ${sub.name}`}
+                    onClick={() => setDrawer({ mode: "view", id: sub.id })}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setDrawer({ mode: "view", id: sub.id });
+                      }
+                    }}
+                    className={`flex cursor-pointer items-center gap-3.5 px-4 py-3.5 outline-none transition-colors focus-visible:bg-gray-50 md:px-5 dark:focus-visible:bg-gray-800/40 ${
+                      inactive ? "opacity-60" : ""
+                    } ${
+                      isSelected
+                        ? "bg-primary-50/50 dark:bg-primary-900/15"
+                        : isPosted
+                          ? "bg-emerald-50/30 hover:bg-emerald-50/50 dark:bg-emerald-950/10"
+                          : "hover:bg-gray-50/60 dark:hover:bg-gray-800/40"
+                    }`}
+                  >
+                    <CategoryIllustration category={sub.category} size={40} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">{sub.name}</p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-gray-500 dark:text-gray-400">
+                        <span>{sub.category}</span>
+                        <span>·</span>
+                        <span>{bill.schedule}</span>
+                        <span>·</span>
+                        {pf ? (
+                          <span className="inline-flex min-w-0 items-center gap-1.5">
+                            <BankLogo name={pf.bank} size={14} />
+                            <span className="truncate">{pf.label}</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400">
+                            <AlertCircle className="h-3.5 w-3.5" />
+                            Paid from required
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-right text-sm font-semibold text-gray-900 tabular-nums dark:text-white">
+                      {formatCurrency(bill.occurrences > 1 ? bill.amount : sub.amount)}
+                      {bill.occurrences > 1 && (
+                        <span className="block text-[11px] font-normal text-gray-400">
+                          {formatCurrency(sub.amount)} × {bill.occurrences}
+                        </span>
+                      )}
+                    </span>
+                    {isPosted ? (
+                      <span
+                        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-300"
+                        title={`Posted for ${monthLabel}`}
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Posted</span>
+                      </span>
+                    ) : inactive ? (
+                      <span className="inline-flex h-8 shrink-0 items-center rounded-md bg-gray-100 px-2.5 text-xs font-semibold text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                        {!sub.isActive ? "Paused" : "Not due"}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          requestPost(sub);
+                        }}
+                        aria-label={`Post ${sub.name}`}
+                        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-primary-500 px-2.5 text-xs font-semibold text-white hover:bg-primary-600"
+                      >
+                        <Zap className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Post</span>
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
-
-          <div className="flex gap-4 pt-4">
-            <button
-              onClick={() => setIsPostConfirmOpen(false)}
-              className="flex-1 btn btn-secondary"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleConfirmPost}
-              className="flex-1 btn btn-primary"
-            >
-              Yes, Post Now
-            </button>
-          </div>
-        </div>
-      </Modal>
-
-      {/* Sticky Bottom Actions (Mobile) */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 p-4 bg-white/80 dark:bg-gray-900/80 backdrop-blur-lg border-t border-gray-100 dark:border-gray-800 z-40">
-        <div className="max-w-7xl mx-auto flex gap-3">
-          <button
-            onClick={() => {
-              setEditingId(null);
-              setIsModalOpen(true);
-            }}
-            className="flex-1 btn bg-primary-500 dark:bg-white text-white dark:text-primary-500 shadow-xl shadow-primary-500/20 py-4"
-          >
-            <Plus className="w-5 h-5" />
-            Add Recurring
-          </button>
-        </div>
+        </section>
       </div>
+
+      <RecurringDrawer
+        isOpen={!!drawer}
+        onClose={() => setDrawer(null)}
+        mode={drawer?.mode ?? "edit"}
+        subscription={drawerSub}
+        selectedMonth={selectedMonth}
+        onSave={handleSave}
+        onDelete={(sub) => deleteSubscription(sub.id)}
+        onPost={(sub) => requestPost(sub, true)}
+      />
+
+      {/* Post confirmation */}
+      <PostBillDrawer
+        bill={pendingPost}
+        month={selectedMonth}
+        paidFrom={pendingPaidFrom}
+        isPosting={isPosting}
+        onCancel={closePost}
+        onConfirm={confirmPost}
+      />
+
+      {/* Mobile sticky action */}
+      <MobileActionBar>
+        <button
+          type="button"
+          onClick={openAdd}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary-500 text-sm font-semibold text-white active:bg-primary-600"
+        >
+          <Plus className="h-5 w-5" />
+          Add recurring
+        </button>
+      </MobileActionBar>
     </div>
   );
 };
