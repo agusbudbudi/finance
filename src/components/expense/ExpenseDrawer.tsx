@@ -22,7 +22,7 @@ import {
 } from "./expenseMeta";
 import { DetailList } from "../common/layout";
 import { errorClass, labelClass } from "../common/form";
-import { buttonClass } from "../common/Button";
+import { Button, buttonClass } from "../common/Button";
 
 export type ExpenseDrawerState =
   | { mode: "add" }
@@ -209,14 +209,14 @@ export const ExpenseDrawer = ({ state, onClose, onSubmit, onEdit, onBackToView, 
       >
         {editing ? "Back" : "Cancel"}
       </button>
-      <button
+      <Button
         type="submit"
         form="expense-form"
-        disabled={isSubmitting}
-        className={buttonClass("primary", "lg", "flex-[2]")}
+        loading={isSubmitting}
+        className="flex-[2]"
       >
         {editing ? "Save changes" : "Save expense"}
-      </button>
+      </Button>
     </div>
   );
 

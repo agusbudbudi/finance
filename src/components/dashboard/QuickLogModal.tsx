@@ -15,7 +15,8 @@ import { Drawer } from "../common/Drawer";
 import { format } from "date-fns";
 import { errorClass, inputClass, labelClass } from "../common/form";
 import { SegmentedControl } from "../common/SegmentedControl";
-import { buttonClass } from "../common/Button";
+import { buttonClass, ButtonSpinner } from "../common/Button";
+import { useSubmitting } from "../../hooks/useSubmitting";
 
 interface QuickLogModalProps {
   isOpen: boolean;
@@ -165,6 +166,8 @@ export const QuickLogModal = ({
     return Object.keys(newErrors).length === 0;
   };
 
+  const { busy, submit } = useSubmitting();
+
   const handleSaveExpense = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateExpense()) return;
@@ -262,7 +265,7 @@ export const QuickLogModal = ({
       {logType === "expense" ? (
         <form
           id="quick-log-expense"
-          onSubmit={handleSaveExpense}
+          onSubmit={submit(handleSaveExpense)}
           className="flex flex-col gap-4"
         >
           {/* Amount */}
@@ -382,7 +385,7 @@ export const QuickLogModal = ({
       ) : (
         <form
           id="quick-log-income"
-          onSubmit={handleSaveIncome}
+          onSubmit={submit(handleSaveIncome)}
           className="flex flex-col gap-4"
         >
           {/* Amount */}
@@ -517,12 +520,15 @@ export const QuickLogModal = ({
       <button
         type="submit"
         form={formId}
-        className={`h-11 flex-[2] rounded-lg text-sm font-semibold text-white transition-colors ${
+        disabled={busy}
+        aria-busy={busy || undefined}
+        className={`inline-flex h-11 flex-[2] items-center justify-center gap-2 rounded-lg text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
           logType === "income"
             ? "bg-emerald-600 hover:bg-emerald-700"
             : "bg-primary-500 hover:bg-primary-600"
         }`}
       >
+        {busy && <ButtonSpinner />}
         {logType === "income" ? "Save income" : "Save expense"}
       </button>
     </div>

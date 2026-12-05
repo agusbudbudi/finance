@@ -8,7 +8,8 @@ import { toast } from "../components/common/Toast";
 import { InvestmentProjection } from "../types/investment";
 import { EmptyState } from "../components/common/EmptyState";
 import { MoneyInput, labelClass } from "../components/common/form";
-import { buttonClass } from "../components/common/Button";
+import { Button } from "../components/common/Button";
+import { useSubmitting } from "../hooks/useSubmitting";
 
 const BRAND = "#3069fe";
 const monthShort = (m: string) => format(parseISO(`${m}-01`), "MMM yy");
@@ -54,6 +55,7 @@ export const InvestmentPage = () => {
   const [returnPct, setReturnPct] = useState("0");
   const [returnError, setReturnError] = useState<string | null>(null);
   const [showTable, setShowTable] = useState(false);
+  const { busy: savingPlan, submit } = useSubmitting();
 
   useEffect(() => {
     updateProjections();
@@ -86,14 +88,14 @@ export const InvestmentPage = () => {
   const parsedReturn = parseFloat(returnPct);
   const isDirty = contribution !== savedContribution || Math.abs(parsedReturn / 100 - savedReturn) > 1e-9;
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isNaN(parsedReturn) || parsedReturn < 0 || parsedReturn > 100) {
       setReturnError("Enter a return between 0 and 100%");
       return;
     }
     setReturnError(null);
-    updateConfig(contribution, parsedReturn / 100);
+    await updateConfig(contribution, parsedReturn / 100);
     toast.success("Investment plan updated", `${formatCurrency(contribution)} / month · ${parsedReturn}% a year`);
   };
 
@@ -290,7 +292,7 @@ export const InvestmentPage = () => {
         {/* Plan settings + strategy */}
         <div className="space-y-5">
           <form
-            onSubmit={handleSave}
+            onSubmit={submit(handleSave)}
             aria-label="Investment plan"
             className="space-y-4 rounded-lg border border-gray-100 bg-white p-5 dark:border-gray-800 dark:bg-gray-900"
           >
@@ -331,13 +333,14 @@ export const InvestmentPage = () => {
                 <p id="inv-return-error" className="mt-1 text-xs text-rose-500">{returnError}</p>
               )}
             </div>
-            <button
+            <Button
               type="submit"
               disabled={!isDirty}
-              className={buttonClass("primary", "lg", "w-full")}
+              loading={savingPlan}
+              className="w-full"
             >
               Save plan
-            </button>
+            </Button>
           </form>
 
           <section

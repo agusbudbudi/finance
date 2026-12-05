@@ -12,8 +12,9 @@ import { formatCurrency } from "../../utils/formatters";
 import { Drawer } from "../common/Drawer";
 import { DetailList } from "../common/layout";
 import { MoneyInput, errorClass, inputClass, labelClass } from "../common/form";
-import { buttonClass } from "../common/Button";
+import { Button, buttonClass } from "../common/Button";
 import { StatusBadge } from "../common/StatusBadge";
+import { useSubmitting } from "../../hooks/useSubmitting";
 
 export const INCOME_STREAM_CATEGORIES: FreelanceIncome["category"][] = [
   "Freelance",
@@ -100,6 +101,8 @@ export const IncomeStreamDrawer = ({
   );
 
   const resolveAccount = (id: string) => accounts.find((a) => a.id === id);
+
+  const { busy, submit } = useSubmitting();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -262,7 +265,7 @@ export const IncomeStreamDrawer = ({
   const form = (
     <form
       id="income-stream-form"
-      onSubmit={handleSubmit}
+      onSubmit={submit(handleSubmit)}
       className="flex flex-col gap-4"
     >
       <div>
@@ -396,13 +399,14 @@ export const IncomeStreamDrawer = ({
       >
         Cancel
       </button>
-      <button
+      <Button
         type="submit"
         form="income-stream-form"
-        className={buttonClass("primary", "lg", "flex-[2]")}
+        loading={busy}
+        className="flex-[2]"
       >
         Save income
-      </button>
+      </Button>
     </div>
   );
 

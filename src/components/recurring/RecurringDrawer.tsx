@@ -15,7 +15,7 @@ import { CategoryIllustration, categoryOptions } from "../simple-mode/CategoryIl
 import { DetailList } from "../common/layout";
 import { MoneyInput, errorClass, inputClass, labelClass } from "../common/form";
 import { SegmentedControl } from "../common/SegmentedControl";
-import { buttonClass } from "../common/Button";
+import { Button, buttonClass } from "../common/Button";
 import { StatusBadge } from "../common/StatusBadge";
 
 export const RECURRING_CATEGORIES = ["Subscription", "Utilities", "Rent", "Insurance", "Loan", "Other"];
@@ -411,14 +411,14 @@ export const RecurringDrawer = ({
       >
         {cameFromView ? "Back" : "Cancel"}
       </button>
-      <button
+      <Button
         type="submit"
         form="recurring-form"
-        disabled={saving}
-        className={buttonClass("primary", "lg", "flex-[2]")}
+        loading={saving}
+        className="flex-[2]"
       >
         {subscription ? "Save changes" : "Add recurring bill"}
-      </button>
+      </Button>
     </div>
   );
 

@@ -9,7 +9,8 @@ import { formatCurrency } from "../../utils/formatters";
 import { Drawer } from "../common/Drawer";
 import { DetailList } from "../common/layout";
 import { MoneyInput, errorClass, inputClass, labelClass } from "../common/form";
-import { buttonClass } from "../common/Button";
+import { Button, buttonClass } from "../common/Button";
+import { useSubmitting } from "../../hooks/useSubmitting";
 
 export const ACCOUNT_TYPE_OPTIONS: { value: AccountType; label: string }[] = [
   { value: "savings", label: "Savings account" },
@@ -128,6 +129,8 @@ export const AccountDrawer = ({
       onClose();
     }
   };
+
+  const { busy, submit } = useSubmitting();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -296,7 +299,7 @@ export const AccountDrawer = ({
   const form = (
     <form
       id="account-drawer-form"
-      onSubmit={handleSubmit}
+      onSubmit={submit(handleSubmit)}
       className="flex flex-col gap-4"
     >
       {/* Balance */}
@@ -467,13 +470,14 @@ export const AccountDrawer = ({
       >
         {cameFromView ? "Back" : "Cancel"}
       </button>
-      <button
+      <Button
         type="submit"
         form="account-drawer-form"
-        className={buttonClass("primary", "lg", "flex-[2]")}
+        loading={busy}
+        className="flex-[2]"
       >
         {editingAccount ? "Save changes" : "Create account"}
-      </button>
+      </Button>
     </div>
   );
 

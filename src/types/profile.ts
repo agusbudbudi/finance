@@ -12,5 +12,5 @@ export interface Profile {
 export interface ProfileStore {
   profile: Profile | null;
   setProfile: (profile: Profile) => void;
-  updateProfile: (updates: Partial<Profile>) => void;
+  updateProfile: (updates: Partial<Profile>) => Promise<void>;
 }

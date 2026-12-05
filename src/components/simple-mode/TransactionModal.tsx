@@ -18,7 +18,7 @@ import { BankLogo } from "../common/BankLogo";
 import { DetailList } from "../common/layout";
 import { errorClass, labelClass } from "../common/form";
 import { SegmentedControl } from "../common/SegmentedControl";
-import { buttonClass } from "../common/Button";
+import { Button, buttonClass } from "../common/Button";
 import { isNotCounted, notCountedLabel } from "../../utils/simpleFlows";
 
 const expenseSchema = z.object({
@@ -77,7 +77,7 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
     watch,
     setValue,
     reset,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<FormData>({
     // The schema switches between expense and income; both validate into the merged FormData shape.
     resolver: zodResolver(schema) as unknown as Resolver<FormData>,
@@ -391,13 +391,14 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
       >
         {cameFromView ? "Back" : "Cancel"}
       </button>
-      <button
+      <Button
         type="submit"
         form="transaction-form"
-        className={buttonClass("primary", "lg", "flex-[2]")}
+        loading={isSubmitting}
+        className="flex-[2]"
       >
         {submitLabel}
-      </button>
+      </Button>
     </div>
   );
 

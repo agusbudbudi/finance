@@ -9,7 +9,7 @@ import { BankLogo } from "../common/BankLogo";
 import { CategoryIllustration, categoryOptions } from "../simple-mode/CategoryIllustration";
 import { DetailList } from "../common/layout";
 import { MoneyInput, errorClass, inputClass, labelClass } from "../common/form";
-import { buttonClass } from "../common/Button";
+import { Button, buttonClass } from "../common/Button";
 
 /** Usage categories (stored value) → illustration category name. */
 export const USAGE_CATEGORIES: { value: string; label: string; illustration: string }[] = [
@@ -335,14 +335,14 @@ export const CreditCardDrawer = ({
           >
             Cancel
           </button>
-          <button
+          <Button
             type="submit"
             form="cc-form"
-            disabled={saving}
-            className={buttonClass("primary", "lg", "flex-[2]")}
+            loading={saving}
+            className="flex-[2]"
           >
             {submitLabel}
-          </button>
+          </Button>
         </div>
         )
       }

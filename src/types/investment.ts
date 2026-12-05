@@ -31,7 +31,7 @@ export interface Investment {
 export interface InvestmentStore {
   investment: Investment | null;
   setInvestment: (investment: Investment) => void;
-  updateConfig: (monthlyContribution: number, annualReturn: number) => void;
+  updateConfig: (monthlyContribution: number, annualReturn: number) => Promise<void>;
   addContribution: (contribution: InvestmentContribution) => void;
   updateProjections: () => void;
 }

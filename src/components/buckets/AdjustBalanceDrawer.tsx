@@ -6,7 +6,8 @@ import { formatCurrency } from "../../utils/formatters";
 import { toast } from "../common/Toast";
 import { MoneyInput } from "../common/form";
 import { SegmentedControl } from "../common/SegmentedControl";
-import { buttonClass } from "../common/Button";
+import { buttonClass, ButtonSpinner } from "../common/Button";
+import { useSubmitting } from "../../hooks/useSubmitting";
 
 interface AdjustBalanceDrawerProps {
   account: Account | null;
@@ -31,6 +32,8 @@ export const AdjustBalanceDrawer = ({
 
   const balance = account?.balance ?? 0;
   const newBalance = isAdding ? balance + amount : Math.max(0, balance - amount);
+
+  const { busy, submit } = useSubmitting();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,13 +69,15 @@ export const AdjustBalanceDrawer = ({
           <button
             type="submit"
             form="adjust-balance-form"
-            disabled={amount <= 0}
-            className={`h-11 flex-[2] rounded-lg text-sm font-semibold text-white transition-colors disabled:opacity-40 ${
+            disabled={amount <= 0 || busy}
+            aria-busy={busy || undefined}
+            className={`inline-flex h-11 flex-[2] items-center justify-center gap-2 rounded-lg text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
               isAdding
                 ? "bg-emerald-600 hover:bg-emerald-700"
                 : "bg-rose-600 hover:bg-rose-700"
             }`}
           >
+            {busy && <ButtonSpinner />}
             {isAdding ? "Confirm deposit" : "Confirm withdrawal"}
           </button>
         </div>
@@ -81,7 +86,7 @@ export const AdjustBalanceDrawer = ({
       {account && (
       <form
         id="adjust-balance-form"
-        onSubmit={handleSubmit}
+        onSubmit={submit(handleSubmit)}
         className="flex flex-col gap-5"
       >
         <div className="flex items-center gap-3 rounded-lg border border-gray-100 bg-gray-50/70 p-3 dark:border-gray-800 dark:bg-gray-800/50">

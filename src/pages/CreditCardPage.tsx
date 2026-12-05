@@ -20,7 +20,7 @@ import {
 import { EmptyState, emptyPrimaryBtn } from "../components/common/EmptyState";
 import { MobileActionBar, PageHeader } from "../components/common/layout";
 import { SegmentedControl } from "../components/common/SegmentedControl";
-import { buttonClass, headerActionClass } from "../components/common/Button";
+import { buttonClass, headerActionClass, ButtonSpinner } from "../components/common/Button";
 import { StatusBadge } from "../components/common/StatusBadge";
 import { plural } from "../utils/plural";
 
@@ -151,6 +151,9 @@ export const CreditCardPage = () => {
     }
   };
 
+  const [closingCycle, setClosingCycle] = useState(false);
+  const [payingId, setPayingId] = useState<string | null>(null);
+
   const handleCloseCycle = async () => {
     if (!card || txs.length === 0) return;
     const dueLabel = format(parseISO(dueDateFor(format(addMonths(new Date(), 1), "yyyy-MM"), card.billingCycle.dueDate)), "d MMM yyyy");
@@ -161,6 +164,7 @@ export const CreditCardPage = () => {
       tone: "default",
     });
     if (!ok) return;
+    setClosingCycle(true);
     try {
       const st = await closeCycle(card.id);
       setTab("statements");
@@ -170,6 +174,8 @@ export const CreditCardPage = () => {
       if (msg === "exists") toast.error("Already closed this month", "This month already has a statement.");
       else if (msg === "empty") toast.error("Nothing to bill", "The current cycle has no charges.");
       else toast.error("Couldn't close the cycle", "Please try again.");
+    } finally {
+      setClosingCycle(false);
     }
   };
 
@@ -182,11 +188,14 @@ export const CreditCardPage = () => {
       tone: "default",
     });
     if (!ok) return;
+    setPayingId(s.id);
     try {
       await markStatementPaid(card.id, s.id);
       toast.success("Statement paid", `${monthName(s.month)} · ${formatCurrency(s.totalSpent)}`);
     } catch {
       toast.error("Couldn't update statement", "Please try again.");
+    } finally {
+      setPayingId(null);
     }
   };
 
@@ -284,8 +293,11 @@ export const CreditCardPage = () => {
             <button
               type="button"
               onClick={() => handlePay(s)}
-              className="inline-flex h-9 items-center rounded-lg bg-white px-3 text-sm font-semibold text-gray-900 ring-1 ring-gray-200 hover:bg-gray-50 dark:bg-gray-900 dark:text-white dark:ring-gray-700"
+              disabled={payingId !== null}
+              aria-busy={payingId === s.id || undefined}
+              className="inline-flex h-9 items-center gap-2 rounded-lg bg-white px-3 disabled:cursor-not-allowed disabled:opacity-60 text-sm font-semibold text-gray-900 ring-1 ring-gray-200 hover:bg-gray-50 dark:bg-gray-900 dark:text-white dark:ring-gray-700"
             >
+              {payingId === s.id && <ButtonSpinner />}
               Mark as paid
             </button>
           </div>
@@ -405,8 +417,8 @@ export const CreditCardPage = () => {
             ]}
           />
           {tab === "cycle" && txs.length > 0 && (
-            <button type="button" onClick={handleCloseCycle} className={buttonClass("secondary", "md")}>
-              <CalendarCheck className="h-4 w-4" />
+            <button type="button" onClick={handleCloseCycle} disabled={closingCycle} aria-busy={closingCycle || undefined} className={buttonClass("secondary", "md")}>
+              {closingCycle ? <ButtonSpinner /> : <CalendarCheck className="h-4 w-4" />}
               Close cycle
             </button>
           )}
@@ -496,8 +508,11 @@ export const CreditCardPage = () => {
                       <button
                         type="button"
                         onClick={() => handlePay(s)}
-                        className="inline-flex h-8 shrink-0 items-center rounded-md bg-primary-500 px-3 text-xs font-semibold text-white hover:bg-primary-600"
+                        disabled={payingId !== null}
+                        aria-busy={payingId === s.id || undefined}
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-primary-500 px-3 disabled:cursor-not-allowed disabled:opacity-60 text-xs font-semibold text-white hover:bg-primary-600"
                       >
+                        {payingId === s.id && <ButtonSpinner />}
                         Mark paid
                       </button>
                     )}
