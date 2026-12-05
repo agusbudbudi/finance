@@ -46,6 +46,7 @@ const QUICK_BANKS = [
   "Jago",
   "BRI",
   "SeaBank",
+  "Blu",
   "Permata",
   "OVO",
   "GoPay",

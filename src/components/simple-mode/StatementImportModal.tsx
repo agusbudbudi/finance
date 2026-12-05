@@ -10,6 +10,8 @@ import { useProfileStore } from "../../stores/useProfileStore";
 import { useSimpleModeConfig } from "../../hooks/useSimpleModeConfig";
 import { looksLikeJago, parseJagoStatement } from "../../services/import/jagoStatementParser";
 import { looksLikeBca, parseBcaStatement } from "../../services/import/bcaStatementParser";
+import { looksLikeSeabank, parseSeabankStatement } from "../../services/import/seabankStatementParser";
+import { looksLikeBlu, parseBluStatement } from "../../services/import/bluStatementParser";
 import type { ParsedStatement, StatementBank, StatementRow } from "../../services/import/statementTypes";
 import { suggestCategory } from "../../services/import/categorySuggest";
 import { CategoryIllustration, parseSubCategoryValue, subCategoryOptions, subCategoryValue } from "./CategoryIllustration";
@@ -137,8 +139,8 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
           type,
           category: transferSide ? OWN_TRANSFER : (guess?.category ?? ""),
           subCategory: transferSide ? "Antar Rekening" : (guess?.subCategory ?? ""),
-          // BCA detail lines are mostly codes; the parsed counterparty reads better.
-          description: st.bank === "BCA" ? r.counterparty || r.type : r.notes || r.counterparty || r.type,
+          // BCA / blu detail lines are mostly codes and refs; the parsed counterparty reads better.
+          description: st.bank === "BCA" || st.bank === "Blu" ? r.counterparty || r.type : r.notes || r.counterparty || r.type,
           duplicate: exact ? "exact" : possible ? "possible" : transferSide ? "transfer" : null,
           guessed: transferSide || !!guess,
         };
@@ -159,12 +161,20 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
         setStep("pick");
         return;
       }
-      const st = looksLikeJago(segs) ? parseJagoStatement(segs) : looksLikeBca(segs) ? parseBcaStatement(segs) : null;
+      const st = looksLikeJago(segs)
+        ? parseJagoStatement(segs)
+        : looksLikeBca(segs)
+          ? parseBcaStatement(segs)
+          : looksLikeSeabank(segs)
+            ? parseSeabankStatement(segs)
+            : looksLikeBlu(segs)
+              ? parseBluStatement(segs)
+              : null;
       if (!st) {
         setError(
           expectedBank
             ? `This doesn't look like a ${expectedBank} e-statement. Use the original PDF from your ${expectedBank} app.`
-            : "This doesn't look like a supported statement. Jago monthly statements and BCA e-statements are supported.",
+            : "This doesn't look like a supported statement. Jago, BCA, SeaBank and blu e-statements are supported.",
         );
         setStep("pick");
         return;
@@ -361,7 +371,11 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
                   ? "Rekening Tahapan e-statement from myBCA / KlikBCA"
                   : expectedBank === "Jago"
                     ? "Monthly statement from the Jago app"
-                    : "Supported: Bank Jago monthly statement · BCA e-statement"}
+                    : expectedBank === "SeaBank"
+                      ? "Rekening Koran e-statement from the SeaBank app"
+                      : expectedBank === "Blu"
+                        ? "bluAccount e-statement from the blu app"
+                        : "Supported: Jago · BCA · SeaBank · blu e-statements"}
               </p>
             </div>
           </button>
@@ -440,7 +454,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
             <div className="flex items-start gap-2.5 rounded-md bg-emerald-50 px-3.5 py-3 text-sm text-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-300">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                {statement.bank === "BCA"
+                {statement.bank !== "Jago"
                   ? "Every balance on the statement matches the transactions read — nothing was missed."
                   : `All ${statement.pockets.length} pockets add up to the statement's closing balances — nothing was missed.`}
               </span>
@@ -519,7 +533,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
                 size="sm"
                 illustration="search"
                 title="No spending or income found"
-                description={bank === "BCA" ? "This statement only has transfers between your own accounts and pockets." : "This statement only has movements between your own pockets."}
+                description={bank !== "Jago" ? "This statement only has transfers between your own accounts and pockets." : "This statement only has movements between your own pockets."}
               />
             </div>
           ) : (
@@ -540,7 +554,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
                 className="flex w-full items-center justify-between px-4 py-3 text-left text-sm text-gray-600 dark:text-gray-300"
               >
                 <span>
-                  {bank === "BCA" ? (
+                  {bank !== "Jago" ? (
                     <>
                       <strong className="font-semibold text-gray-900 dark:text-white">{plural(internalRows.length, "transfer")} between your own accounts and pockets</strong> skipped — moving your own money isn't income or spending. Transfer fees and pocket interest are still imported.
                     </>

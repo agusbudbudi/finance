@@ -23,6 +23,7 @@ const BRANDS: Brand[] = [
   { slug: "mandiri", match: /^mandiri\b/i, color: "#003D79", initials: "M", file: "mandiri-icon.png", onBrand: true },
   { slug: "bri", match: /^bri\b/i, color: "#0A58C4", initials: "BRI", file: "bri-icon.png" },
   { slug: "seabank", match: /^sea\s?bank\b/i, color: "#EE6A11", initials: "S", file: "seabank-icon.png" },
+  { slug: "blu", match: /^blu\b/i, color: "#00B4C5", initials: "blu" },
   { slug: "permata", match: /^permata\b/i, color: "#0066FF", initials: "P", file: "permata-icon.png" },
   { slug: "ovo", match: /^ovo\b/i, color: "#5B47A8", initials: "OVO", file: "ovo-icon.png", onBrand: true },
   { slug: "gopay", match: /^go\s?pay\b/i, color: "#00AED6", initials: "G", file: "gopay-icon.png" },

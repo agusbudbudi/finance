@@ -3,7 +3,7 @@
  * category suggestions, balance checks) works the same for all banks.
  */
 
-export type StatementBank = "Jago" | "BCA";
+export type StatementBank = "Jago" | "BCA" | "SeaBank" | "Blu";
 
 export type StatementRowKind = "internal" | "expense" | "income";
 

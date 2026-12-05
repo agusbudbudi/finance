@@ -14,6 +14,8 @@ interface Props {
 const BANKS: { bank: StatementBank; title: string; desc: string }[] = [
   { bank: "Jago", title: "Jago e-statement", desc: "Monthly statement PDF from the Jago app — all pockets in one file." },
   { bank: "BCA", title: "BCA e-statement", desc: "Rekening Tahapan e-statement PDF from myBCA / KlikBCA." },
+  { bank: "Blu", title: "blu e-statement", desc: "bluAccount e-statement PDF from the blu by BCA Digital app." },
+  { bank: "SeaBank", title: "SeaBank e-statement", desc: "Rekening Koran PDF from the SeaBank app — daily interest merged per month." },
 ];
 
 /** First step of "Import": a bank e-statement (recommended) or the Excel template. */
