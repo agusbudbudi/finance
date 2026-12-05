@@ -3,7 +3,7 @@ import { SimpleModeConfig, SimpleTransaction } from "../../types/simpleTransacti
 export interface CategoryGuess {
   category: string;
   subCategory: string;
-  reason: "history" | "merchant" | "notes" | "pocket" | "own-account";
+  reason: "history" | "merchant" | "notes" | "pocket" | "own-account" | "card-payment";
 }
 
 interface Input {
@@ -12,6 +12,8 @@ interface Input {
   merchant: string;
   pocket?: string;
   time?: string; // HH:mm, helps pick lunch vs dinner
+  /** The bank's transaction type, e.g. "KARTU KREDIT", "TRSF E-BANKING DB". */
+  bankType?: string;
   /** Account holder's name (profile). A transfer to/from this name is money moving between own accounts. */
   ownName?: string;
 }
@@ -66,6 +68,10 @@ const MERCHANT_RULES: [RegExp, string, string][] = [
   [/biaya adm|biaya txn|bi-fast transfer fee|bif biaya/i, "Admin Fee", "Bank Fee"],
   [/pajak bunga|koreksi bunga/i, "Admin Fee", "Bank Fee"],
 ];
+
+// Credit card bill payments: BCA type "KARTU KREDIT", e-banking bill payments naming a card, Jago
+// "Credit Card Payment", or notes like "bayar cc" / "tagihan kk".
+const CARD_PAYMENT = /kartu kredit|credit card|card payment|\b(bayar|byr|tagihan|pembayaran)\s+(cc|kk)\b|\bcc\s+(payment|bill)\b/i;
 
 // Income keywords (statement credits).
 const INCOME_RULES: [RegExp, string, string][] = [
@@ -151,6 +157,15 @@ export const suggestCategory = (input: Input, history: SimpleTransaction[], conf
   // 0. Transfer to/from the user's own name: moving own money, not income or spending.
   if (isOwnName(`${input.merchant} ${input.text}`, input.ownName) && valid(config, input.type, "Account Transfer", "Antar Rekening"))
     return { category: "Account Transfer", subCategory: "Antar Rekening", reason: "own-account" };
+
+  // 0b. Paying a credit card bill: the purchases were already recorded on the card, so the
+  // payment only moves money (not spending again).
+  if (
+    input.type === "expense" &&
+    CARD_PAYMENT.test(`${input.merchant} ${input.text} ${input.bankType ?? ""}`) &&
+    valid(config, "expense", "Account Transfer", "Bayar Kartu Kredit")
+  )
+    return { category: "Account Transfer", subCategory: "Bayar Kartu Kredit", reason: "card-payment" };
 
   // 1. History: most recent transaction of the same type whose description contains this merchant.
   if (merchant.length >= 3) {

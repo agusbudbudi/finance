@@ -128,7 +128,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
             return false;
           });
         const guess = suggestCategory(
-          { type, merchant: r.counterparty, text: `${r.counterparty} ${r.notes}`, pocket: r.pocket, time: r.time, ownName },
+          { type, merchant: r.counterparty, text: `${r.counterparty} ${r.notes}`, bankType: r.type, pocket: r.pocket, time: r.time, ownName },
           transactions,
           config,
         );
