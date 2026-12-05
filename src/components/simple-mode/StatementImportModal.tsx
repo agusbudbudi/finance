@@ -103,10 +103,11 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
     for (const t of transactions) {
       if (t.externalId && !existingByExtId.has(t.externalId)) existingByExtId.set(t.externalId, t);
     }
-    return st.rows
-      .filter((r) => r.kind !== "internal")
-      .map((r, i) => {
-        const type = r.kind === "income" ? "income" : "expense";
+    return st.rows.map((r, i) => {
+        // Internal rows (own-account transfers between main account & pockets) are kept
+        // so they can be reconciled as Account Transfer instead of being silently dropped.
+        const type =
+          r.kind === "internal" ? (r.amount < 0 ? "expense" : "income") : r.kind === "income" ? "income" : "expense";
         const amount = Math.abs(r.amount);
         const existing = r.externalId ? existingByExtId.get(r.externalId) : undefined;
         const exact = !!existing;
@@ -153,7 +154,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
           row: r,
           include: !exact && !possible && !transferSide,
           type,
-          category: existing ? existing.category : transferSide ? OWN_TRANSFER : (guess?.category ?? ""),
+          category: existing ? existing.category : transferSide ? OWN_TRANSFER : (r.kind === "internal" ? OWN_TRANSFER : (guess?.category ?? "")),
           subCategory: existing ? existing.subCategory : transferSide ? "Antar Rekening" : (guess?.subCategory ?? ""),
           description: existing?.description || defaultDescription,
           existingId: existing?.id,
