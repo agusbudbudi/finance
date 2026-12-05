@@ -13,6 +13,7 @@ import { SimpleModePage } from "./pages/SimpleModePage";
 import { SimpleSummaryPage } from "./pages/SimpleSummaryPage";
 import { SimpleIncomePage } from "./pages/SimpleIncomePage";
 import { SimpleBudgetPage } from "./pages/SimpleBudgetPage";
+import { SimpleAccountsPage } from "./pages/SimpleAccountsPage";
 import { MasterPasswordGuard } from "./components/auth/MasterPasswordGuard";
 import { AuthScreen } from "./components/auth/AuthScreen";
 import { useAuthStore } from "./stores/useAuthStore";
@@ -70,6 +71,7 @@ function App() {
           <Route path="simple/summary" element={<SimpleSummaryPage />} />
           <Route path="simple/budget" element={<SimpleBudgetPage />} />
           <Route path="simple/credit-card" element={<CreditCardPage />} />
+          <Route path="simple/accounts" element={<SimpleAccountsPage />} />
 
           {/* Old URLs → new ones, so bookmarks keep working */}
           <Route path="dashboard" element={<Navigate to="/home" replace />} />
