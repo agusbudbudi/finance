@@ -144,7 +144,9 @@ const historyIndex = (history: SimpleTransaction[]): HistoryEntry[] => {
  * Priority: what you chose before for the same merchant → merchant keywords → note keywords → pocket.
  */
 export const suggestCategory = (input: Input, history: SimpleTransaction[], config: SimpleModeConfig | null): CategoryGuess | null => {
-  const merchant = normalise(input.merchant);
+  // BCA prefixes some lines with a counter ("10 WSID9527100", "11 WSID9527100"); drop leading
+  // numbers so history still recognises the same merchant / ATM.
+  const merchant = normalise(input.merchant).replace(/^(\d+ )+/, "");
 
   // 0. Transfer to/from the user's own name: moving own money, not income or spending.
   if (isOwnName(`${input.merchant} ${input.text}`, input.ownName) && valid(config, input.type, "Account Transfer", "Antar Rekening"))
