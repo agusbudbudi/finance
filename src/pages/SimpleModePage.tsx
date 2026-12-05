@@ -5,6 +5,7 @@ import { TransactionModal } from "../components/simple-mode/TransactionModal";
 import { BulkUploadModal } from "../components/simple-mode/BulkUploadModal";
 import { ImportChooserModal } from "../components/simple-mode/ImportChooserModal";
 import { StatementImportModal } from "../components/simple-mode/StatementImportModal";
+import type { StatementBank } from "../services/import/statementTypes";
 import { SimpleTransaction } from "../types/simpleTransaction";
 
 export const SimpleModePage = () => {
@@ -12,6 +13,7 @@ export const SimpleModePage = () => {
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [isChooserOpen, setIsChooserOpen] = useState(false);
   const [isStatementOpen, setIsStatementOpen] = useState(false);
+  const [statementBank, setStatementBank] = useState<StatementBank | undefined>(undefined);
   const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
   const [editingTx, setEditingTx] = useState<SimpleTransaction | null>(null);
   const [drawerMode, setDrawerMode] = useState<"view" | "edit">("edit");
@@ -62,10 +64,13 @@ export const SimpleModePage = () => {
       <ImportChooserModal
         isOpen={isChooserOpen}
         onClose={() => setIsChooserOpen(false)}
-        onPickStatement={() => setIsStatementOpen(true)}
+        onPickStatement={(bank) => {
+          setStatementBank(bank);
+          setIsStatementOpen(true);
+        }}
         onPickExcel={() => setIsBulkModalOpen(true)}
       />
-      <StatementImportModal isOpen={isStatementOpen} onClose={() => setIsStatementOpen(false)} />
+      <StatementImportModal isOpen={isStatementOpen} bank={statementBank} onClose={() => setIsStatementOpen(false)} />
       <BulkUploadModal
         isOpen={isBulkModalOpen}
         onClose={() => setIsBulkModalOpen(false)}

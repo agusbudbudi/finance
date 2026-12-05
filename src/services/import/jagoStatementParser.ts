@@ -1,5 +1,6 @@
 import { format, parse } from "date-fns";
 import { TextSegment } from "./pdfText";
+import type { ParsedStatement, StatementCheck, StatementPocket, StatementRow, StatementRowKind } from "./statementTypes";
 
 /**
  * Parser for Bank Jago "Monthly Statements" PDFs.
@@ -17,46 +18,12 @@ import { TextSegment } from "./pdfText";
  * of the header labels, and recognise amounts by their money format.
  */
 
-export type JagoRowKind = "internal" | "expense" | "income";
-
-export interface JagoRow {
-  externalId?: string;
-  date: string; // yyyy-MM-dd
-  time?: string;
-  pocket: string;
-  type: string; // "POS Transaction", "QRIS Payment", ...
-  counterparty: string; // first line of Source/Destination
-  sourceDetail: string[]; // remaining Source/Destination lines
-  notes: string;
-  amount: number; // signed, rupiah
-  balance: number | null;
-  kind: JagoRowKind;
-  knownType: boolean;
-}
-
-export interface JagoPocket {
-  name: string;
-  previous: number | null;
-  closing: number | null;
-  rows: JagoRow[];
-}
-
-export interface JagoCheck {
-  ok: boolean;
-  label: string;
-  detail?: string;
-}
-
-export interface JagoStatement {
-  month: string | null; // YYYY-MM
-  pockets: JagoPocket[];
-  rows: JagoRow[];
-  openingBalance: number;
-  closingBalance: number;
-  checks: JagoCheck[];
-  /** Structure-only summary for bug reports — no amounts, names or notes. */
-  debug: Record<string, unknown>;
-}
+// Jago uses the shared statement shape (statementTypes.ts); these aliases keep older imports working.
+export type JagoRowKind = StatementRowKind;
+export type JagoRow = StatementRow;
+export type JagoPocket = StatementPocket;
+export type JagoCheck = StatementCheck;
+export type JagoStatement = ParsedStatement;
 
 const MONEY = /^[+-]?\d{1,3}(\.\d{3})*,\d{2}$/;
 const DATE = /^\d{1,2} [A-Z][a-z]{2} \d{4}$/;
@@ -231,6 +198,7 @@ export const parseJagoStatement = (segs: TextSegment[]): JagoStatement => {
   const closingBalance = pockets.reduce((s, p) => s + (p.closing ?? 0), 0);
 
   return {
+    bank: "Jago",
     month,
     pockets: pockets.map(({ page: _p, y: _y, ...rest }) => rest),
     rows,

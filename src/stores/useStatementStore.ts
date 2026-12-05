@@ -3,7 +3,7 @@ import { StorageService } from "../services/storage/storageService";
 
 /** Closing balance taken from an imported bank e-statement. Feeds monthly reconciliation. */
 export interface StatementBalance {
-  bank: string; // e.g. "Jago"
+  bank: string; // e.g. "Jago", "BCA"
   month: string; // YYYY-MM
   openingBalance: number;
   closingBalance: number;

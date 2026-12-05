@@ -7,7 +7,9 @@ import { toast } from "../common/Toast";
 import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStore";
 import { useStatementStore } from "../../stores/useStatementStore";
 import { useSimpleModeConfig } from "../../hooks/useSimpleModeConfig";
-import { JagoRow, JagoStatement, looksLikeJago, parseJagoStatement } from "../../services/import/jagoStatementParser";
+import { looksLikeJago, parseJagoStatement } from "../../services/import/jagoStatementParser";
+import { looksLikeBca, parseBcaStatement } from "../../services/import/bcaStatementParser";
+import type { ParsedStatement, StatementBank, StatementRow } from "../../services/import/statementTypes";
 import { suggestCategory } from "../../services/import/categorySuggest";
 import { CategoryIllustration, categoryOptions } from "./CategoryIllustration";
 import { BankLogo } from "../common/BankLogo";
@@ -18,13 +20,15 @@ import { plural } from "../../utils/plural";
 interface Props {
   isOpen: boolean;
   onClose: () => void;
+  /** Bank picked in the chooser. Omit to accept any supported statement (auto-detect). */
+  bank?: StatementBank;
 }
 
 type Step = "pick" | "password" | "reading" | "preview" | "importing";
 
 interface Draft {
   key: string;
-  row: JagoRow;
+  row: StatementRow;
   include: boolean;
   type: "expense" | "income";
   category: string;
@@ -35,9 +39,8 @@ interface Draft {
 }
 
 const rp = (n: number) => `Rp ${Math.abs(n).toLocaleString("id-ID")}`;
-const BANK = "Jago";
 
-export const StatementImportModal = ({ isOpen, onClose }: Props) => {
+export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Props) => {
   const { transactions, addTransaction } = useSimpleTransactionStore();
   const { saveStatement } = useStatementStore();
   const { config } = useSimpleModeConfig();
@@ -48,7 +51,8 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [error, setError] = useState("");
-  const [statement, setStatement] = useState<JagoStatement | null>(null);
+  const [statement, setStatement] = useState<ParsedStatement | null>(null);
+  const bank = statement?.bank ?? expectedBank ?? "Jago";
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [showInternal, setShowInternal] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -75,7 +79,7 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
     onClose();
   };
 
-  const buildDrafts = (st: JagoStatement): Draft[] => {
+  const buildDrafts = (st: ParsedStatement): Draft[] => {
     const existingIds = new Set(transactions.map((t) => t.externalId).filter(Boolean));
     return st.rows
       .filter((r) => r.kind !== "internal")
@@ -91,7 +95,7 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
               !t.externalId &&
               t.date === r.date &&
               t.amount === amount &&
-              (type === "expense" ? t.fromBank === BANK : t.toBank === BANK),
+              (type === "expense" ? t.fromBank === st.bank : t.toBank === st.bank),
           );
         const guess = suggestCategory(
           { type, merchant: r.counterparty, text: `${r.counterparty} ${r.notes}`, pocket: r.pocket, time: r.time },
@@ -105,7 +109,8 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
           type,
           category: guess?.category ?? "",
           subCategory: guess?.subCategory ?? "",
-          description: r.notes || r.counterparty || r.type,
+          // BCA detail lines are mostly codes; the parsed counterparty reads better.
+          description: st.bank === "BCA" ? r.counterparty || r.type : r.notes || r.counterparty || r.type,
           duplicate: exact ? "exact" : possible ? "possible" : null,
           guessed: !!guess,
         };
@@ -122,16 +127,25 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
       const segs = await extractPdfText(await f.arrayBuffer(), pw);
       if (token !== readToken.current) return; // modal was closed or reset meanwhile
       if (segs.length === 0) {
-        setError("No text found in this PDF. Scanned statements are not supported yet — use the PDF downloaded from the Jago app.");
+        setError("No text found in this PDF. Scanned statements aren't supported — use the PDF downloaded from your bank's app.");
         setStep("pick");
         return;
       }
-      if (!looksLikeJago(segs)) {
-        setError("This doesn't look like a Jago monthly statement. Only Jago is supported for now.");
+      const st = looksLikeJago(segs) ? parseJagoStatement(segs) : looksLikeBca(segs) ? parseBcaStatement(segs) : null;
+      if (!st) {
+        setError(
+          expectedBank
+            ? `This doesn't look like a ${expectedBank} e-statement. Use the original PDF from your ${expectedBank} app.`
+            : "This doesn't look like a supported statement. Jago monthly statements and BCA e-statements are supported.",
+        );
         setStep("pick");
         return;
       }
-      const st = parseJagoStatement(segs);
+      if (expectedBank && st.bank !== expectedBank) {
+        setError(`This is a ${st.bank} statement, not ${expectedBank}. Close this and choose "${st.bank} e-statement" instead.`);
+        setStep("pick");
+        return;
+      }
       setStatement(st);
       setDrafts(buildDrafts(st));
       setStep("preview");
@@ -144,7 +158,7 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
         return;
       }
       console.error(err);
-      setError("Couldn't read this PDF. Make sure it's the original file from the Jago app.");
+      setError("Couldn't read this PDF. Make sure it's the original file from your bank's app.");
       setStep("pick");
     }
   };
@@ -189,8 +203,8 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
           id: crypto.randomUUID(),
           type: d.type,
           date: d.row.date,
-          fromBank: d.type === "expense" ? BANK : "Outside",
-          toBank: d.type === "income" ? BANK : undefined,
+          fromBank: d.type === "expense" ? statement.bank : "Outside",
+          toBank: d.type === "income" ? statement.bank : undefined,
           amount,
           category: d.category,
           subCategory: d.subCategory,
@@ -198,7 +212,7 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
           fromCC: false,
           createdAt: new Date().toISOString(),
           externalId: d.row.externalId,
-          importSource: "jago-statement",
+          importSource: `${statement.bank.toLowerCase()}-statement`,
         });
         savedKeys.add(d.key);
         count++;
@@ -206,7 +220,7 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
       }
       if (statement.month) {
         await saveStatement({
-          bank: BANK,
+          bank: statement.bank,
           month: statement.month,
           openingBalance: statement.openingBalance,
           closingBalance: statement.closingBalance,
@@ -214,7 +228,7 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
           importedAt: new Date().toISOString(),
         });
       }
-      toast.success(`${plural(count, "transaction")} imported from Jago`, `Closing balance ${rp(statement.closingBalance)} saved for reconciliation.`);
+      toast.success(`${plural(count, "transaction")} imported from ${statement.bank}`, `Closing balance ${rp(statement.closingBalance)} saved for reconciliation.`);
       reset();
       onClose();
     } catch (err) {
@@ -234,7 +248,7 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
     <Modal
       isOpen={isOpen}
       onClose={close}
-      title="Import bank statement"
+      title={expectedBank ? `Import ${expectedBank} e-statement` : "Import bank statement"}
       maxW={step === "preview" || step === "importing" ? "md:max-w-5xl" : "md:max-w-lg"}
       footer={
         step === "preview" || step === "importing" ? (
@@ -285,14 +299,24 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
               isDragging ? "border-primary-500 bg-primary-50/60 dark:bg-primary-900/20" : "border-gray-200 bg-gray-50/60 hover:border-primary-300 dark:border-gray-800 dark:bg-gray-900/40"
             }`}
           >
-            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary-50 text-primary-500 dark:bg-primary-900/30">
-              <FileText className="h-6 w-6" />
-            </div>
+            {expectedBank ? (
+              <BankLogo name={expectedBank} size={48} />
+            ) : (
+              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary-50 text-primary-500 dark:bg-primary-900/30">
+                <FileText className="h-6 w-6" />
+              </div>
+            )}
             <div className="text-center">
               <p className="text-sm font-semibold text-gray-900 dark:text-white">
-                Drop your e-statement PDF here, or <span className="text-primary-600 dark:text-primary-400">browse</span>
+                Drop your {expectedBank ? `${expectedBank} ` : ""}e-statement PDF here, or <span className="text-primary-600 dark:text-primary-400">browse</span>
               </p>
-              <p className="mt-1 text-xs text-gray-500">Supported: Bank Jago monthly statement</p>
+              <p className="mt-1 text-xs text-gray-500">
+                {expectedBank === "BCA"
+                  ? "Rekening Tahapan e-statement from myBCA / KlikBCA"
+                  : expectedBank === "Jago"
+                    ? "Monthly statement from the Jago app"
+                    : "Supported: Bank Jago monthly statement · BCA e-statement"}
+              </p>
             </div>
           </button>
           <p className="flex items-start gap-2 text-xs text-gray-500">
@@ -352,9 +376,9 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
         <div className="flex flex-col gap-4">
           {/* Statement summary */}
           <div className="flex flex-wrap items-center gap-x-8 gap-y-3 rounded-lg border border-gray-100 p-4 dark:border-gray-800">
-            <BankLogo name="Jago" size={36} />
+            <BankLogo name={bank} size={36} />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-gray-900 dark:text-white">Jago · {monthLabel}</p>
+              <p className="text-sm font-semibold text-gray-900 dark:text-white">{bank} · {monthLabel}</p>
               <p className="truncate text-xs text-gray-500">{file?.name}</p>
             </div>
             <Figure label="Opening" value={rp(statement.openingBalance)} />
@@ -369,7 +393,11 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
           {failedChecks.length === 0 ? (
             <div className="flex items-start gap-2.5 rounded-md bg-emerald-50 px-3.5 py-3 text-sm text-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-300">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>All {statement.pockets.length} pockets add up to the statement's closing balances — nothing was missed.</span>
+              <span>
+                {statement.bank === "BCA"
+                  ? "Every balance on the statement matches the transactions read — nothing was missed."
+                  : `All ${statement.pockets.length} pockets add up to the statement's closing balances — nothing was missed.`}
+              </span>
             </div>
           ) : (
             <div className="flex flex-col gap-2 rounded-md bg-amber-50 px-3.5 py-3 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
@@ -431,7 +459,7 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
                 size="sm"
                 illustration="search"
                 title="No spending or income found"
-                description="This statement only has movements between your own pockets."
+                description={bank === "BCA" ? "This statement only has transfers between your own accounts and pockets." : "This statement only has movements between your own pockets."}
               />
             </div>
           ) : (
@@ -452,7 +480,15 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
                 className="flex w-full items-center justify-between px-4 py-3 text-left text-sm text-gray-600 dark:text-gray-300"
               >
                 <span>
-                  <strong className="font-semibold text-gray-900 dark:text-white">{internalRows.length} pocket movements</strong> skipped — moving money between your own pockets isn't income or spending.
+                  {bank === "BCA" ? (
+                    <>
+                      <strong className="font-semibold text-gray-900 dark:text-white">{plural(internalRows.length, "transfer")} between your own accounts and pockets</strong> skipped — moving your own money isn't income or spending. Transfer fees and pocket interest are still imported.
+                    </>
+                  ) : (
+                    <>
+                      <strong className="font-semibold text-gray-900 dark:text-white">{plural(internalRows.length, "pocket movement")}</strong> skipped — moving money between your own pockets isn't income or spending.
+                    </>
+                  )}
                 </span>
                 <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${showInternal ? "rotate-180" : ""}`} />
               </button>

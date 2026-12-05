@@ -38,6 +38,20 @@ const MERCHANT_RULES: [RegExp, string, string][] = [
   [/tokopedia|shopee|lazada|blibli|tiktok shop/i, "Shopping", "Lainnya"],
   [/traveloka|tiket\.com|agoda|airasia|garuda|lion air|citilink/i, "Travel", "Tiket"],
   [/biaya admin|admin fee|bank fee/i, "Admin Fee", "Bank Fee"],
+  // BCA e-statements truncate merchant names and use their own fee wording.
+  [/\bidm\b|indoma(ret)?\b/i, "Groceries", "Supermarket"],
+  [/\balfa(mart|midi)?\b|\bsat\b|sumber alfaria/i, "Groceries", "Supermarket"],
+  [/\bfmi\b|familymart|lawson|circle k/i, "Food & Beverage", "Snack"],
+  [/biaya adm|biaya txn|bi-fast transfer fee|bif biaya/i, "Admin Fee", "Bank Fee"],
+  [/pajak bunga|koreksi bunga/i, "Admin Fee", "Bank Fee"],
+];
+
+// Income keywords (statement credits).
+const INCOME_RULES: [RegExp, string, string][] = [
+  [/cashback/i, "Other", "Cashback"],
+  [/refund|pengembalian/i, "Other", "Refund"],
+  [/\bbunga\b|interest/i, "Investment", "Interest"],
+  [/gaji|payroll|salary/i, "Salary", "Main Job"],
 ];
 
 /** "9:30" → 9. String comparison would put "9:30" after "16:00". */
@@ -109,7 +123,11 @@ export const suggestCategory = (input: Input, history: SimpleTransaction[], conf
       return { category: hit.category, subCategory: hit.subCategory, reason: "history" };
   }
 
-  if (input.type === "income") return null;
+  if (input.type === "income") {
+    for (const [re, cat, sub] of INCOME_RULES)
+      if (re.test(input.text) && valid(config, "income", cat, sub)) return { category: cat, subCategory: sub, reason: "notes" };
+    return null;
+  }
 
   for (const [re, cat, sub] of MERCHANT_RULES)
     if (re.test(input.merchant) && valid(config, "expense", cat, sub)) return { category: cat, subCategory: sub, reason: "merchant" };
