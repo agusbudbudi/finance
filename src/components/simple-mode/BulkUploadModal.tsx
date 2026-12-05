@@ -7,6 +7,7 @@ import { format, isValid, parse } from "date-fns";
 import { Modal } from "../common/Modal";
 import { toast } from "../common/Toast";
 import { plural } from "../../utils/plural";
+import { ImportRowStatus, type RowImportStatus } from "./ImportRowStatus";
 
 interface BulkUploadModalProps {
   isOpen: boolean;
@@ -49,6 +50,8 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClos
   const [fileName, setFileName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  // Progress per row id while importing (and after a failed run, until the next one).
+  const [rowStatus, setRowStatus] = useState<Record<string, RowImportStatus>>({});
   const [progressCount, setProgressCount] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -144,10 +147,17 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClos
     const importable = data.filter((tx) => tx.date);
     const skipped = data.length - importable.length;
     const saved = new Set<string>();
+    let current: string | null = null;
+    setRowStatus(Object.fromEntries(importable.map((tx) => [tx.id, "queued" as const])));
+    const mark = (id: string, status: RowImportStatus) => setRowStatus((s) => ({ ...s, [id]: status }));
     try {
       for (const tx of importable) {
+        current = tx.id;
+        mark(tx.id, "saving");
         await addTransaction(tx);
         saved.add(tx.id);
+        mark(tx.id, "done");
+        current = null;
         setProgressCount(saved.size);
       }
       toast.success(
@@ -156,8 +166,10 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClos
       );
       setData([]);
       setFileName("");
+      setRowStatus({});
       onClose();
     } catch {
+      if (current) mark(current, "error");
       // Drop the rows that were saved so retrying doesn't import them twice.
       setData((d) => d.filter((tx) => !saved.has(tx.id)));
       setError(`Import stopped after ${saved.size} rows. Those were saved and removed from the list — press Import to retry the rest.`);
@@ -168,6 +180,7 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClos
 
   const clearAll = () => {
     setData([]);
+    setRowStatus({});
     setFileName("");
     setError(null);
   };
@@ -343,7 +356,7 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClos
                     <th className="px-4 py-2.5 font-medium">Category</th>
                     <th className="px-4 py-2.5 font-medium">Description</th>
                     <th className="px-4 py-2.5 text-right font-medium">Amount</th>
-                    <th className="w-10 px-2 py-2.5"><span className="sr-only">Remove</span></th>
+                    <th className="w-10 px-2 py-2.5"><span className="sr-only">{isProcessing ? "Status" : "Remove"}</span></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50 dark:divide-gray-800">
@@ -380,15 +393,21 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClos
                           )}
                         </td>
                         <td className="px-2 py-3">
-                          <button
-                            type="button"
-                            disabled={isProcessing}
-                            onClick={() => setData((d) => d.filter((x) => x.id !== tx.id))}
-                            aria-label="Remove row"
-                            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-rose-500 disabled:opacity-40 dark:hover:bg-gray-800"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                          {rowStatus[tx.id] && (isProcessing || rowStatus[tx.id] === "error") ? (
+                            <span className="flex h-8 w-8 items-center justify-center">
+                              <ImportRowStatus status={rowStatus[tx.id]} />
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isProcessing}
+                              onClick={() => setData((d) => d.filter((x) => x.id !== tx.id))}
+                              aria-label="Remove row"
+                              className="flex h-8 w-8 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-rose-500 disabled:opacity-40 dark:hover:bg-gray-800"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );

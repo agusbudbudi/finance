@@ -17,6 +17,7 @@ import { BankLogo } from "../common/BankLogo";
 import { EmptyState } from "../common/EmptyState";
 import { StatusBadge } from "../common/StatusBadge";
 import { plural } from "../../utils/plural";
+import { ImportRowStatus, type RowImportStatus } from "./ImportRowStatus";
 
 interface Props {
   isOpen: boolean;
@@ -65,6 +66,8 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
   const [isDragging, setIsDragging] = useState(false);
   // Bumped on every reset so a PDF read that finishes after the modal was closed/reset is ignored.
   const readToken = useRef(0);
+  // Progress per draft key while importing (and after a failed run, until the next one).
+  const [rowStatus, setRowStatus] = useState<Record<string, RowImportStatus>>({});
 
   const reset = () => {
     readToken.current++;
@@ -77,6 +80,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
     setDrafts([]);
     setShowInternal(false);
     setProgress(0);
+    setRowStatus({});
   };
 
   const close = () => {
@@ -230,8 +234,13 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
     setStep("importing");
     let count = 0;
     const savedKeys = new Set<string>();
+    let current: string | null = null;
+    setRowStatus(Object.fromEntries(included.map((d) => [d.key, "queued" as const])));
+    const mark = (key: string, status: RowImportStatus) => setRowStatus((s) => ({ ...s, [key]: status }));
     try {
       for (const d of included) {
+        current = d.key;
+        mark(d.key, "saving");
         const amount = Math.abs(d.row.amount);
         await addTransaction({
           id: crypto.randomUUID(),
@@ -249,6 +258,8 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
           importSource: `${statement.bank.toLowerCase()}-statement`,
         });
         savedKeys.add(d.key);
+        mark(d.key, "done");
+        current = null;
         count++;
         setProgress(count);
       }
@@ -267,6 +278,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
       onClose();
     } catch (err) {
       console.error(err);
+      if (current) mark(current, "error");
       toast.error("Import stopped", `${count} of ${included.length} saved. Saved rows are now unchecked — press Import again to retry the rest.`);
       setStep("preview");
       // Keep the user's edits; rows that were saved become "already imported" so a retry skips them.
@@ -513,7 +525,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
           ) : (
             <ul className="divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-100 dark:divide-gray-800 dark:border-gray-800">
               {drafts.map((d) => (
-                <DraftRow key={d.key} d={d} config={config} onChange={(p) => update(d.key, p)} disabled={step === "importing"} />
+                <DraftRow key={d.key} d={d} config={config} onChange={(p) => update(d.key, p)} disabled={step === "importing"} status={rowStatus[d.key]} />
               ))}
             </ul>
           )}
@@ -578,11 +590,14 @@ const DraftRow = ({
   config,
   onChange,
   disabled,
+  status,
 }: {
   d: Draft;
   config: ReturnType<typeof useSimpleModeConfig>["config"];
   onChange: (p: Partial<Draft>) => void;
   disabled: boolean;
+  /** Import progress for this row; undefined when no import has run for it. */
+  status?: RowImportStatus;
 }) => {
   const catMap = (d.type === "income" ? config?.incomeCategories : config?.categories) ?? {};
   const needsCategory = d.include && (!d.category || !d.subCategory);
@@ -644,10 +659,13 @@ const DraftRow = ({
         </div>
       </div>
 
-      <span className={`text-right text-sm font-semibold md:w-32 ${d.type === "income" ? "text-emerald-600 dark:text-emerald-400" : "text-gray-900 dark:text-white"}`}>
-        {d.type === "income" ? "+ " : "− "}
-        {rp(d.row.amount)}
-      </span>
+      <div className="flex items-center justify-end gap-3 md:w-40 md:shrink-0">
+        <span className={`text-right text-sm font-semibold ${d.type === "income" ? "text-emerald-600 dark:text-emerald-400" : "text-gray-900 dark:text-white"}`}>
+          {d.type === "income" ? "+ " : "− "}
+          {rp(d.row.amount)}
+        </span>
+        {status && <ImportRowStatus status={status} />}
+      </div>
     </li>
   );
 };
