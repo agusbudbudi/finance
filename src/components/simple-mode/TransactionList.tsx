@@ -92,7 +92,10 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
   // Group loaded rows by day; day totals use every filtered tx of that day.
   const groups = useMemo(() => {
     const dayTotals = new Map<string, number>();
-    filtered.forEach((t) => dayTotals.set(t.date, (dayTotals.get(t.date) || 0) + t.amount));
+    // Day subtotal = what counts (rows marked "Not counted" stay listed but aren't added).
+    filtered.forEach((t) => {
+      if (!isNotCounted(t)) dayTotals.set(t.date, (dayTotals.get(t.date) || 0) + t.amount);
+    });
     const out: { date: string; total: number; rows: SimpleTransaction[] }[] = [];
     pageItems.forEach((t) => {
       const last = out[out.length - 1];

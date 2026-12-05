@@ -29,7 +29,8 @@ export const IncomeOverview = ({ month, onMonthChange, onAddClick, onImportClick
   const stats = useMemo(() => {
     const isIncome = (t: { type?: string }) => t.type === "income";
 
-    const todayTxs = transactions.filter((t) => t.date === today && isIncome(t) && applyFilters(t));
+    // Transfers, loans and Switching In aren't income, same as the month total.
+    const todayTxs = transactions.filter((t) => t.date === today && isIncome(t) && applyFilters(t) && !isNotCounted(t));
     const todayTotal = todayTxs.reduce((s, t) => s + t.amount, 0);
 
     const monthTxs = transactions.filter((t) => t.date.startsWith(month) && isIncome(t) && applyFilters(t));

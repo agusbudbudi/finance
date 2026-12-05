@@ -40,7 +40,8 @@ export const ExpenseOverview = ({
   const stats = useMemo(() => {
     const isExpense = (t: { type?: string }) => (t.type || "expense") === "expense";
 
-    const todayTxs = transactions.filter((t) => t.date === today && isExpense(t) && applyFilters(t));
+    // Transfers, Switching Out and card bill payments aren't spending, same as the month total.
+    const todayTxs = transactions.filter((t) => t.date === today && isExpense(t) && applyFilters(t) && !isNotCounted(t));
     const todayTotal = todayTxs.reduce((s, t) => s + t.amount, 0);
 
     const monthTxs = transactions.filter((t) => t.date.startsWith(month) && isExpense(t) && applyFilters(t));
