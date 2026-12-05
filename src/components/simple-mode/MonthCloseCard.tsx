@@ -1,7 +1,7 @@
-import { ReactNode, useMemo } from "react";
+import { ReactNode, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { format, parseISO } from "date-fns";
-import { CheckCircle2, ChevronRight, CircleAlert, CircleDashed } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronRight, CircleAlert, CircleDashed } from "lucide-react";
 import { useAccountsStore } from "../../stores/useAccountsStore";
 import { useStatementStore } from "../../stores/useStatementStore";
 import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStore";
@@ -61,6 +61,7 @@ export const MonthCloseCard = ({ month }: { month: string }) => {
   const bills = useBillStore((s) => s.bills);
   const cards = useCreditCardStore((s) => s.cards);
   const budgets = useSimpleBudgetStore((s) => s.budgets);
+  const [expanded, setExpanded] = useState(false);
   const today = format(new Date(), "yyyy-MM-dd");
   const monthLabel = format(parseISO(`${month}-01`), "MMMM");
 
@@ -144,21 +145,35 @@ export const MonthCloseCard = ({ month }: { month: string }) => {
 
   return (
     <section aria-label={`${monthLabel} month close`} className="overflow-hidden rounded-lg border border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-900">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-4 dark:border-gray-800">
-        <div>
-          <h2 className="text-sm font-semibold text-gray-900 dark:text-white">Close {monthLabel}</h2>
-          <p className="text-xs text-gray-500 dark:text-gray-400">After importing the month's statements, check these off.</p>
-        </div>
-        {allDone ? (
-          <Chip tone="ok">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            Month closed
-          </Chip>
-        ) : (
-          open > 0 && <Chip tone="bad">{plural(open, "item")} to check</Chip>
-        )}
-      </div>
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
+        className={`flex w-full flex-wrap items-center justify-between gap-2 px-5 py-4 text-left transition-colors hover:bg-gray-50/70 dark:hover:bg-gray-800/40 ${
+          expanded ? "border-b border-gray-100 dark:border-gray-800" : ""
+        }`}
+      >
+        <span>
+          <span className="block text-sm font-semibold text-gray-900 dark:text-white">Close {monthLabel}</span>
+          <span className="block text-xs text-gray-500 dark:text-gray-400">After importing the month's statements, check these off.</span>
+        </span>
+        <span className="flex items-center gap-2">
+          {allDone ? (
+            <Chip tone="ok">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Month closed
+            </Chip>
+          ) : (
+            open > 0 && <Chip tone="bad">{plural(open, "item")} to check</Chip>
+          )}
+          <ChevronDown
+            className={`h-4 w-4 text-gray-400 transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}
+            aria-hidden="true"
+          />
+        </span>
+      </button>
 
+      {expanded && (
       <div className="divide-y divide-gray-100 dark:divide-gray-800">
         <Row
           state={accState}
@@ -237,6 +252,7 @@ export const MonthCloseCard = ({ month }: { month: string }) => {
           to="/simple/spending"
         />
       </div>
+      )}
     </section>
   );
 };
