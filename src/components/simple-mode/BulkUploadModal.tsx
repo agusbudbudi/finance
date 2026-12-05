@@ -1,37 +1,68 @@
-import React, { useState, useRef } from "react";
-import {
-  Upload,
-  FileSpreadsheet,
-  CheckCircle2,
-  AlertCircle,
-  Trash2,
-  Download,
-  Loader2,
-} from "lucide-react";
+import React, { useMemo, useRef, useState } from "react";
+import { AlertCircle, AlertTriangle, Download, FileSpreadsheet, Loader2, Trash2, Upload, X } from "lucide-react";
 import * as XLSX from "xlsx";
 import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStore";
 import { SimpleTransaction } from "../../types/simpleTransaction";
-import { format } from "date-fns";
+import { format, isValid, parse } from "date-fns";
 import { Modal } from "../common/Modal";
+import { toast } from "../common/Toast";
+import { plural } from "../../utils/plural";
 
 interface BulkUploadModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({
-  isOpen,
-  onClose,
-}) => {
+const COLUMNS = ["Date", "From", "To", "Amount", "Category", "Sub category", "Description", "Credit card (Yes/No)"];
+const rp = (n: number) => `Rp ${n.toLocaleString("id-ID")}`;
+
+/** Excel stores dates as serial numbers; strings are parsed as-is. */
+const parseDate = (v: unknown): string => {
+  if (v === undefined || v === null || v === "") return format(new Date(), "yyyy-MM-dd");
+  if (typeof v === "number") {
+    const d = XLSX.SSF.parse_date_code(v);
+    if (d) return `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}`;
+  }
+  const str = String(v).trim();
+  // Indonesian style day-first dates: 29/09/2026, 29-09-2026, 29.09.2026
+  const dmy = str.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  if (dmy) {
+    const d = parse(`${dmy[1]}/${dmy[2]}/${dmy[3]}`, "d/M/yyyy", new Date());
+    return isValid(d) ? format(d, "yyyy-MM-dd") : "";
+  }
+  const d = new Date(str);
+  return isValid(d) ? format(d, "yyyy-MM-dd") : "";
+};
+
+const issuesOf = (tx: SimpleTransaction) => {
+  const out: string[] = [];
+  if (!tx.date) out.push("date");
+  if (!(tx.amount > 0)) out.push("amount");
+  if (!(tx.fromCC ? tx.creditCardName : tx.fromBank)) out.push("source");
+  if (!tx.category) out.push("category");
+  if (!tx.subCategory) out.push("sub category");
+  return out;
+};
+
+export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClose }) => {
   const [data, setData] = useState<SimpleTransaction[]>([]);
+  const [fileName, setFileName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [progressCount, setProgressCount] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { addTransaction } = useSimpleTransactionStore();
 
+  const summary = useMemo(() => {
+    const total = data.reduce((s, t) => s + (t.amount || 0), 0);
+    const cc = data.filter((t) => t.fromCC).length;
+    const flagged = data.filter((t) => issuesOf(t).length > 0).length;
+    return { total, cc, flagged };
+  }, [data]);
+
   const downloadTemplate = () => {
-    const headers = [
+    const rows = [
       [
         "Date",
         "From Bank / Wallet",
@@ -42,279 +73,336 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({
         "Description",
         "Paid using Credit Card (Yes/No)",
       ],
-      [
-        format(new Date(), "yyyy-MM-dd"),
-        "BCA",
-        "Not a Transfer",
-        50000,
-        "Food & Drink",
-        "Dinner",
-        "Sate Padang Pak Syukur",
-        "No",
-      ],
+      [format(new Date(), "yyyy-MM-dd"), "BCA", "Not a Transfer", 50000, "Food & Drink", "Dinner", "Sate Padang Pak Syukur", "No"],
     ];
-    const ws = XLSX.utils.aoa_to_sheet(headers);
+    const ws = XLSX.utils.aoa_to_sheet(rows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Template");
     XLSX.writeFile(wb, "Simple_Mode_Transaction_Template.xlsx");
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const readFile = (file: File) => {
+    if (!/\.xlsx?$/i.test(file.name)) {
+      setError("Please choose an Excel file (.xlsx or .xls).");
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (evt) => {
       try {
-        const bstr = evt.target?.result;
-        const wb = XLSX.read(bstr, { type: "binary" });
-        const wsname = wb.SheetNames[0];
-        const ws = wb.Sheets[wsname];
-        const rawData = XLSX.utils.sheet_to_json(ws, { header: 1 }) as any[][];
+        const wb = XLSX.read(evt.target?.result, { type: "binary" });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rawData = XLSX.utils.sheet_to_json(ws, { header: 1 }) as unknown[][];
+        const rows = rawData.slice(1); // row 1 = header
 
-        // Skip header row if it exists (assuming row 1 is header)
-        const rows = rawData.slice(1);
-
-        const mappedData: SimpleTransaction[] = rows.map((row) => {
-          const date = row[0]
-            ? format(new Date(row[0]), "yyyy-MM-dd")
-            : format(new Date(), "yyyy-MM-dd");
+        const mapped: SimpleTransaction[] = rows.map((row) => {
           const fromBank = row[1] ? String(row[1]).trim() : "";
           const toBankRaw = row[2] ? String(row[2]).trim() : "";
-          const toBank =
-            toBankRaw === "" || toBankRaw.toLowerCase() === "not a transfer"
-              ? undefined
-              : toBankRaw;
-          const amount = row[3] ? Number(row[3]) : 0;
-          const category = row[4] ? String(row[4]).trim() : "";
-          const subCategory = row[5] ? String(row[5]).trim() : "";
-          const description = row[6] ? String(row[6]).trim() : "";
-          const paidUsingCC = row[7]
-            ? String(row[7]).trim().toLowerCase() === "yes"
-            : false;
-
+          const toBank = toBankRaw === "" || toBankRaw.toLowerCase() === "not a transfer" ? undefined : toBankRaw;
+          const paidUsingCC = row[7] ? String(row[7]).trim().toLowerCase() === "yes" : false;
           return {
             id: crypto.randomUUID(),
-            type: "expense", // Defaulting to expense as per columns
-            date,
+            type: "expense",
+            date: parseDate(row[0]),
             fromBank: paidUsingCC ? "" : fromBank,
             toBank,
-            amount,
-            category,
-            subCategory,
-            description,
+            amount: row[3] ? Number(row[3]) : 0,
+            category: row[4] ? String(row[4]).trim() : "",
+            subCategory: row[5] ? String(row[5]).trim() : "",
+            description: row[6] ? String(row[6]).trim() : "",
             fromCC: paidUsingCC,
             creditCardName: paidUsingCC ? fromBank : undefined,
             createdAt: new Date().toISOString(),
           };
         });
 
-        setData(mappedData.filter((d) => d.amount > 0 || d.description !== ""));
+        const kept = mapped.filter((d) => d.amount > 0 || d.description !== "");
+        if (kept.length === 0) {
+          setError("No transactions found in this file. Check that rows start on line 2.");
+          return;
+        }
+        setData(kept);
+        setFileName(file.name);
         setError(null);
       } catch (err) {
         console.error(err);
-        setError(
-          "Failed to parse Excel file. Please ensure it follows the correct format.",
-        );
+        setError("Failed to read this Excel file. Please make sure it follows the template.");
       }
     };
     reader.readAsBinaryString(file);
   };
 
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) readFile(file);
+    e.target.value = ""; // allow picking the same file again
+  };
+
   const handleImport = async () => {
     setIsProcessing(true);
     setProgressCount(0);
+    // Rows without a readable date can't be shown in any month, so they are never saved.
+    const importable = data.filter((tx) => tx.date);
+    const skipped = data.length - importable.length;
+    const saved = new Set<string>();
     try {
-      let count = 0;
-      for (const tx of data) {
+      for (const tx of importable) {
         await addTransaction(tx);
-        count++;
-        setProgressCount(count);
+        saved.add(tx.id);
+        setProgressCount(saved.size);
       }
+      toast.success(
+        `${plural(saved.size, "expense")} imported`,
+        skipped > 0 ? `${skipped} rows without a valid date were skipped.` : undefined,
+      );
       setData([]);
+      setFileName("");
       onClose();
-    } catch (err) {
-      setError("An error occurred during import.");
+    } catch {
+      // Drop the rows that were saved so retrying doesn't import them twice.
+      setData((d) => d.filter((tx) => !saved.has(tx.id)));
+      setError(`Import stopped after ${saved.size} rows. Those were saved and removed from the list — press Import to retry the rest.`);
     } finally {
       setIsProcessing(false);
     }
   };
 
-  const removeRow = (id: string) => {
-    setData(data.filter((d) => d.id !== id));
+  const clearAll = () => {
+    setData([]);
+    setFileName("");
+    setError(null);
   };
+
+  const pct = data.length ? Math.round((progressCount / data.length) * 100) : 0;
 
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
-      title="Bulk Excel Upload"
+      onClose={isProcessing ? () => {} : onClose}
+      title="Import expenses"
       maxW="md:max-w-4xl"
       footer={
-        <div className="flex items-center justify-end gap-3">
-          <button
-            onClick={onClose}
-            className="btn btn-secondary px-8 py-3 text-xs font-black uppercase tracking-widest"
-          >
-            Cancel
-          </button>
-          <button
-            disabled={data.length === 0 || isProcessing}
-            onClick={handleImport}
-            className="btn btn-primary bg-green-500 hover:bg-green-600 shadow-xl shadow-green-500/20 px-10 py-3 font-black flex items-center justify-center gap-2"
-          >
-            {isProcessing ? (
-              <>
-                <Loader2 className="w-5 h-5 animate-spin" />
-                {`Processing (${progressCount})..`}
-              </>
-            ) : (
-              <>
-                Confirm Import
-                <CheckCircle2 className="w-5 h-5" />
-              </>
-            )}
-          </button>
+        <div className="flex flex-col gap-3">
+          {isProcessing && (
+            <div className="flex items-center gap-3">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                <div className="h-full rounded-full bg-primary-500 transition-all" style={{ width: `${pct}%` }} />
+              </div>
+              <span className="text-xs text-gray-500">
+                {progressCount} / {data.length}
+              </span>
+            </div>
+          )}
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isProcessing}
+              className="h-11 rounded-lg border border-gray-200 px-5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-800 dark:text-gray-200 dark:hover:bg-gray-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={data.length === 0 || isProcessing}
+              onClick={handleImport}
+              className="flex h-11 items-center justify-center gap-2 rounded-lg bg-primary-500 px-5 text-sm font-semibold text-white hover:bg-primary-600 disabled:opacity-40"
+            >
+              {isProcessing ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Importing…
+                </>
+              ) : (
+                <>
+                  <Upload className="h-4 w-4" />
+                  {data.length > 0 ? `Import ${plural(data.length, "expense")}` : "Import"}
+                </>
+              )}
+            </button>
+          </div>
         </div>
       }
     >
-      <div className="flex flex-col space-y-6">
+      <input type="file" accept=".xlsx,.xls" className="hidden" ref={fileInputRef} onChange={handleFileUpload} />
+
+      <div className="flex flex-col gap-5">
         {data.length === 0 ? (
-          <div className="h-64 flex flex-col items-center justify-center border-2 border-dashed border-gray-200 dark:border-gray-800 rounded-xl hover:border-green-500/50 transition-colors group bg-gray-50/50 dark:bg-gray-900/50">
-            <input
-              type="file"
-              accept=".xlsx, .xls"
-              className="hidden"
-              ref={fileInputRef}
-              onChange={handleFileUpload}
-            />
+          <>
+            {/* Drop zone */}
             <button
+              type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex flex-col items-center gap-4 group-hover:scale-105 transition-transform"
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                const f = e.dataTransfer.files?.[0];
+                if (f) readFile(f);
+              }}
+              className={`flex h-56 w-full flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed transition-colors ${
+                isDragging
+                  ? "border-primary-500 bg-primary-50/60 dark:bg-primary-900/20"
+                  : "border-gray-200 bg-gray-50/60 hover:border-primary-300 dark:border-gray-800 dark:bg-gray-900/40"
+              }`}
             >
-              <div className="p-5 bg-green-100 dark:bg-green-900/30 rounded-full text-green-600 dark:text-green-400 group-hover:bg-green-500 group-hover:text-white transition-all shadow-xl shadow-green-500/10">
-                <Upload className="w-10 h-10" />
+              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary-50 text-primary-500 dark:bg-primary-900/30">
+                <FileSpreadsheet className="h-6 w-6" />
               </div>
               <div className="text-center">
-                <p className="text-lg font-black text-gray-900 dark:text-white">
-                  Click to Upload Excel
+                <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                  Drop your Excel file here, or <span className="text-primary-600 dark:text-primary-400">browse</span>
                 </p>
-                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest mt-1">
-                  Order: Date, From, To, Amount, Cat, Sub, Desc, CC
-                </p>
+                <p className="mt-1 text-xs text-gray-500">.xlsx or .xls · first row is the header</p>
               </div>
             </button>
 
-            <button
-              onClick={downloadTemplate}
-              className="mt-8 flex items-center gap-2 px-6 py-2.5 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-xl font-bold text-xs transition-all active:scale-95 border border-gray-100 dark:border-gray-700 shadow-sm"
-            >
-              <Download className="w-4 h-4" />
-              Download Excel Template
-            </button>
-          </div>
+            {/* Format help */}
+            <div className="flex flex-col gap-3 rounded-lg border border-gray-100 p-4 dark:border-gray-800">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-gray-900 dark:text-white">Column order</span>
+                <button
+                  type="button"
+                  onClick={downloadTemplate}
+                  className="flex h-9 items-center gap-2 rounded-lg border border-gray-200 px-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-800 dark:text-gray-200 dark:hover:bg-gray-800"
+                >
+                  <Download className="h-4 w-4" />
+                  Download template
+                </button>
+              </div>
+              <ol className="flex flex-wrap gap-1.5">
+                {COLUMNS.map((c, i) => (
+                  <li
+                    key={c}
+                    className="flex items-center gap-1.5 rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+                  >
+                    <span className="font-semibold text-gray-400">{i + 1}</span>
+                    {c}
+                  </li>
+                ))}
+              </ol>
+              <p className="text-xs text-gray-500">
+                Leave "To" empty or write "Not a Transfer" for normal spending. When Credit card is "Yes", the "From" column is the card name.
+              </p>
+            </div>
+          </>
         ) : (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between bg-amber-50 dark:bg-amber-900/20 p-5 rounded-lg border border-amber-100 dark:border-amber-900/30">
-              <div className="flex items-center gap-3 text-amber-700 dark:text-amber-400">
-                <CheckCircle2 className="w-5 h-5" />
-                <p className="text-sm font-black uppercase tracking-tight">
-                  {data.length} transactions ready to import.
+          <>
+            {/* File summary */}
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-gray-100 p-4 dark:border-gray-800">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-500 dark:bg-primary-900/30">
+                <FileSpreadsheet className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">{fileName}</p>
+                <p className="text-xs text-gray-500">
+                  {plural(data.length, "transaction")} · {rp(summary.total)}
+                  {summary.cc > 0 && ` · ${summary.cc} on credit card`}
                 </p>
               </div>
-              <button
-                onClick={() => setData([])}
-                className="text-xs font-black text-amber-700 dark:text-amber-400 uppercase hover:underline"
-              >
-                Clear All
-              </button>
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  disabled={isProcessing}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="h-9 rounded-lg px-3 text-sm font-semibold text-gray-600 hover:bg-gray-100 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-800"
+                >
+                  Replace file
+                </button>
+                <button
+                  type="button"
+                  disabled={isProcessing}
+                  onClick={clearAll}
+                  className="flex h-9 items-center gap-1 rounded-lg px-3 text-sm font-semibold text-gray-500 hover:text-rose-600 disabled:opacity-50"
+                >
+                  <X className="h-4 w-4" />
+                  Clear all
+                </button>
+              </div>
             </div>
 
+            {summary.flagged > 0 && (
+              <div className="flex items-start gap-2.5 rounded-md bg-amber-50 px-3.5 py-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  {summary.flagged} {summary.flagged === 1 ? "row has" : "rows have"} missing data (highlighted). They will still be imported — remove them or fix them later with Edit. Rows without a valid date are skipped.
+                </span>
+              </div>
+            )}
+
+            {/* Preview */}
             <div className="overflow-x-auto rounded-lg border border-gray-100 dark:border-gray-800">
-              <table className="w-full text-left text-[11px]">
-                <thead className="bg-gray-50 dark:bg-gray-800/50">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-gray-50/70 text-xs text-gray-500 dark:bg-gray-800/40 dark:text-gray-400">
                   <tr>
-                    <th className="px-4 py-4 font-black uppercase text-gray-400 tracking-widest">
-                      Date
-                    </th>
-                    <th className="px-4 py-4 font-black uppercase text-gray-400 tracking-widest">
-                      From
-                    </th>
-                    <th className="px-4 py-4 font-black uppercase text-gray-400 tracking-widest">
-                      To
-                    </th>
-                    <th className="px-4 py-4 font-black uppercase text-gray-400 tracking-widest">
-                      Category
-                    </th>
-                    <th className="px-4 py-4 font-black uppercase text-gray-400 tracking-widest">
-                      Sub-Cat
-                    </th>
-                    <th className="px-4 py-4 font-black uppercase text-gray-400 tracking-widest">
-                      Desc
-                    </th>
-                    <th className="px-4 py-4 font-black uppercase text-gray-400 tracking-widest">
-                      CC?
-                    </th>
-                    <th className="px-4 py-4 font-black uppercase text-gray-400 tracking-widest text-right">
-                      Amount
-                    </th>
-                    <th className="px-4 py-4 w-10"></th>
+                    <th className="px-4 py-2.5 font-medium">Date</th>
+                    <th className="px-4 py-2.5 font-medium">From → To</th>
+                    <th className="px-4 py-2.5 font-medium">Category</th>
+                    <th className="px-4 py-2.5 font-medium">Description</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Amount</th>
+                    <th className="w-10 px-2 py-2.5"><span className="sr-only">Remove</span></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50 dark:divide-gray-800">
-                  {data.map((tx) => (
-                    <tr
-                      key={tx.id}
-                      className="group hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors"
-                    >
-                      <td className="px-4 py-4 whitespace-nowrap font-bold text-gray-500">
-                        {tx.date}
-                      </td>
-                      <td className="px-4 py-4 font-black text-gray-900 dark:text-white">
-                        {tx.fromCC ? tx.creditCardName : tx.fromBank}
-                      </td>
-                      <td className="px-4 py-4 font-bold text-gray-400">
-                        {tx.toBank || "-"}
-                      </td>
-                      <td className="px-4 py-4 font-black text-amber-600 uppercase">
-                        {tx.category}
-                      </td>
-                      <td className="px-4 py-4 font-bold text-gray-400">
-                        {tx.subCategory}
-                      </td>
-                      <td className="px-4 py-4 font-medium text-gray-500 truncate max-w-[150px]">
-                        {tx.description}
-                      </td>
-                      <td className="px-4 py-4">
-                        <span
-                          className={`px-2 py-0.5 rounded-md font-black text-[9px] ${tx.fromCC ? "bg-purple-100 text-purple-600" : "bg-gray-100 text-gray-400"}`}
-                        >
-                          {tx.fromCC ? "YES" : "NO"}
-                        </span>
-                      </td>
-                      <td className="px-4 py-4 text-right font-black text-gray-900 dark:text-white text-sm">
-                        Rp{tx.amount.toLocaleString("id-ID")}
-                      </td>
-                      <td className="px-4 py-4">
-                        <button
-                          onClick={() => removeRow(tx.id)}
-                          className="p-1.5 text-gray-300 hover:text-red-500 transition-colors bg-gray-50 dark:bg-gray-800 rounded-lg"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {data.map((tx) => {
+                    const issues = issuesOf(tx);
+                    const from = tx.fromCC ? tx.creditCardName : tx.fromBank;
+                    return (
+                      <tr key={tx.id} className={issues.length ? "bg-amber-50/50 dark:bg-amber-900/10" : ""}>
+                        <td className="whitespace-nowrap px-4 py-3 text-gray-600 dark:text-gray-300">
+                          {tx.date ? format(new Date(tx.date), "d MMM yyyy") : <span className="text-amber-600">—</span>}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <span className={tx.fromCC ? "font-medium text-purple-600 dark:text-purple-400" : "font-medium text-gray-900 dark:text-white"}>
+                            {from || <span className="text-amber-600">—</span>}
+                          </span>
+                          {tx.fromCC && (
+                            <span className="ml-1.5 rounded bg-purple-50 px-1.5 py-0.5 text-[11px] font-semibold text-purple-600 dark:bg-purple-900/30 dark:text-purple-300">
+                              CC
+                            </span>
+                          )}
+                          {tx.toBank && <span className="text-gray-400"> → <span className="text-emerald-600 dark:text-emerald-400">{tx.toBank}</span></span>}
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="text-gray-900 dark:text-white">{tx.category || <span className="text-amber-600">—</span>}</p>
+                          <p className="text-xs text-gray-500">{tx.subCategory || <span className="text-amber-600">missing sub category</span>}</p>
+                        </td>
+                        <td className="max-w-[200px] truncate px-4 py-3 text-gray-500">{tx.description || "—"}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-gray-900 dark:text-white">
+                          {tx.amount > 0 ? rp(tx.amount) : <span className="text-amber-600">Rp 0</span>}
+                          {issues.length > 0 && (
+                            <p className="text-[11px] font-normal text-amber-600" title={`Missing: ${issues.join(", ")}`}>
+                              Missing {issues.join(", ")}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-2 py-3">
+                          <button
+                            type="button"
+                            disabled={isProcessing}
+                            onClick={() => setData((d) => d.filter((x) => x.id !== tx.id))}
+                            aria-label="Remove row"
+                            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-rose-500 disabled:opacity-40 dark:hover:bg-gray-800"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
-          </div>
+          </>
         )}
 
         {error && (
-          <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-900/30 rounded-2xl flex items-center gap-3 text-red-600 dark:text-red-400">
-            <AlertCircle className="w-5 h-5 shrink-0" />
-            <p className="text-sm font-bold">{error}</p>
+          <div className="flex items-start gap-2.5 rounded-md bg-rose-50 px-3.5 py-3 text-sm text-rose-700 dark:bg-rose-900/20 dark:text-rose-300">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{error}</span>
           </div>
         )}
       </div>

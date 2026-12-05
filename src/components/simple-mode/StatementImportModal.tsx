@@ -1,0 +1,606 @@
+import { useMemo, useRef, useState } from "react";
+import { AlertTriangle, CheckCircle2, ChevronDown, Copy, FileText, History, Loader2, Lock, Upload } from "lucide-react";
+import { format, parseISO } from "date-fns";
+import { Modal } from "../common/Modal";
+import { Select } from "../common/Select";
+import { toast } from "../common/Toast";
+import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStore";
+import { useStatementStore } from "../../stores/useStatementStore";
+import { useSimpleModeConfig } from "../../hooks/useSimpleModeConfig";
+import { looksLikeJago, parseJagoStatement } from "../../services/import/jagoStatementParser";
+import { looksLikeBca, parseBcaStatement } from "../../services/import/bcaStatementParser";
+import type { ParsedStatement, StatementBank, StatementRow } from "../../services/import/statementTypes";
+import { suggestCategory } from "../../services/import/categorySuggest";
+import { CategoryIllustration, categoryOptions } from "./CategoryIllustration";
+import { BankLogo } from "../common/BankLogo";
+import { EmptyState } from "../common/EmptyState";
+import { StatusBadge } from "../common/StatusBadge";
+import { plural } from "../../utils/plural";
+
+interface Props {
+  isOpen: boolean;
+  onClose: () => void;
+  /** Bank picked in the chooser. Omit to accept any supported statement (auto-detect). */
+  bank?: StatementBank;
+}
+
+type Step = "pick" | "password" | "reading" | "preview" | "importing";
+
+interface Draft {
+  key: string;
+  row: StatementRow;
+  include: boolean;
+  type: "expense" | "income";
+  category: string;
+  subCategory: string;
+  description: string;
+  duplicate: "exact" | "possible" | null;
+  guessed: boolean;
+}
+
+const rp = (n: number) => `Rp ${Math.abs(n).toLocaleString("id-ID")}`;
+
+export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Props) => {
+  const { transactions, addTransaction } = useSimpleTransactionStore();
+  const { saveStatement } = useStatementStore();
+  const { config } = useSimpleModeConfig();
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const [step, setStep] = useState<Step>("pick");
+  const [file, setFile] = useState<File | null>(null);
+  const [password, setPassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [error, setError] = useState("");
+  const [statement, setStatement] = useState<ParsedStatement | null>(null);
+  const bank = statement?.bank ?? expectedBank ?? "Jago";
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [showInternal, setShowInternal] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  // Bumped on every reset so a PDF read that finishes after the modal was closed/reset is ignored.
+  const readToken = useRef(0);
+
+  const reset = () => {
+    readToken.current++;
+    setStep("pick");
+    setFile(null);
+    setPassword("");
+    setPasswordError("");
+    setError("");
+    setStatement(null);
+    setDrafts([]);
+    setShowInternal(false);
+    setProgress(0);
+  };
+
+  const close = () => {
+    if (step === "importing") return;
+    reset();
+    onClose();
+  };
+
+  const buildDrafts = (st: ParsedStatement): Draft[] => {
+    const existingIds = new Set(transactions.map((t) => t.externalId).filter(Boolean));
+    return st.rows
+      .filter((r) => r.kind !== "internal")
+      .map((r, i) => {
+        const type = r.kind === "income" ? "income" : "expense";
+        const amount = Math.abs(r.amount);
+        const exact = !!r.externalId && existingIds.has(r.externalId);
+        // Same day + amount + bank, entered by hand or via Excel → probably the same transaction.
+        const possible =
+          !exact &&
+          transactions.some(
+            (t) =>
+              !t.externalId &&
+              t.date === r.date &&
+              t.amount === amount &&
+              (type === "expense" ? t.fromBank === st.bank : t.toBank === st.bank),
+          );
+        const guess = suggestCategory(
+          { type, merchant: r.counterparty, text: `${r.counterparty} ${r.notes}`, pocket: r.pocket, time: r.time },
+          transactions,
+          config,
+        );
+        return {
+          key: `${r.externalId ?? "row"}-${i}`, // index keeps keys unique even if a statement repeats an #ID
+          row: r,
+          include: !exact && !possible,
+          type,
+          category: guess?.category ?? "",
+          subCategory: guess?.subCategory ?? "",
+          // BCA detail lines are mostly codes; the parsed counterparty reads better.
+          description: st.bank === "BCA" ? r.counterparty || r.type : r.notes || r.counterparty || r.type,
+          duplicate: exact ? "exact" : possible ? "possible" : null,
+          guessed: !!guess,
+        };
+      });
+  };
+
+  const read = async (f: File, pw?: string) => {
+    const token = ++readToken.current;
+    setError("");
+    setStep("reading");
+    try {
+      // pdf.js is large: load it only when a statement is actually imported.
+      const { extractPdfText } = await import("../../services/import/pdfText");
+      const segs = await extractPdfText(await f.arrayBuffer(), pw);
+      if (token !== readToken.current) return; // modal was closed or reset meanwhile
+      if (segs.length === 0) {
+        setError("No text found in this PDF. Scanned statements aren't supported — use the PDF downloaded from your bank's app.");
+        setStep("pick");
+        return;
+      }
+      const st = looksLikeJago(segs) ? parseJagoStatement(segs) : looksLikeBca(segs) ? parseBcaStatement(segs) : null;
+      if (!st) {
+        setError(
+          expectedBank
+            ? `This doesn't look like a ${expectedBank} e-statement. Use the original PDF from your ${expectedBank} app.`
+            : "This doesn't look like a supported statement. Jago monthly statements and BCA e-statements are supported.",
+        );
+        setStep("pick");
+        return;
+      }
+      if (expectedBank && st.bank !== expectedBank) {
+        setError(`This is a ${st.bank} statement, not ${expectedBank}. Close this and choose "${st.bank} e-statement" instead.`);
+        setStep("pick");
+        return;
+      }
+      setStatement(st);
+      setDrafts(buildDrafts(st));
+      setStep("preview");
+    } catch (err) {
+      if (token !== readToken.current) return;
+      const pwErr = err as { name?: string; reason?: string };
+      if (pwErr?.name === "PdfPasswordError") {
+        setPasswordError(pwErr.reason === "incorrect" ? "Incorrect password, try again." : "");
+        setStep("password");
+        return;
+      }
+      console.error(err);
+      setError("Couldn't read this PDF. Make sure it's the original file from your bank's app.");
+      setStep("pick");
+    }
+  };
+
+  const pickFile = (f: File | undefined) => {
+    if (!f) return;
+    if (!/\.pdf$/i.test(f.name)) {
+      setError("Please choose a PDF file.");
+      return;
+    }
+    setFile(f);
+    read(f);
+  };
+
+  const update = (key: string, patch: Partial<Draft>) =>
+    setDrafts((ds) => ds.map((d) => (d.key === key ? { ...d, ...patch } : d)));
+
+  const included = drafts.filter((d) => d.include);
+  const missing = included.filter((d) => !d.category || !d.subCategory).length;
+  const internalRows = statement?.rows.filter((r) => r.kind === "internal") ?? [];
+  const failedChecks = statement?.checks.filter((c) => !c.ok) ?? [];
+  const exactCount = drafts.filter((d) => d.duplicate === "exact").length;
+  const possibleCount = drafts.filter((d) => d.duplicate === "possible").length;
+  const allImported = drafts.length > 0 && exactCount === drafts.length;
+  const totals = useMemo(
+    () => ({
+      out: included.filter((d) => d.type === "expense").reduce((s, d) => s + Math.abs(d.row.amount), 0),
+      in: included.filter((d) => d.type === "income").reduce((s, d) => s + Math.abs(d.row.amount), 0),
+    }),
+    [included],
+  );
+
+  const doImport = async () => {
+    if (!statement) return;
+    setStep("importing");
+    let count = 0;
+    const savedKeys = new Set<string>();
+    try {
+      for (const d of included) {
+        const amount = Math.abs(d.row.amount);
+        await addTransaction({
+          id: crypto.randomUUID(),
+          type: d.type,
+          date: d.row.date,
+          fromBank: d.type === "expense" ? statement.bank : "Outside",
+          toBank: d.type === "income" ? statement.bank : undefined,
+          amount,
+          category: d.category,
+          subCategory: d.subCategory,
+          description: d.description,
+          fromCC: false,
+          createdAt: new Date().toISOString(),
+          externalId: d.row.externalId,
+          importSource: `${statement.bank.toLowerCase()}-statement`,
+        });
+        savedKeys.add(d.key);
+        count++;
+        setProgress(count);
+      }
+      if (statement.month) {
+        await saveStatement({
+          bank: statement.bank,
+          month: statement.month,
+          openingBalance: statement.openingBalance,
+          closingBalance: statement.closingBalance,
+          fileName: file?.name ?? "",
+          importedAt: new Date().toISOString(),
+        });
+      }
+      toast.success(`${plural(count, "transaction")} imported from ${statement.bank}`, `Closing balance ${rp(statement.closingBalance)} saved for reconciliation.`);
+      reset();
+      onClose();
+    } catch (err) {
+      console.error(err);
+      toast.error("Import stopped", `${count} of ${included.length} saved. Saved rows are now unchecked — press Import again to retry the rest.`);
+      setStep("preview");
+      // Keep the user's edits; rows that were saved become "already imported" so a retry skips them.
+      setDrafts((ds) =>
+        ds.map((d) => (savedKeys.has(d.key) ? { ...d, include: false, duplicate: "exact" as const } : d)),
+      );
+    }
+  };
+
+  const monthLabel = statement?.month ? format(parseISO(`${statement.month}-01`), "MMMM yyyy") : "Unknown month";
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={close}
+      title={expectedBank ? `Import ${expectedBank} e-statement` : "Import bank statement"}
+      maxW={step === "preview" || step === "importing" ? "md:max-w-5xl" : "md:max-w-lg"}
+      footer={
+        step === "preview" || step === "importing" ? (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {missing > 0 && (
+              <span className="mr-auto text-sm text-amber-700 dark:text-amber-300">
+                {missing} selected {missing === 1 ? "row needs" : "rows need"} a category
+              </span>
+            )}
+            {step === "importing" && (
+              <span className="mr-auto text-sm text-gray-500">
+                Saving {progress} / {included.length}…
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={close}
+              disabled={step === "importing"}
+              className="h-11 rounded-lg border border-gray-200 px-5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-800 dark:text-gray-200 dark:hover:bg-gray-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={doImport}
+              disabled={included.length === 0 || missing > 0 || step === "importing"}
+              className="flex h-11 items-center gap-2 rounded-lg bg-primary-500 px-5 text-sm font-semibold text-white hover:bg-primary-600 disabled:opacity-40"
+            >
+              {step === "importing" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+              Import {plural(included.length, "transaction")}
+            </button>
+          </div>
+        ) : undefined
+      }
+    >
+      <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
+
+      {/* Step: pick */}
+      {step === "pick" && (
+        <div className="flex flex-col gap-4">
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(e) => { e.preventDefault(); setIsDragging(false); pickFile(e.dataTransfer.files?.[0]); }}
+            className={`flex h-48 w-full flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed transition-colors ${
+              isDragging ? "border-primary-500 bg-primary-50/60 dark:bg-primary-900/20" : "border-gray-200 bg-gray-50/60 hover:border-primary-300 dark:border-gray-800 dark:bg-gray-900/40"
+            }`}
+          >
+            {expectedBank ? (
+              <BankLogo name={expectedBank} size={48} />
+            ) : (
+              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary-50 text-primary-500 dark:bg-primary-900/30">
+                <FileText className="h-6 w-6" />
+              </div>
+            )}
+            <div className="text-center">
+              <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                Drop your {expectedBank ? `${expectedBank} ` : ""}e-statement PDF here, or <span className="text-primary-600 dark:text-primary-400">browse</span>
+              </p>
+              <p className="mt-1 text-xs text-gray-500">
+                {expectedBank === "BCA"
+                  ? "Rekening Tahapan e-statement from myBCA / KlikBCA"
+                  : expectedBank === "Jago"
+                    ? "Monthly statement from the Jago app"
+                    : "Supported: Bank Jago monthly statement · BCA e-statement"}
+              </p>
+            </div>
+          </button>
+          <p className="flex items-start gap-2 text-xs text-gray-500">
+            <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            The PDF is read on this device only — it is never uploaded. Only the transactions you confirm are saved.
+          </p>
+          {error && <ErrorBox>{error}</ErrorBox>}
+        </div>
+      )}
+
+      {/* Step: password */}
+      {step === "password" && (
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => { e.preventDefault(); if (file && password) read(file, password); }}
+        >
+          <div className="flex items-start gap-3 rounded-lg bg-gray-50 p-3 dark:bg-gray-800/60">
+            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-gray-500" />
+            <p className="text-sm text-gray-600 dark:text-gray-300">
+              <strong className="font-semibold text-gray-900 dark:text-white">{file?.name}</strong> is password protected. The password is only used to open the file here and is not stored.
+            </p>
+          </div>
+          <div>
+            <label htmlFor="pdf-password" className="mb-1.5 block text-xs font-medium text-gray-500">PDF password</label>
+            <input
+              id="pdf-password"
+              type="password"
+              autoComplete="off"
+              autoFocus
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-gray-800 dark:bg-gray-900 dark:text-white"
+            />
+            {passwordError && <p className="mt-1 text-xs text-rose-500">{passwordError}</p>}
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={reset} className="h-10 rounded-lg border border-gray-200 px-4 text-sm font-semibold text-gray-700 dark:border-gray-800 dark:text-gray-200">
+              Choose another file
+            </button>
+            <button type="submit" disabled={!password} className="h-10 rounded-lg bg-primary-500 px-4 text-sm font-semibold text-white disabled:opacity-40">
+              Open PDF
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Step: reading */}
+      {step === "reading" && (
+        <div className="flex h-48 flex-col items-center justify-center gap-3 text-sm text-gray-500">
+          <Loader2 className="h-6 w-6 animate-spin text-primary-500" />
+          Reading {file?.name}…
+        </div>
+      )}
+
+      {/* Step: preview */}
+      {(step === "preview" || step === "importing") && statement && (
+        <div className="flex flex-col gap-4">
+          {/* Statement summary */}
+          <div className="flex flex-wrap items-center gap-x-8 gap-y-3 rounded-lg border border-gray-100 p-4 dark:border-gray-800">
+            <BankLogo name={bank} size={36} />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-gray-900 dark:text-white">{bank} · {monthLabel}</p>
+              <p className="truncate text-xs text-gray-500">{file?.name}</p>
+            </div>
+            <Figure label="Opening" value={rp(statement.openingBalance)} />
+            <Figure label="Closing" value={rp(statement.closingBalance)} />
+            <Figure label="To import" value={`− ${rp(totals.out)}`} sub={totals.in > 0 ? `+ ${rp(totals.in)}` : undefined} />
+            <button type="button" onClick={reset} disabled={step === "importing"} className="h-9 rounded-lg px-3 text-sm font-semibold text-gray-600 hover:bg-gray-100 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-800">
+              Replace file
+            </button>
+          </div>
+
+          {/* Checks */}
+          {failedChecks.length === 0 ? (
+            <div className="flex items-start gap-2.5 rounded-md bg-emerald-50 px-3.5 py-3 text-sm text-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-300">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                {statement.bank === "BCA"
+                  ? "Every balance on the statement matches the transactions read — nothing was missed."
+                  : `All ${statement.pockets.length} pockets add up to the statement's closing balances — nothing was missed.`}
+              </span>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2 rounded-md bg-amber-50 px-3.5 py-3 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>Some balances don't add up, so a few rows may not have been read. Check against the PDF before importing.</span>
+              </div>
+              <ul className="ml-6 list-disc text-xs">
+                {failedChecks.map((c) => (
+                  <li key={c.label}>{c.label}{c.detail ? ` — ${c.detail}` : ""}</li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                onClick={() => { navigator.clipboard?.writeText(JSON.stringify(statement.debug, null, 2)); toast.success("Debug info copied", "Contains structure only — no amounts, names or notes."); }}
+                className="ml-6 flex items-center gap-1.5 self-start text-xs font-semibold underline"
+              >
+                <Copy className="h-3.5 w-3.5" /> Copy debug info
+              </button>
+            </div>
+          )}
+
+          {/* Duplicates */}
+          {exactCount > 0 && (
+            <div className="flex items-start gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-900/20 dark:text-sky-200">
+              <History className="mt-0.5 h-5 w-5 shrink-0 text-sky-600 dark:text-sky-400" />
+              <div>
+                <p className="font-semibold">
+                  {allImported
+                    ? "This statement has already been imported"
+                    : `${exactCount} of ${plural(drafts.length, "transaction")} were already imported`}
+                </p>
+                <p className="mt-0.5 text-sky-800/80 dark:text-sky-200/80">
+                  {allImported
+                    ? "Every transaction in this file is already in your records — there's nothing new to add."
+                    : "They're unchecked and marked below so they won't be saved twice. The rest are new."}
+                </p>
+              </div>
+            </div>
+          )}
+          {possibleCount > 0 && (
+            <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <div>
+                <p className="font-semibold">
+                  {possibleCount} {possibleCount === 1 ? "transaction looks" : "transactions look"} like one you entered manually
+                </p>
+                <p className="mt-0.5 text-amber-800/80 dark:text-amber-200/80">
+                  Same date, amount and bank. Left unchecked — check it if it's actually a different transaction.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Rows */}
+          {drafts.length === 0 ? (
+            <div className="rounded-lg border border-gray-100 dark:border-gray-800">
+              <EmptyState
+                size="sm"
+                illustration="search"
+                title="No spending or income found"
+                description={bank === "BCA" ? "This statement only has transfers between your own accounts and pockets." : "This statement only has movements between your own pockets."}
+              />
+            </div>
+          ) : (
+            <ul className="divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-100 dark:divide-gray-800 dark:border-gray-800">
+              {drafts.map((d) => (
+                <DraftRow key={d.key} d={d} config={config} onChange={(p) => update(d.key, p)} disabled={step === "importing"} />
+              ))}
+            </ul>
+          )}
+
+          {/* Internal moves */}
+          {internalRows.length > 0 && (
+            <div className="rounded-lg border border-gray-100 dark:border-gray-800">
+              <button
+                type="button"
+                onClick={() => setShowInternal((s) => !s)}
+                aria-expanded={showInternal}
+                className="flex w-full items-center justify-between px-4 py-3 text-left text-sm text-gray-600 dark:text-gray-300"
+              >
+                <span>
+                  {bank === "BCA" ? (
+                    <>
+                      <strong className="font-semibold text-gray-900 dark:text-white">{plural(internalRows.length, "transfer")} between your own accounts and pockets</strong> skipped — moving your own money isn't income or spending. Transfer fees and pocket interest are still imported.
+                    </>
+                  ) : (
+                    <>
+                      <strong className="font-semibold text-gray-900 dark:text-white">{plural(internalRows.length, "pocket movement")}</strong> skipped — moving money between your own pockets isn't income or spending.
+                    </>
+                  )}
+                </span>
+                <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${showInternal ? "rotate-180" : ""}`} />
+              </button>
+              {showInternal && (
+                <ul className="divide-y divide-gray-50 border-t border-gray-100 text-xs text-gray-500 dark:divide-gray-800 dark:border-gray-800">
+                  {internalRows.map((r, i) => (
+                    <li key={r.externalId ?? i} className="flex justify-between gap-3 px-4 py-2">
+                      <span>{format(parseISO(r.date), "d MMM")} · {r.pocket} · {r.type} ({r.counterparty})</span>
+                      <span>{r.amount > 0 ? "+" : "−"} {rp(r.amount)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+};
+
+const Figure = ({ label, value, sub }: { label: string; value: string; sub?: string }) => (
+  <div className="flex flex-col">
+    <span className="text-xs text-gray-500">{label}</span>
+    <span className="text-sm font-semibold text-gray-900 dark:text-white">{value}</span>
+    {sub && <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">{sub}</span>}
+  </div>
+);
+
+const ErrorBox = ({ children }: { children: React.ReactNode }) => (
+  <div className="flex items-start gap-2.5 rounded-md bg-rose-50 px-3.5 py-3 text-sm text-rose-700 dark:bg-rose-900/20 dark:text-rose-300">
+    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+    <span>{children}</span>
+  </div>
+);
+
+const DraftRow = ({
+  d,
+  config,
+  onChange,
+  disabled,
+}: {
+  d: Draft;
+  config: ReturnType<typeof useSimpleModeConfig>["config"];
+  onChange: (p: Partial<Draft>) => void;
+  disabled: boolean;
+}) => {
+  const catMap = (d.type === "income" ? config?.incomeCategories : config?.categories) ?? {};
+  const needsCategory = d.include && (!d.category || !d.subCategory);
+
+  return (
+    <li className={`flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center ${d.duplicate === "exact" && !d.include ? "bg-sky-50/60 dark:bg-sky-900/10" : !d.include ? "bg-gray-50/70 opacity-60 dark:bg-gray-800/30" : needsCategory ? "bg-amber-50/50 dark:bg-amber-900/10" : ""}`}>
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <input
+          type="checkbox"
+          checked={d.include}
+          disabled={disabled}
+          onChange={(e) => onChange({ include: e.target.checked })}
+          aria-label={`Include ${d.description}`}
+          className="h-4 w-4 shrink-0 accent-primary-500"
+        />
+        <CategoryIllustration category={d.category || undefined} type={d.type} size={36} />
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-white">
+            <span className="truncate">{d.description}</span>
+            {d.duplicate === "exact" && (
+              <StatusBadge size="sm" tone="info">
+                <History className="h-3 w-3" />
+                Already imported
+              </StatusBadge>
+            )}
+            {d.duplicate === "possible" && <StatusBadge size="sm" tone="warning">Possible duplicate</StatusBadge>}
+          </p>
+          <p className="truncate text-xs text-gray-500">
+            {format(parseISO(d.row.date), "EEE, d MMM")}
+            {d.row.time ? ` ${d.row.time}` : ""} · {d.row.pocket} · {d.row.type}
+            {d.row.counterparty && d.row.counterparty !== d.description ? ` · ${d.row.counterparty}` : ""}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2 md:w-[380px]">
+        <div className="flex-1">
+          <Select
+            size="sm"
+            aria-label="Category"
+            value={d.category}
+            onChange={(v) => onChange({ category: v, subCategory: v === d.category ? d.subCategory : "" })}
+            options={categoryOptions(Object.keys(catMap), d.type)}
+            placeholder="Category"
+            disabled={disabled || !d.include}
+          />
+        </div>
+        <div className="flex-1">
+          <Select
+            size="sm"
+            aria-label="Sub category"
+            value={d.subCategory}
+            onChange={(v) => onChange({ subCategory: v })}
+            options={(d.category && catMap[d.category]) || []}
+            placeholder="Sub category"
+            disabled={disabled || !d.include || !d.category}
+          />
+        </div>
+      </div>
+
+      <span className={`text-right text-sm font-semibold md:w-32 ${d.type === "income" ? "text-emerald-600 dark:text-emerald-400" : "text-gray-900 dark:text-white"}`}>
+        {d.type === "income" ? "+ " : "− "}
+        {rp(d.row.amount)}
+      </span>
+    </li>
+  );
+};
+
+

@@ -107,7 +107,7 @@ export const formatDate = (
         year: "numeric",
       });
     }
-  } catch (e) {
+  } catch {
     return String(date);
   }
 };

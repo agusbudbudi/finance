@@ -193,7 +193,7 @@ export class ExcelTemplateService {
     const recurringData = [
       {
         Name: "Netflix",
-        Category: "Entertainment",
+        Category: "Subscription",
         Amount: 186000,
         "Due Day (1-31)": 10,
         Month: currentMonth,
@@ -220,7 +220,7 @@ export class ExcelTemplateService {
     
     const link = document.createElement("a");
     link.href = url;
-    link.download = `finance_template_example.xlsx`;
+    link.download = `fidom_template_example.xlsx`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

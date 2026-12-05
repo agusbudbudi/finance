@@ -1,5 +1,7 @@
-import { useState } from "react";
-import { Moon, Sun, Bell, Menu, Zap } from "lucide-react";
+import { useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Moon, Sun, Menu, Zap, ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
+import { Popover } from "../common/Popover";
 import { useProfileStore } from "../../stores/useProfileStore";
 import { useAuthStore } from "../../stores/useAuthStore";
 import { useTheme } from "../../hooks/useTheme";
@@ -13,108 +15,114 @@ export const Header = () => {
   const user = useAuthStore((state) => state.user);
 
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const profileButtonRef = useRef<HTMLButtonElement>(null);
+  const navigate = useNavigate();
+
+  const menuItem =
+    "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium transition-colors focus-visible:outline-none";
 
   const displayName = profile?.name || user?.email?.split("@")[0] || "User";
   const userEmail = user?.email || "No email";
+  const avatarUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=eef3ff&color=3069fe&bold=true`;
+
+  const iconButton =
+    "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white";
 
   return (
     <>
-      <header className="sticky top-0 z-50 px-4 py-2.5 md:px-8 md:py-2.5 bg-white dark:bg-gray-950 border-b border-gray-100 dark:border-gray-900">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-6">
-            <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-50 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-gray-100 bg-white px-4 md:px-6 dark:border-gray-800 dark:bg-gray-900">
+        <div className="flex min-w-0 items-center gap-2">
+          <button type="button" onClick={toggleSidebar} className={`${iconButton} lg:hidden`} aria-label="Open sidebar">
+            <Menu className="h-5 w-5" />
+          </button>
+
+          {isSimpleMode && (
+            <span className="flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-900/20 dark:text-amber-300">
+              <Zap className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+              Simple mode
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button type="button" onClick={toggleTheme} className={iconButton} aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}>
+            {isDarkMode ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+          </button>
+
+          <div className="mx-1.5 hidden h-6 w-px bg-gray-200 md:block dark:bg-gray-800" />
+
+          <button
+            ref={profileButtonRef}
+            type="button"
+            onClick={() => setIsMenuOpen((o) => !o)}
+            aria-label="Account menu"
+            aria-haspopup="menu"
+            aria-expanded={isMenuOpen}
+            className="flex items-center gap-2.5 rounded-lg p-1 pr-1 text-left transition-colors hover:bg-gray-100 md:pr-2 dark:hover:bg-gray-800"
+          >
+            <img src={avatarUrl} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover" />
+            <div className="hidden min-w-0 flex-col md:flex">
+              <span className="truncate text-sm font-semibold leading-tight text-gray-900 dark:text-white">{displayName}</span>
+              <span className="truncate text-xs leading-tight text-gray-500 dark:text-gray-400">{userEmail}</span>
+            </div>
+            <ChevronDown className={`hidden h-4 w-4 text-gray-400 transition-transform md:block ${isMenuOpen ? "rotate-180" : ""}`} />
+          </button>
+
+          <Popover anchorRef={profileButtonRef} open={isMenuOpen} onClose={() => setIsMenuOpen(false)} matchWidth={false} align="end" estimatedHeight={220}>
+            <div role="menu" aria-label="Account" className="w-64 p-1.5">
+              <div className="flex items-center gap-3 px-3 py-2.5">
+                <img src={avatarUrl} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">{displayName}</p>
+                  <p className="truncate text-xs text-gray-500 dark:text-gray-400">{userEmail}</p>
+                </div>
+              </div>
+              <div className="my-1 h-px bg-gray-100 dark:bg-gray-800" />
               <button
-                onClick={toggleSidebar}
-                className="lg:hidden p-2 rounded-lg bg-gray-50 dark:bg-gray-900 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                aria-label="Open sidebar"
+                type="button"
+                role="menuitem"
+                autoFocus
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  setIsProfileModalOpen(true);
+                }}
+                className={`${menuItem} text-gray-700 hover:bg-gray-100 focus-visible:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800 dark:focus-visible:bg-gray-800`}
               >
-                <Menu className="w-6 h-6" />
+                <UserRound className="h-4 w-4 text-gray-400" />
+                Edit profile
               </button>
-
-              {isSimpleMode && (
-                <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-900/30 rounded-lg">
-                  <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                  <span className="text-[10px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-wider">
-                    Simple Mode
-                  </span>
-                </div>
-              )}
-
-              {/* Mobile Profile Trigger */}
               <button
-                onClick={() => setIsProfileModalOpen(true)}
-                className="flex items-center gap-2 md:hidden text-left hover:opacity-80 transition-opacity"
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  navigate("/settings");
+                }}
+                className={`${menuItem} text-gray-700 hover:bg-gray-100 focus-visible:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800 dark:focus-visible:bg-gray-800`}
               >
-                <div className="w-9 h-9 rounded-xl overflow-hidden border-2 border-gray-100 dark:border-white/10 bg-primary-50 flex items-center justify-center text-primary-600 font-bold uppercase shrink-0">
-                  <img
-                    src={`https://ui-avatars.com/api/?name=${displayName}&background=f0f7ff&color=3069fe&bold=true`}
-                    alt="Profile"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-
-                <div className="flex flex-col overflow-hidden">
-                  <h2 className="text-sm font-bold text-gray-900 dark:text-white tracking-tight leading-none mb-0.5">
-                    {displayName}
-                  </h2>
-                  <span className="text-[10px] text-gray-400 font-medium">
-                    {userEmail}
-                  </span>
-                </div>
+                <Settings className="h-4 w-4 text-gray-400" />
+                Settings
+              </button>
+              <div className="my-1 h-px bg-gray-100 dark:bg-gray-800" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  useAuthStore.getState().signOut();
+                }}
+                className={`${menuItem} text-rose-600 hover:bg-rose-50 focus-visible:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-900/20 dark:focus-visible:bg-rose-900/20`}
+              >
+                <LogOut className="h-4 w-4" />
+                Log out
               </button>
             </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {isSimpleMode && (
-              <div className="md:hidden flex items-center gap-1 px-2 py-1 bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-900/30 rounded-lg">
-                <Zap className="w-3 h-3 text-amber-500 fill-amber-500" />
-                <span className="text-[9px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-wider">
-                  Simple
-                </span>
-              </div>
-            )}
-            <button
-              onClick={toggleTheme}
-              className="p-2 rounded-full bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/20 transition-colors text-gray-600 dark:text-white group shrink-0"
-              aria-label="Toggle dark mode"
-            >
-              {isDarkMode ? (
-                <Sun className="w-5 h-5 group-hover:rotate-45 transition-transform" />
-              ) : (
-                <Moon className="w-5 h-5 group-hover:-rotate-12 transition-transform" />
-              )}
-            </button>
-
-            {/* Desktop Profile Trigger */}
-            <button
-              onClick={() => setIsProfileModalOpen(true)}
-              className="hidden md:flex items-center gap-4 pl-4 border-l border-gray-200 dark:border-white/10 hover:opacity-80 transition-opacity text-left"
-            >
-              <div className="text-right">
-                <p className="text-gray-900 dark:text-white text-xs font-bold leading-none">
-                  {displayName}
-                </p>
-                <p className="text-[10px] font-medium text-gray-400">
-                  {userEmail}
-                </p>
-              </div>
-              <div className="w-10 h-10 rounded-xl overflow-hidden border-2 border-gray-100 dark:border-white/20 shrink-0">
-                <img
-                  src={`https://ui-avatars.com/api/?name=${displayName}&background=f0f7ff&color=3069fe&bold=true`}
-                  alt="Profile"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            </button>
-          </div>
+          </Popover>
         </div>
       </header>
 
-      <ProfileModal
-        isOpen={isProfileModalOpen}
-        onClose={() => setIsProfileModalOpen(false)}
-      />
+      <ProfileModal isOpen={isProfileModalOpen} onClose={() => setIsProfileModalOpen(false)} />
     </>
   );
 };

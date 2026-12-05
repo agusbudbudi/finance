@@ -1,13 +1,24 @@
-import { useForm } from "react-hook-form";
+import { Controller, type Resolver, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Calendar } from "lucide-react";
+import { ArrowRight, Edit2, Trash2 } from "lucide-react";
+import { CategoryIllustration, categoryOptions } from "./CategoryIllustration";
+import { Select } from "../common/Select";
+import { DatePicker } from "../common/DatePicker";
 import { useSimpleModeConfig } from "../../hooks/useSimpleModeConfig";
 import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStore";
-import { format } from "date-fns";
-import { useEffect } from "react";
+import { format, parseISO } from "date-fns";
+import { useEffect, useState } from "react";
 import { Modal } from "../common/Modal";
+import { Drawer } from "../common/Drawer";
 import { SimpleTransaction } from "../../types/simpleTransaction";
+import { toast } from "../common/Toast";
+import { confirmDialog } from "../common/ConfirmDialog";
+import { BankLogo } from "../common/BankLogo";
+import { DetailList } from "../common/layout";
+import { errorClass, labelClass } from "../common/form";
+import { SegmentedControl } from "../common/SegmentedControl";
+import { buttonClass } from "../common/Button";
 
 const expenseSchema = z.object({
   date: z.string().min(1, "Date is required"),
@@ -40,24 +51,35 @@ interface TransactionModalProps {
   onClose: () => void;
   type: "expense" | "income";
   initialData?: SimpleTransaction | null;
+  /** Render as a right-side drawer that pushes page content (desktop) instead of a centered modal. */
+  asDrawer?: boolean;
+  /** "view" opens a read-only detail panel with an Edit button (drawer only). */
+  mode?: "view" | "edit";
 }
 
-export const TransactionModal = ({ isOpen, onClose, type, initialData }: TransactionModalProps) => {
+export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer = false, mode = "edit" }: TransactionModalProps) => {
   const { config, isLoading } = useSimpleModeConfig();
-  const { addTransaction, updateTransaction } = useSimpleTransactionStore();
+  const { addTransaction, updateTransaction, deleteTransaction } = useSimpleTransactionStore();
+  // View mode only makes sense for an existing transaction.
+  const [isViewing, setIsViewing] = useState(false);
+  useEffect(() => {
+    if (isOpen) setIsViewing(mode === "view" && !!initialData);
+  }, [isOpen, mode, initialData]);
 
   const isIncome = type === "income";
   const schema = isIncome ? incomeSchema : expenseSchema;
 
   const {
     register,
+    control,
     handleSubmit,
     watch,
     setValue,
     reset,
     formState: { errors },
   } = useForm<FormData>({
-    resolver: zodResolver(schema),
+    // The schema switches between expense and income; both validate into the merged FormData shape.
+    resolver: zodResolver(schema) as unknown as Resolver<FormData>,
     defaultValues: {
       date: format(new Date(), "yyyy-MM-dd"),
       fromCC: false,
@@ -115,9 +137,11 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData }: Transac
     }
   }, [fromCC, setValue, isIncome]);
 
-  useEffect(() => {
-    setValue("subCategory", "");
-  }, [selectedCategory, setValue]);
+  const withLogo = (names: string[]) =>
+    names.map((n) => ({ value: n, label: n, icon: <BankLogo name={n} size={20} /> }));
+  const banks = withLogo(config?.banks ?? []);
+  const creditCards = withLogo(config?.creditCards ?? []);
+  const categoryMap = (isIncome ? config?.incomeCategories : config?.categories) ?? {};
 
   const onSubmit = async (data: FormData) => {
     const txData = {
@@ -133,178 +157,375 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData }: Transac
       fromCC: isIncome ? false : data.fromCC,
     };
 
-    if (initialData) {
-      await updateTransaction(initialData.id, txData);
-    } else {
-      await addTransaction({
-        ...txData,
-        id: crypto.randomUUID(),
-        createdAt: new Date().toISOString(),
-      });
+    const noun = isIncome ? "Income" : "Expense";
+    const amountText = `Rp ${data.amount.toLocaleString("id-ID")}`;
+    try {
+      if (initialData) {
+        await updateTransaction(initialData.id, txData);
+        toast.success(`${noun} updated`, amountText);
+      } else {
+        await addTransaction({
+          ...txData,
+          id: crypto.randomUUID(),
+          createdAt: new Date().toISOString(),
+        });
+        toast.success(`${noun} saved`, `${amountText} · ${data.category}`);
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error(`Couldn't save ${noun.toLowerCase()}`, "Please try again.");
+      return;
     }
     
     reset();
     onClose();
   };
 
-  const accentColor = isIncome ? "green" : "amber";
+  const title = isViewing
+    ? isIncome ? "Income details" : "Expense details"
+    : initialData
+      ? isIncome ? "Edit income" : "Edit expense"
+      : isIncome ? "Record income" : "Add expense";
+  // Cancel in an edit opened from the detail view goes back to the detail view.
+  const cameFromView = mode === "view" && !!initialData;
+  const handleCancel = () => {
+    if (!cameFromView || !initialData) return onClose();
+    // Drop unsaved edits and show the details again.
+    reset({
+      date: initialData.date,
+      fromCC: initialData.fromCC || false,
+      amount: initialData.amount,
+      description: initialData.description || "",
+      fromBank: initialData.fromBank || "",
+      creditCardName: initialData.creditCardName || "",
+      toBank: initialData.toBank || "",
+      category: initialData.category || "",
+      subCategory: initialData.subCategory || "",
+    });
+    setIsViewing(true);
+  };
+  const submitLabel = initialData ? "Save changes" : isIncome ? "Save income" : "Save expense";
 
-  return (
-    <Modal 
-      isOpen={isOpen} 
-      onClose={onClose} 
-      title={initialData ? (isIncome ? "Edit Income" : "Edit Transaction") : (isIncome ? "Record Income" : "Add Transaction")}
-      maxW="md:max-w-lg"
-      footer={
-        <div className="flex gap-3">
-          <button type="button" onClick={onClose} className="btn btn-secondary flex-1 py-4 text-xs font-black uppercase tracking-widest">Cancel</button>
-          <button 
-            type="submit" 
-            form="transaction-form"
-            className={`btn btn-primary flex-[2] bg-${accentColor}-500 hover:bg-${accentColor}-600 shadow-xl shadow-${accentColor}-500/20 py-4 font-black`}
-          >
-            {initialData ? "Update" : (isIncome ? "Save Income" : "Save Transaction")}
-          </button>
-        </div>
-      }
-    >
-      <form id="transaction-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col">
-        <div className="space-y-6">
-          {/* Date */}
-          <div>
-            <label className="block text-[10px] font-black text-gray-400 uppercase tracking-wider mb-1.5">
-              {isIncome ? "Date Received" : "Date"}
-            </label>
-            <div className="relative">
-              <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+  const sourceError = errors.fromBank || errors.creditCardName;
+
+  const form = (
+    <form id="transaction-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
+      {/* Amount */}
+      <div>
+        <label htmlFor="tx-amount" className={labelClass}>Amount</label>
+        <div className="flex h-14 items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 focus-within:border-primary-500 dark:border-gray-800 dark:bg-gray-900">
+          <span className="text-lg font-semibold text-gray-400">Rp</span>
+          {/* Shown as Rupiah (1.250.000) while typing; stored as a plain number. */}
+          <Controller
+            control={control}
+            name="amount"
+            render={({ field }) => (
               <input
-                type="date"
-                {...register("date")}
-                className="input pl-10"
+                id="tx-amount"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                autoFocus={isOpen}
+                ref={field.ref}
+                onBlur={field.onBlur}
+                value={field.value ? Number(field.value).toLocaleString("id-ID") : ""}
+                onChange={(e) => field.onChange(Number(e.target.value.replace(/\D/g, "")) || 0)}
+                className="w-full bg-transparent text-2xl font-bold text-gray-900 outline-none dark:text-white"
+                placeholder="0"
               />
-            </div>
-            {errors.date && <p className="text-xs text-red-500 mt-1">{errors.date.message}</p>}
-          </div>
+            )}
+          />
+        </div>
+        {errors.amount && <p className={errorClass}>{errors.amount.message}</p>}
+      </div>
 
-          {!isIncome && (
-            <>
-              {/* From CC Toggle */}
-              <div className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800">
-                <div>
-                  <p className="text-sm font-bold text-gray-900 dark:text-white">Paid using Credit Card?</p>
-                  <p className="text-[10px] text-gray-500 font-medium uppercase">Switch between Bank Account or CC</p>
-                </div>
-                <label className="relative inline-flex items-center cursor-pointer">
-                  <input 
-                    type="checkbox" 
-                    className="sr-only peer" 
-                    {...register("fromCC")} 
-                  />
-                  <div className={`w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:after:bg-gray-300 peer-checked:bg-${accentColor}-500`}></div>
-                </label>
-              </div>
+      {/* Date */}
+      <div>
+        <label htmlFor="tx-date" className={labelClass}>{isIncome ? "Date received" : "Date"}</label>
+        <Controller
+          control={control}
+          name="date"
+          render={({ field }) => (
+            <DatePicker id="tx-date" value={field.value} onChange={field.onChange} />
+          )}
+        />
+        {errors.date && <p className={errorClass}>{errors.date.message}</p>}
+      </div>
 
-              {/* From Bank / CC */}
-              <div>
-                <label className="block text-[10px] font-black text-gray-400 uppercase tracking-wider mb-1.5">
-                  {fromCC ? "Select Credit Card" : "From Bank / Wallet"}
-                </label>
-                <select
-                  {...register(fromCC ? "creditCardName" : "fromBank")}
-                  className="input"
+      {!isIncome && (
+        <div>
+          <span className={labelClass}>Paid with</span>
+          <SegmentedControl
+            aria-label="Paid with"
+            value={fromCC ? "cc" : "bank"}
+            onChange={(v) => setValue("fromCC", v === "cc")}
+            options={[
+              { value: "bank", label: "Bank / wallet" },
+              { value: "cc", label: "Credit card" },
+            ]}
+          />
+          <div className="mt-2">
+            <Controller
+              key={fromCC ? "cc" : "bank"}
+              control={control}
+              name={fromCC ? "creditCardName" : "fromBank"}
+              render={({ field }) => (
+                <Select
+                  aria-label={fromCC ? "Credit card" : "Bank or wallet"}
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                  options={fromCC ? creditCards : banks}
+                  placeholder={`Select ${fromCC ? "credit card" : "bank / wallet"}`}
                   disabled={isLoading}
-                >
-                  <option value="">Select {fromCC ? "Credit Card" : "Source"}</option>
-                  {fromCC 
-                    ? config?.creditCards.map(cc => <option key={cc} value={cc}>{cc}</option>)
-                    : config?.banks.map(bank => <option key={bank} value={bank}>{bank}</option>)
-                  }
-                </select>
-                {(errors.fromBank || errors.creditCardName) && <p className="text-xs text-red-500 mt-1">Source is required</p>}
-              </div>
+                />
+              )}
+            />
+          </div>
+          {sourceError && <p className={errorClass}>Source is required</p>}
+        </div>
+      )}
+
+      {isIncome && (
+        <div>
+          <label htmlFor="tx-tobank" className={labelClass}>Deposit to bank / wallet</label>
+          <Controller
+            control={control}
+            name="toBank"
+            render={({ field }) => (
+              <Select
+                id="tx-tobank"
+                value={field.value ?? ""}
+                onChange={field.onChange}
+                options={banks}
+                placeholder="Select destination bank"
+                disabled={isLoading}
+              />
+            )}
+          />
+          {errors.toBank && <p className={errorClass}>{errors.toBank.message}</p>}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label htmlFor="tx-category" className={labelClass}>{isIncome ? "Income category" : "Category"}</label>
+          <Controller
+            control={control}
+            name="category"
+            render={({ field }) => (
+              <Select
+                id="tx-category"
+                value={field.value}
+                onChange={(v) => {
+                  // Clear sub category only when the user picks another category.
+                  if (v !== field.value) setValue("subCategory", "");
+                  field.onChange(v);
+                }}
+                options={categoryOptions(Object.keys(categoryMap), type)}
+                disabled={isLoading}
+              />
+            )}
+          />
+          {errors.category && <p className={errorClass}>{errors.category.message}</p>}
+        </div>
+        <div>
+          <label htmlFor="tx-sub" className={labelClass}>{isIncome ? "Details" : "Sub category"}</label>
+          <Controller
+            control={control}
+            name="subCategory"
+            render={({ field }) => (
+              <Select
+                id="tx-sub"
+                value={field.value}
+                onChange={field.onChange}
+                options={(selectedCategory && categoryMap[selectedCategory]) || []}
+                placeholder={selectedCategory ? "Select" : "Pick category first"}
+                disabled={!selectedCategory || isLoading}
+              />
+            )}
+          />
+          {errors.subCategory && <p className={errorClass}>{errors.subCategory.message}</p>}
+        </div>
+      </div>
+
+      {!isIncome && !fromCC && (
+        <div>
+          <label htmlFor="tx-transfer" className={labelClass}>Transfer to (optional)</label>
+          <Controller
+            control={control}
+            name="toBank"
+            render={({ field }) => (
+              <Select
+                id="tx-transfer"
+                value={field.value ?? ""}
+                onChange={field.onChange}
+                options={banks}
+                emptyOption="Not a transfer"
+                disabled={isLoading}
+              />
+            )}
+          />
+          <p className="mt-1 text-xs text-gray-400">Use with "Switching Out" when moving money to savings.</p>
+        </div>
+      )}
+
+      <div>
+        <label htmlFor="tx-desc" className={labelClass}>{isIncome ? "Description (optional)" : "Description"}</label>
+        <textarea
+          id="tx-desc"
+          {...register("description")}
+          className="min-h-[88px] w-full resize-none rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-gray-800 dark:bg-gray-900 dark:text-white"
+          placeholder={isIncome ? "Where did this income come from?" : "What was this for?"}
+        />
+      </div>
+    </form>
+  );
+
+  const actions = (
+    <div className="flex gap-2">
+      <button
+        type="button"
+        onClick={handleCancel}
+        className={buttonClass("secondary", "lg", "flex-1")}
+      >
+        {cameFromView ? "Back" : "Cancel"}
+      </button>
+      <button
+        type="submit"
+        form="transaction-form"
+        className={buttonClass("primary", "lg", "flex-[2]")}
+      >
+        {submitLabel}
+      </button>
+    </div>
+  );
+
+  const details = initialData && (() => {
+    const tx = initialData;
+    const from = isIncome ? "" : tx.fromCC ? tx.creditCardName || "Credit card" : tx.fromBank;
+    const isSwitching = tx.subCategory === (isIncome ? "Switching In" : "Switching Out");
+    const rows: [string, React.ReactNode][] = [
+      ["Date", format(parseISO(tx.date), "EEEE, d MMMM yyyy")],
+      ["Category", tx.category || "—"],
+      [isIncome ? "Details" : "Sub category", tx.subCategory || "—"],
+    ];
+    if (!isIncome)
+      rows.push([
+        "Paid with",
+        <span key="p" className="flex items-center gap-2">
+          {from && <BankLogo name={from} size={18} />}
+          {from || "—"}
+          {tx.fromCC && (
+            <span className="rounded bg-purple-50 px-1.5 py-0.5 text-[11px] font-semibold text-purple-600 dark:bg-purple-900/30 dark:text-purple-300">
+              Credit card
+            </span>
+          )}
+        </span>,
+      ]);
+    if (tx.toBank)
+      rows.push([
+        isIncome ? "Deposited to" : "Transfer to",
+        <span key="t" className="flex items-center gap-1.5">
+          {!isIncome && from && (
+            <>
+              <BankLogo name={from} size={18} />
+              <span className="text-gray-500">{from}</span>
+              <ArrowRight className="h-3.5 w-3.5 text-gray-400" />
             </>
           )}
+          <BankLogo name={tx.toBank} size={18} />
+          <span className="text-emerald-600 dark:text-emerald-400">{tx.toBank}</span>
+        </span>,
+      ]);
+    rows.push(["Description", tx.description || <span className="text-gray-400">No description</span>]);
+    if (tx.createdAt) rows.push(["Recorded", format(parseISO(tx.createdAt), "d MMM yyyy, HH:mm")]);
 
-          {isIncome && (
-            <div>
-              <label className="block text-[10px] font-black text-gray-400 uppercase tracking-wider mb-1.5">Deposit To Bank / Wallet</label>
-              <select
-                {...register("toBank")}
-                className="input"
-                disabled={isLoading}
-              >
-                <option value="">Select Destination Bank</option>
-                {config?.banks.map(bank => <option key={bank} value={bank}>{bank}</option>)}
-              </select>
-              {errors.toBank && <p className="text-xs text-red-500 mt-1">{errors.toBank.message}</p>}
-            </div>
-          )}
-
-          {/* Amount */}
-          <div>
-            <label className="block text-[10px] font-black text-gray-400 uppercase tracking-wider mb-1.5">Amount (Rp)</label>
-            <input
-              type="number"
-              {...register("amount", { valueAsNumber: true })}
-              className={`input font-black text-xl bg-${accentColor}-50/50 dark:bg-${accentColor}-900/10 border-${accentColor}-100 dark:border-${accentColor}-900/20 text-${accentColor}-600 focus:border-${accentColor}-500`}
-              placeholder="0"
-            />
-            {errors.amount && <p className="text-xs text-red-500 mt-1">{errors.amount.message}</p>}
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            {/* Category */}
-            <div>
-              <label className="block text-[10px] font-black text-gray-400 uppercase tracking-wider mb-1.5">
-                {isIncome ? "Income Category" : "Category"}
-              </label>
-              <select {...register("category")} className="input" disabled={isLoading}>
-                <option value="">Category</option>
-                {config && Object.keys(isIncome ? config.incomeCategories : config.categories).map(cat => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
-              </select>
-              {errors.category && <p className="text-xs text-red-500 mt-1">{errors.category.message}</p>}
-            </div>
-
-            {/* Sub Category */}
-            <div>
-              <label className="block text-[10px] font-black text-gray-400 uppercase tracking-wider mb-1.5">
-                {isIncome ? "Details" : "Sub Category"}
-              </label>
-              <select {...register("subCategory")} className="input" disabled={!selectedCategory || isLoading}>
-                <option value="">{isIncome ? "Select Detail" : "Sub Category"}</option>
-                {config && selectedCategory && (isIncome ? config.incomeCategories : config.categories)[selectedCategory]?.map(sub => (
-                  <option key={sub} value={sub}>{sub}</option>
-                ))}
-              </select>
-              {errors.subCategory && <p className="text-xs text-red-500 mt-1">{errors.subCategory.message}</p>}
-            </div>
-          </div>
-
-          {!isIncome && !fromCC && (
-            <div>
-              <label className="block text-[10px] font-black text-gray-400 uppercase tracking-wider mb-1.5">To Bank (Optional Transfer)</label>
-              <select {...register("toBank")} className="input" disabled={isLoading}>
-                <option value="">Not a Transfer</option>
-                {config?.banks.map(bank => <option key={bank} value={bank}>{bank}</option>)}
-              </select>
-            </div>
-          )}
-
-          {/* Description */}
-          <div>
-            <label className="block text-[10px] font-black text-gray-400 uppercase tracking-wider mb-1.5">
-              {isIncome ? "Description (Optional)" : "Description"}
-            </label>
-            <textarea
-              {...register("description")}
-              className="input min-h-[100px] resize-none"
-              placeholder={isIncome ? "Where did this income come from?" : "What was this for?"}
-            />
+    return (
+      <div className="flex flex-col gap-6">
+        <div className="flex items-center gap-3">
+          <CategoryIllustration category={tx.category} type={type} size={48} />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">
+              {tx.description || tx.subCategory || tx.category}
+            </p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">{format(parseISO(tx.date), "d MMM yyyy")}</p>
           </div>
         </div>
-      </form>
-    </Modal>
+        <div>
+          <p
+            className={`text-3xl font-bold tracking-tight ${
+              isSwitching ? "text-gray-400" : isIncome ? "text-emerald-600 dark:text-emerald-400" : "text-gray-900 dark:text-white"
+            }`}
+          >
+            {isIncome ? "+ " : ""}Rp {tx.amount.toLocaleString("id-ID")}
+          </p>
+          {isSwitching && (
+            <p className="mt-1 text-xs text-gray-500">
+              {isIncome ? "Switching In — not counted as income." : "Switching Out — not counted as spending."}
+            </p>
+          )}
+        </div>
+        <DetailList rows={rows} />
+      </div>
+    );
+  })();
+
+  const viewActions = (
+    <div className="flex gap-2">
+      <button
+        type="button"
+        onClick={async () => {
+          if (!initialData) return;
+          const ok = await confirmDialog({
+            title: `Delete this ${isIncome ? "income" : "expense"}?`,
+            description: "This action can't be undone.",
+          });
+          if (!ok) return;
+          try {
+            await deleteTransaction(initialData.id);
+            toast.success(`${isIncome ? "Income" : "Expense"} deleted`);
+            onClose();
+          } catch {
+            toast.error(`Couldn't delete ${isIncome ? "income" : "expense"}`, "Please try again.");
+          }
+        }}
+        aria-label="Delete"
+        className={buttonClass("danger-icon", "lg", "shrink-0")}
+      >
+        <Trash2 className="h-4 w-4" />
+      </button>
+      <button
+        type="button"
+        onClick={() => setIsViewing(false)}
+        className={buttonClass("primary", "lg", "flex-1")}
+      >
+        <Edit2 className="h-4 w-4" />
+        Edit {isIncome ? "income" : "expense"}
+      </button>
+    </div>
+  );
+
+  if (!asDrawer) {
+    return (
+      <Modal isOpen={isOpen} onClose={onClose} title={title} maxW="md:max-w-lg" footer={actions}>
+        {form}
+      </Modal>
+    );
+  }
+
+  return (
+    <Drawer
+      isOpen={isOpen}
+      onClose={onClose}
+      title={title}
+      closeOnEscape
+      footer={
+        // Distinct keys: otherwise React reuses the "Edit" <button> as the submit button,
+        // its type flips to "submit" mid-click and the browser submits the form.
+        isViewing ? <div key="view">{viewActions}</div> : <div key="edit">{actions}</div>
+      }
+    >
+      {isViewing ? details : form}
+    </Drawer>
   );
 };

@@ -8,6 +8,7 @@ import { useProfileStore } from "../../stores/useProfileStore";
 import { useRecurringStore } from "../../stores/useRecurringStore";
 import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStore";
 import { useSimpleBudgetStore } from "../../stores/useSimpleBudgetStore";
+import { useStatementStore } from "../../stores/useStatementStore";
 import { StorageService } from "./storageService";
 
 /**
@@ -55,4 +56,8 @@ export const rehydrateStores = () => {
   // Simple Budgets
   const simpleBudgets = StorageService.get<any[]>("simpleBudgets");
   if (simpleBudgets) useSimpleBudgetStore.setState({ budgets: simpleBudgets });
+
+  // Bank e-statement balances
+  const statements = StorageService.get<any[]>("statementBalances");
+  if (statements) useStatementStore.setState({ statements });
 };

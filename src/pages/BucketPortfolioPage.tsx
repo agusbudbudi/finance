@@ -1,749 +1,625 @@
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
+import { AlertCircle, Edit2, Plus, ShieldCheck, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { useAccountsStore } from "../stores/useAccountsStore";
 import { useProfileStore } from "../stores/useProfileStore";
-import { Card } from "../components/common/Card";
-import { Modal } from "../components/common/Modal";
-import { EmptyState } from "../components/common/EmptyState";
-import { SelectInput } from "../components/common/SelectInput";
-import { CurrencyInput } from "../components/common/CurrencyInput";
-import { RowActions } from "../components/common/RowActions";
+import { Account, AccountPurpose, AccountType } from "../types/account";
 import { formatCurrency } from "../utils/formatters";
+import { BankLogo } from "../components/common/BankLogo";
+import { confirmDialog } from "../components/common/ConfirmDialog";
+import { toast } from "../components/common/Toast";
 import {
-  Plus,
-  Wallet,
-  Smartphone,
-  Banknote,
-  PieChart,
-  ChevronRight,
-  TrendingUp,
-  ShieldCheck,
-  CheckCircle2,
-  Search,
-  AlertCircle,
-  Zap,
-} from "lucide-react";
-import { Account, AccountType, AccountPurpose } from "../types/account";
+  ACCOUNT_PURPOSE_OPTIONS,
+  ACCOUNT_TYPE_OPTIONS,
+  AccountDrawer,
+} from "../components/buckets/AccountDrawer";
+import { AdjustBalanceDrawer } from "../components/buckets/AdjustBalanceDrawer";
+import { EmptyState } from "../components/common/EmptyState";
+import { FilterBar, MobileActionBar, PageHeader } from "../components/common/layout";
+import { SearchInput } from "../components/common/form";
+import { headerActionClass } from "../components/common/Button";
+import { SegmentedControl } from "../components/common/SegmentedControl";
 
-const ACCOUNT_TYPES: { value: AccountType; label: string; icon: any }[] = [
-  { value: "savings", label: "Savings Account", icon: Banknote },
-  { value: "checking", label: "Checking Account", icon: Wallet },
-  { value: "ewallet", label: "E-Wallet", icon: Smartphone },
-  { value: "investment", label: "Investment Account", icon: TrendingUp },
-  { value: "deposit", label: "Time Deposit", icon: ShieldCheck },
-];
+const PURPOSE_COLORS: Record<AccountPurpose, string> = {
+  salary_savings: "#3069fe",
+  emergency_fund: "#10b981",
+  daily_spending: "#f59e0b",
+  family_allocation: "#8b5cf6",
+  freelance: "#06b6d4",
+  investment: "#f43f5e",
+};
 
-const PURPOSES: { value: AccountPurpose; label: string }[] = [
-  { value: "salary_savings", label: "Salary & Savings" },
-  { value: "daily_spending", label: "Daily Spending" },
-  { value: "family_allocation", label: "Family Allocation" },
-  { value: "freelance", label: "Freelance Income" },
-  { value: "emergency_fund", label: "Emergency Fund" },
-  { value: "investment", label: "Investment Capital" },
-];
+const TYPE_LABEL: Record<AccountType, string> = Object.fromEntries(
+  ACCOUNT_TYPE_OPTIONS.map((t) => [t.value, t.label]),
+) as Record<AccountType, string>;
+
+const PURPOSE_LABEL: Record<AccountPurpose, string> = Object.fromEntries(
+  ACCOUNT_PURPOSE_OPTIONS.map((p) => [p.value, p.label]),
+) as Record<AccountPurpose, string>;
 
 export const BucketPortfolioPage = () => {
   const { accounts, addAccount, updateAccount, deleteAccount } =
     useAccountsStore();
   const { profile } = useProfileStore();
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [activePurposeFilter, setActivePurposeFilter] =
+    useState<AccountPurpose | null>(null);
+  const [activeTypeFilter, setActiveTypeFilter] = useState<AccountType | "all">(
+    "all",
+  );
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [drawerMode, setDrawerMode] = useState<"view" | "edit">("edit");
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+  // Adjusting replaces the account drawer (only one side panel at a time); when it was opened
+  // from the account's detail view, closing it returns to that view.
+  const [adjusting, setAdjusting] = useState<{ id: string; fromView: boolean } | null>(null);
+  const adjustingAccount = adjusting ? accounts.find((a) => a.id === adjusting.id) ?? null : null;
+  const startAdjust = (account: Account, fromView: boolean) => {
+    setIsDrawerOpen(false);
+    setAdjusting({ id: account.id, fromView });
+  };
+  const closeAdjust = () => {
+    const back = adjusting?.fromView ? adjustingAccount : null;
+    setAdjusting(null);
+    if (back) openView(back);
+  };
 
-  const [formData, setFormData] = useState({
-    name: "",
-    bank: "",
-    type: "savings" as AccountType,
-    purpose: "salary_savings" as AccountPurpose,
-    balance: "",
-    targetAmount: "",
-    isSalaryAccount: false,
-  });
+  const liveDrawerAccount = useMemo(
+    () =>
+      editingAccount
+        ? accounts.find((a) => a.id === editingAccount.id) ?? editingAccount
+        : null,
+    [accounts, editingAccount],
+  );
 
-  const [adjustModalOpen, setAdjustModalOpen] = useState(false);
-  const [adjustingAccount, setAdjustingAccount] = useState<Account | null>(null);
-  const [adjustAmount, setAdjustAmount] = useState("");
-  const [isAdding, setIsAdding] = useState(true);
-  
-  const [activePurposeFilter, setActivePurposeFilter] = useState<AccountPurpose | null>(null);
+  const activeAccounts = useMemo(
+    () => accounts.filter((acc) => acc.isActive),
+    [accounts],
+  );
 
-  const totalBalance = useMemo(() => {
-    return accounts.reduce(
-      (sum, acc) => sum + (acc.isActive ? acc.balance : 0),
-      0,
-    );
-  }, [accounts]);
+  const totalBalance = useMemo(
+    () => activeAccounts.reduce((sum, acc) => sum + acc.balance, 0),
+    [activeAccounts],
+  );
 
-  const filteredAccounts = useMemo(() => {
-    return accounts.filter(
-      (acc) => {
-        const matchesSearch = acc.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                              acc.bank.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesFilter = activePurposeFilter ? acc.purpose === activePurposeFilter : true;
-        return matchesSearch && matchesFilter;
-      }
-    );
-  }, [accounts, searchQuery, activePurposeFilter]);
+  const emergencyBalance = useMemo(
+    () =>
+      activeAccounts
+        .filter((acc) => acc.purpose === "emergency_fund")
+        .reduce((sum, acc) => sum + acc.balance, 0),
+    [activeAccounts],
+  );
 
-  const purposeBreakdown = useMemo(() => {
-    const breakdown: Record<AccountPurpose, number> = {} as any;
-    accounts.forEach((acc) => {
-      if (acc.isActive) {
-        breakdown[acc.purpose] = (breakdown[acc.purpose] || 0) + acc.balance;
-      }
-    });
-    return Object.entries(breakdown)
-      .map(([purpose, balance]) => ({
-        purpose: purpose as AccountPurpose,
-        balance,
-        percentage: totalBalance > 0 ? (balance / totalBalance) * 100 : 0,
-        label: PURPOSES.find((p) => p.value === purpose)?.label || purpose,
-      }))
-      .sort((a, b) => b.balance - a.balance);
-  }, [accounts, totalBalance]);
+  const primaryAccount = useMemo(
+    () => accounts.find((acc) => acc.isSalaryAccount),
+    [accounts],
+  );
+
+  const avgBalance =
+    activeAccounts.length > 0 ? totalBalance / activeAccounts.length : 0;
 
   const runwayMonths = useMemo(() => {
-    if (!profile || profile.monthlySalary === 0) return 0;
+    if (!profile || profile.monthlySalary === 0) return null;
     return totalBalance / profile.monthlySalary;
   }, [totalBalance, profile]);
 
-  const bucketStats = useMemo(() => {
-    const activeAccounts = accounts.filter(acc => acc.isActive);
-    const avgBalance = activeAccounts.length > 0 ? totalBalance / activeAccounts.length : 0;
-    
-    const primaryAccount = activeAccounts.find(acc => acc.isSalaryAccount);
-    
-    return {
-      count: activeAccounts.length,
-      avgBalance,
-      primaryAccount
-    };
-  }, [accounts, totalBalance]);
-
-  const handleEdit = (account: Account) => {
-    setEditingAccountId(account.id);
-    setFormData({
-      name: account.name,
-      bank: account.bank,
-      type: account.type,
-      purpose: account.purpose,
-      balance: account.balance.toString(),
-      targetAmount: account.targetAmount?.toString() || "",
-      isSalaryAccount: !!account.isSalaryAccount,
+  const purposeBreakdown = useMemo(() => {
+    const map = new Map<AccountPurpose, number>();
+    activeAccounts.forEach((acc) => {
+      map.set(acc.purpose, (map.get(acc.purpose) || 0) + acc.balance);
     });
-    setIsModalOpen(true);
+    return [...map.entries()]
+      .map(([purpose, balance]) => ({
+        purpose,
+        label: PURPOSE_LABEL[purpose] ?? purpose,
+        balance,
+        percentage: totalBalance > 0 ? (balance / totalBalance) * 100 : 0,
+        color: PURPOSE_COLORS[purpose] ?? "#64748b",
+      }))
+      .sort((a, b) => b.balance - a.balance);
+  }, [activeAccounts, totalBalance]);
+
+  const filteredAccounts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return accounts
+      .filter((acc) => {
+        const matchesSearch =
+          !q ||
+          acc.name.toLowerCase().includes(q) ||
+          acc.bank.toLowerCase().includes(q) ||
+          (PURPOSE_LABEL[acc.purpose] ?? "").toLowerCase().includes(q);
+        const matchesPurpose = activePurposeFilter
+          ? acc.purpose === activePurposeFilter
+          : true;
+        const matchesType =
+          activeTypeFilter === "all" ? true : acc.type === activeTypeFilter;
+        return matchesSearch && matchesPurpose && matchesType;
+      })
+      .sort((a, b) => Number(b.isActive) - Number(a.isActive) || b.balance - a.balance);
+  }, [accounts, searchQuery, activePurposeFilter, activeTypeFilter]);
+
+  const openAdd = () => {
+    setDrawerMode("edit");
+    setEditingAccount(null);
+    setIsDrawerOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const balanceNum = parseInt(formData.balance.replace(/\D/g, "")) || 0;
-    const targetNum = parseInt(formData.targetAmount.replace(/\D/g, ""));
-    const finalTarget = isNaN(targetNum) || targetNum <= 0 ? undefined : targetNum;
+  const openView = (account: Account) => {
+    setDrawerMode("view");
+    setEditingAccount(account);
+    setIsDrawerOpen(true);
+  };
 
-    if (editingAccountId) {
-      updateAccount(editingAccountId, {
-        name: formData.name,
-        bank: formData.bank,
-        type: formData.type,
-        purpose: formData.purpose,
-        balance: balanceNum,
-        targetAmount: finalTarget,
-        isSalaryAccount: formData.isSalaryAccount,
-      });
+  const openEdit = (account: Account) => {
+    setDrawerMode("edit");
+    setEditingAccount(account);
+    setIsDrawerOpen(true);
+  };
+
+  const handleSaveAccount = async (
+    payload: Omit<Account, "id">,
+    existingId?: string,
+  ) => {
+    if (existingId) {
+      await updateAccount(existingId, payload);
     } else {
-      const newAccount: Account = {
+      await addAccount({
         id: `acc_${Date.now()}`,
-        name: formData.name,
-        bank: formData.bank,
-        type: formData.type,
-        purpose: formData.purpose,
-        balance: balanceNum,
-        targetAmount: finalTarget,
-        isActive: true,
-        isSalaryAccount: formData.isSalaryAccount,
-      };
-      addAccount(newAccount);
+        ...payload,
+      });
     }
+  };
 
-    setIsModalOpen(false);
-    setEditingAccountId(null);
-    setFormData({
-      name: "",
-      bank: "",
-      type: "savings",
-      purpose: "salary_savings",
-      balance: "",
-      targetAmount: "",
-      isSalaryAccount: false,
+  const handleDeleteAccount = async (account: Account) => {
+    const ok = await confirmDialog({
+      title: `Delete "${account.name}"?`,
+      description:
+        "This bucket will be permanently removed from your liquid assets. This action can't be undone.",
     });
+    if (!ok) return;
+    try {
+      await deleteAccount(account.id);
+      toast.success("Account deleted", account.name);
+    } catch {
+      toast.error("Couldn't delete account", "Please try again.");
+    }
   };
 
-  const handleAdjustSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!adjustingAccount) return;
-    
-    const amountNum = parseInt(adjustAmount.replace(/\D/g, "")) || 0;
-    if (amountNum <= 0) return;
-    
-    const newBalance = isAdding 
-      ? adjustingAccount.balance + amountNum 
-      : Math.max(0, adjustingAccount.balance - amountNum);
-      
-    updateAccount(adjustingAccount.id, { balance: newBalance });
-    setAdjustModalOpen(false);
-    setAdjustingAccount(null);
-    setAdjustAmount("");
+  const handleAdjustConfirm = async (accountId: string, newBalance: number) => {
+    await updateAccount(accountId, { balance: newBalance });
   };
 
-  const hasSalaryAccount = useMemo(() => {
-    return accounts.some((acc) => acc.isSalaryAccount);
-  }, [accounts]);
-
-  const getAccountIcon = (type: AccountType) => {
-    const found = ACCOUNT_TYPES.find((t) => t.value === type);
-    const Icon = found?.icon || Wallet;
-    return <Icon className="w-5 h-5" />;
-  };
+  const hasFilters =
+    searchQuery.trim() !== "" ||
+    activePurposeFilter !== null ||
+    activeTypeFilter !== "all";
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-700 pb-28 md:pb-10">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-6">
-        <div>
-          <h2 className="text-2xl md:text-3xl font-black text-gray-900 dark:text-white tracking-tight">
-            Liquid Assets
-          </h2>
-          <p className="text-gray-500 dark:text-white/70 font-medium">
-            Manage your bank accounts and digital wallets in one place.
-          </p>
-        </div>
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 w-full md:w-auto">
-          <div className="bg-white dark:bg-gray-800/50 backdrop-blur-md px-4 py-3.5 md:py-2.5 rounded-xl border border-gray-200 dark:border-gray-700/50 flex items-center gap-3 focus-within:ring-2 focus-within:ring-primary-500/20 transition-all w-full md:w-72 group shadow-sm">
-            <Search className="w-4 h-4 text-gray-400 dark:text-white/50 group-focus-within:text-primary-500 dark:group-focus-within:text-white transition-colors" />
-            <input
-              type="text"
-              placeholder="Filter buckets..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-transparent border-none outline-none text-gray-900 dark:text-white text-sm w-full placeholder:text-gray-400 dark:placeholder:text-white/40 font-medium"
-            />
-          </div>
-          <button
-            onClick={() => {
-              setEditingAccountId(null);
-              setFormData({
-                name: "",
-                bank: "",
-                type: "savings",
-                purpose: "salary_savings",
-                balance: "",
-                targetAmount: "",
-                isSalaryAccount: false,
-              });
-              setIsModalOpen(true);
-            }}
-            className="hidden md:flex btn bg-primary-500 dark:bg-white text-white dark:text-primary-500 hover:opacity-90 shadow-2xl shadow-primary-500/30 ring-4 ring-primary-500/10 whitespace-nowrap"
+    <div className="flex w-full items-start">
+      <div className="min-w-0 flex-1 space-y-5 pb-28 md:pb-8 @container">
+        {/* Header */}
+        <PageHeader
+          title="Accounts"
+          description="Manage your bank buckets, deposits, and e-wallets in one place."
+          actions={
+            <>
+              <button
+            type="button"
+            onClick={openAdd}
+            className={headerActionClass()}
           >
-            <Plus className="w-5 h-5" />
-            Add New Account
+            <Plus className="h-4 w-4" />
+            Add account
           </button>
-        </div>
-      </div>
+            </>
+          }
+        />
 
-      {!hasSalaryAccount && accounts.length > 0 && (
-        <div className="mb-6 p-4 bg-amber-50 dark:bg-amber-900/10 rounded-xl border border-amber-200 dark:border-amber-900/20 flex items-center gap-4">
-          <div className="w-10 h-10 bg-amber-100 dark:bg-amber-900/10 rounded-xl flex items-center justify-center text-amber-600">
-            <AlertCircle className="w-5 h-5" />
-          </div>
-          <div className="flex-1">
-            <p className="text-sm font-black text-amber-900 dark:text-amber-100 uppercase tracking-tight">
-              Action Required: Missing Salary Account
-            </p>
-            <p className="text-xs text-amber-800/80 dark:text-amber-200/50 mt-0.5 font-medium">
-              Please designatate one of your accounts as the **Primary Salary
-              Account**. This is crucial for budget strategy automation.
-            </p>
-          </div>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Sticky Summary */}
-        <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-6">
-          <Card
-            variant="blue"
-            className="border-none relative overflow-hidden group shadow-2xl shadow-primary-500/20"
+        {/* Missing Primary Salary Alert */}
+        {!primaryAccount && accounts.length > 0 && (
+          <div
+            role="status"
+            className="flex flex-col items-start justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/70 p-4 sm:flex-row sm:items-center dark:border-amber-900/50 dark:bg-amber-950/30"
           >
-            <div className="absolute -right-4 -bottom-4 w-48 h-48 bg-white/10 rounded-full blur-3xl group-hover:scale-110 transition-transform duration-1000"></div>
-            <div className="absolute -left-4 -top-4 w-24 h-24 bg-primary-400/20 rounded-full blur-2xl"></div>
-
-            <div className="relative z-10 space-y-6 text-white">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
               <div>
-                <p className="text-white/60 text-[10px] font-black uppercase tracking-widest mb-2 flex items-center gap-2">
-                  <span className="w-1 h-1 bg-white/60 rounded-full"></span>
-                  Total Assets Value
+                <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                  No primary salary account designated
                 </p>
-                <div className="flex items-baseline gap-1 overflow-hidden">
-                  <h3
-                    className={`font-black tracking-tight drop-shadow-sm transition-all duration-300 ${
-                      formatCurrency(totalBalance).length > 16
-                        ? "text-xl md:text-2xl"
-                        : formatCurrency(totalBalance).length > 12
-                          ? "text-2xl md:text-3xl"
-                          : "text-3xl md:text-4xl"
-                    }`}
-                  >
-                    {formatCurrency(totalBalance)}
-                  </h3>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-white/10 backdrop-blur-md rounded-xl p-3">
-                  <p className="text-white/50 text-[8px] font-black uppercase tracking-wider mb-1">Buckets</p>
-                  <p className="text-lg font-black">{bucketStats.count}</p>
-                </div>
-                <div className="bg-white/10 backdrop-blur-md rounded-xl p-3">
-                  <p className="text-white/50 text-[8px] font-black uppercase tracking-wider mb-1">Avg / Bucket</p>
-                  <p className="text-lg font-black">{formatCurrency(bucketStats.avgBalance)}</p>
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-white/10 space-y-3">
-                <div className="flex justify-between items-end">
-                  <div className="space-y-1">
-                    <p className="text-white/50 text-[8px] font-black uppercase tracking-wider">Runway Estimate</p>
-                    <p className="text-xl font-black">{runwayMonths.toFixed(1)} <span className="text-[10px] opacity-40">Months</span></p>
-                  </div>
-                  <TrendingUp className="w-5 h-5 text-white/30" />
-                </div>
-                
-                <div className="flex items-center gap-2 pt-1">
-                  {bucketStats.primaryAccount ? (
-                    <div className="px-2 py-0.5 bg-white/10 rounded text-[9px] font-bold text-white/70">
-                      Primary: {bucketStats.primaryAccount.bank}
-                    </div>
-                  ) : (
-                    <div className="px-2 py-0.5 bg-amber-500/20 text-amber-200 border border-amber-500/30 rounded text-[9px] font-bold">
-                      No Salary Account Set
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </Card>
-
-          {accounts.length > 0 && (
-            <Card
-              title="Purpose Allocation"
-              subtitle="Asset distribution by use case"
-              bodyClassName="px-5 py-5"
-            >
-              <div className="space-y-4">
-                {activePurposeFilter && (
-                  <button 
-                    onClick={() => setActivePurposeFilter(null)}
-                    className="text-xs font-bold text-primary-500 hover:text-primary-600 mb-2 flex items-center gap-1"
-                  >
-                    <ChevronRight className="w-3 h-3 rotate-180" /> Clear Filter
-                  </button>
-                )}
-                {purposeBreakdown.map((item) => (
-                  <div 
-                    key={item.purpose} 
-                    className={`space-y-1.5 p-2 -mx-2 rounded-lg cursor-pointer transition-colors ${activePurposeFilter === item.purpose ? 'bg-primary-50 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-900/20' : 'hover:bg-gray-50 dark:hover:bg-gray-800'}`}
-                    onClick={() => setActivePurposeFilter(activePurposeFilter === item.purpose ? null : item.purpose)}
-                  >
-                    <div className="flex justify-between text-[11px] font-bold">
-                      <span className="text-gray-900 dark:text-white uppercase tracking-tight truncate max-w-[70%]">
-                        {item.label}
-                      </span>
-                      <span className="text-primary-500">
-                        {item.percentage.toFixed(1)}%
-                      </span>
-                    </div>
-                    <div className="h-2 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-primary-500 rounded-full transition-all duration-1000 ease-out"
-                        style={{ width: `${item.percentage}%` }}
-                      ></div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          )}
-
-          <div className="bg-gray-100/50 dark:bg-white/5 rounded-xl p-6 border border-gray-100 dark:border-white/5">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-white dark:bg-gray-800 flex items-center justify-center border border-gray-100 dark:border-gray-700 shadow-sm shrink-0">
-                <ShieldCheck className="w-6 h-6 text-green-500" />
-              </div>
-              <div>
-                <h4 className="font-black text-sm text-gray-900 dark:text-white leading-tight">
-                  Vault Protected
-                </h4>
-                <p className="text-xs text-gray-500 font-medium">
-                  Your data remains on your device.
+                <p className="text-xs text-amber-800/80 dark:text-amber-300/80">
+                  Edit one of your buckets and mark it as your primary salary account to enable automatic monthly allocations.
                 </p>
               </div>
             </div>
+            {accounts[0] && (
+              <button
+                type="button"
+                onClick={() => openEdit(accounts[0])}
+                className="shrink-0 rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-gray-900 dark:text-amber-200"
+              >
+                Assign now
+              </button>
+            )}
           </div>
-        </div>
+        )}
 
-        {/* Right Column: Interactive Deck */}
-        <div className="lg:col-span-8 space-y-6">
-          {filteredAccounts.length > 0 ? (
-            <div className="grid grid-cols-1 gap-3">
-              {filteredAccounts.map((account) => (
-                <Card
-                  key={account.id}
-                  bodyClassName="p-4 md:p-6"
-                  className="group relative hover:border-primary-400/50 hover:shadow-lg transition-all duration-300 border border-gray-100 dark:border-gray-800"
+        {/* Summary Card: Net Liquidity + Purpose Distribution */}
+        <section
+          aria-label="Accounts summary"
+          className="grid grid-cols-1 gap-6 rounded-lg border border-gray-100 bg-white p-5 @3xl:grid-cols-2 @3xl:gap-8 @3xl:p-6 dark:border-gray-800 dark:bg-gray-900"
+        >
+          {/* Left: Totals & Runway */}
+          <div className="flex flex-col justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                Total liquid assets
+              </span>
+              <span className="text-3xl font-bold tracking-tight text-gray-900 tabular-nums md:text-4xl dark:text-white">
+                {formatCurrency(totalBalance)}
+              </span>
+              <span className="text-sm text-gray-500 dark:text-gray-400">
+                {activeAccounts.length} active{" "}
+                {activeAccounts.length === 1 ? "bucket" : "buckets"} · Avg{" "}
+                <strong className="font-semibold text-gray-900 tabular-nums dark:text-white">
+                  {formatCurrency(avgBalance)}
+                </strong>
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 rounded-md bg-gray-50 px-4 py-3 dark:bg-gray-800/60">
+              <div>
+                <span className="text-xs text-gray-500 dark:text-gray-400">
+                  {runwayMonths !== null ? "Salary runway" : "Emergency reserve"}
+                </span>
+                <p className="mt-0.5 text-base font-bold text-gray-900 tabular-nums dark:text-white">
+                  {runwayMonths !== null
+                    ? `${runwayMonths.toFixed(1)} months`
+                    : formatCurrency(emergencyBalance)}
+                </p>
+              </div>
+              <div>
+                <span className="text-xs text-gray-500 dark:text-gray-400">
+                  Primary salary
+                </span>
+                {primaryAccount ? (
+                  <p className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-white">
+                    <BankLogo name={primaryAccount.bank} size={16} />
+                    <span className="truncate">{primaryAccount.bank}</span>
+                  </p>
+                ) : (
+                  <p className="mt-0.5 text-sm font-medium text-amber-600 dark:text-amber-400">
+                    Not assigned
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <p className="flex items-center gap-1.5 text-xs text-gray-400">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+              Balances are encrypted locally and synced via your private vault.
+            </p>
+          </div>
+
+          {/* Right: Distribution by Purpose (Interactive filter) */}
+          <div className="flex flex-col gap-3 border-t border-gray-100 pt-5 @3xl:border-l @3xl:border-t-0 @3xl:pl-8 @3xl:pt-0 dark:border-gray-800">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                Distribution by purpose
+              </span>
+              {activePurposeFilter && (
+                <button
+                  type="button"
+                  onClick={() => setActivePurposeFilter(null)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:text-primary-700 dark:text-primary-400"
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="flex items-center gap-4">
+                  <X className="h-3 w-3" />
+                  Clear filter
+                </button>
+              )}
+            </div>
+
+            {purposeBreakdown.length === 0 ? (
+              <p className="py-6 text-sm text-gray-400">
+                Add an account to see how your assets are allocated.
+              </p>
+            ) : (
+              <>
+                {totalBalance > 0 && (
+                  <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                    {purposeBreakdown.map((item) => (
                       <div
-                        className={`w-12 h-12 rounded-xl flex items-center justify-center shadow-inner transition-transform duration-500 group-hover:scale-105 ${
-                          account.type === "ewallet"
-                            ? "bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 border border-purple-100 dark:border-purple-800/50"
-                            : "bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400 border border-primary-100 dark:border-primary-800/50"
-                        }`}
-                      >
-                        {getAccountIcon(account.type)}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-lg font-black text-gray-900 dark:text-white leading-tight">
+                        key={item.purpose}
+                        style={{
+                          backgroundColor: item.color,
+                          width: `${item.percentage}%`,
+                        }}
+                        title={`${item.label}: ${formatCurrency(item.balance)}`}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  {purposeBreakdown.map((item) => {
+                    const isSelected = activePurposeFilter === item.purpose;
+                    return (
+                      <li key={item.purpose}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActivePurposeFilter(
+                              isSelected ? null : item.purpose,
+                            )
+                          }
+                          className={`flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors ${
+                            isSelected
+                              ? "bg-primary-50 ring-1 ring-inset ring-primary-200 dark:bg-primary-900/30 dark:ring-primary-800"
+                              : "hover:bg-gray-50 dark:hover:bg-gray-800/60"
+                          }`}
+                        >
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-sm"
+                            style={{ backgroundColor: item.color }}
+                          />
+                          <span className="min-w-0 flex-1 truncate font-medium text-gray-700 dark:text-gray-300">
+                            {item.label}
+                          </span>
+                          <span className="shrink-0 font-semibold text-gray-900 tabular-nums dark:text-white">
+                            {item.percentage.toFixed(0)}%
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+          </div>
+        </section>
+
+        {/* Filter & Search Toolbar */}
+        {accounts.length > 0 && (
+          <FilterBar
+            search={<SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search bank or bucket…" aria-label="Search accounts" />}
+          >
+            <SegmentedControl
+              aria-label="Account type"
+              className="md:w-fit"
+              value={activeTypeFilter}
+              onChange={setActiveTypeFilter}
+              options={[
+                { value: "all" as const, label: `All (${accounts.length})` },
+                ...ACCOUNT_TYPE_OPTIONS.filter((opt) => accounts.some((a) => a.type === opt.value)).map((opt) => ({
+                  value: opt.value,
+                  label: `${opt.label.replace(" account", "")} (${accounts.filter((a) => a.type === opt.value).length})`,
+                })),
+              ]}
+            />
+          </FilterBar>
+        )}
+
+        {/* Accounts List */}
+        {filteredAccounts.length === 0 ? (
+          <section className="rounded-lg border border-dashed border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+          <EmptyState
+            title={hasFilters ? "No matching accounts" : "No liquid buckets yet"}
+            description={hasFilters
+                ? "Try clearing your search or filter selection to see all accounts."
+                : "Add your bank accounts, time deposits, and e-wallets to track your cash position."}
+            illustration={hasFilters ? "search" : "wallet"}
+            action={
+              <>
+                <button
+              type="button"
+              onClick={() => {
+                if (hasFilters) {
+                  setSearchQuery("");
+                  setActivePurposeFilter(null);
+                  setActiveTypeFilter("all");
+                } else {
+                  openAdd();
+                }
+              }}
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary-500 px-4 text-sm font-semibold text-white hover:bg-primary-600"
+            >
+              {hasFilters ? (
+                "Clear filters"
+              ) : (
+                <>
+                  <Plus className="h-4 w-4" />
+                  Add first account
+                </>
+              )}
+            </button>
+              </>
+            }
+          />
+        </section>
+        ) : (
+          <section
+            aria-label="Accounts list"
+            className="overflow-hidden rounded-lg border border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-900"
+          >
+            <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50/70 px-4 py-2.5 text-xs md:px-5 dark:border-gray-800 dark:bg-gray-800/40">
+              <span className="font-semibold text-gray-700 dark:text-gray-300">
+                Buckets
+                {activePurposeFilter
+                  ? ` · ${PURPOSE_LABEL[activePurposeFilter]}`
+                  : ""}
+              </span>
+              <span className="text-gray-500">
+                {filteredAccounts.length}{" "}
+                {filteredAccounts.length === 1 ? "account" : "accounts"}
+              </span>
+            </div>
+
+            <ul className="divide-y divide-gray-50 dark:divide-gray-800">
+              {filteredAccounts.map((account) => {
+                const sharePct =
+                  account.isActive && totalBalance > 0
+                    ? (account.balance / totalBalance) * 100
+                    : 0;
+                const hasTarget =
+                  !!account.targetAmount && account.targetAmount > 0;
+                const targetPct = hasTarget
+                  ? (account.balance / account.targetAmount!) * 100
+                  : 0;
+                const targetReached =
+                  hasTarget && account.balance >= account.targetAmount!;
+
+                const isSelected = isDrawerOpen && liveDrawerAccount?.id === account.id;
+
+                return (
+                  <li
+                    key={account.id}
+                    onClick={() => openView(account)}
+                    className={`flex cursor-pointer flex-col gap-3 px-4 py-4 transition-colors sm:flex-row sm:items-center sm:justify-between md:px-5 ${
+                      isSelected
+                        ? "bg-primary-50/50 dark:bg-primary-900/15"
+                        : "hover:bg-gray-50/60 dark:hover:bg-gray-800/40"
+                    } ${!account.isActive ? "opacity-60" : ""}`}
+                  >
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <BankLogo name={account.bank} size={36} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="truncate text-sm font-semibold text-gray-900 dark:text-white">
                             {account.name}
                           </h3>
                           {account.isSalaryAccount && (
-                            <span className="px-2 py-0.5 rounded-full bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400 text-[9px] font-black uppercase tracking-wider border border-primary-100 dark:border-primary-900/20 shadow-sm flex items-center gap-1">
-                              <Zap className="w-2.5 h-2.5" />
-                              Primary Salary
+                            <span className="rounded bg-primary-50 px-1.5 py-0.5 text-[11px] font-semibold text-primary-600 dark:bg-primary-900/30 dark:text-primary-300">
+                              Primary salary
+                            </span>
+                          )}
+                          {!account.isActive && (
+                            <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-semibold text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                              Inactive
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-2 mt-1.5 font-bold text-[10px] text-gray-400 uppercase tracking-widest">
-                          <span>{account.bank}</span>
-                          <span className="w-1 h-1 bg-gray-300 rounded-full"></span>
-                          <span className="text-gray-400/80">
-                            {PURPOSES.find((p) => p.value === account.purpose)
-                              ?.label || account.purpose}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col items-end gap-3 mt-4 sm:mt-0 w-full sm:w-auto">
-                      <div className="text-right w-full">
-                        <p className="text-xl md:text-2xl font-black text-gray-900 dark:text-white leading-none tracking-tight">
-                          {formatCurrency(account.balance)}
+                        <p className="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">
+                          {account.bank} · {TYPE_LABEL[account.type]} ·{" "}
+                          {PURPOSE_LABEL[account.purpose]}
                         </p>
-                        {account.targetAmount && account.targetAmount > 0 && (
-                          <div className="mt-2 w-full sm:w-48 flex flex-col items-end opacity-90 hover:opacity-100 transition-opacity">
-                            <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-1.5 overflow-hidden">
-                              <div 
-                                className={`h-full rounded-full transition-all ${account.balance >= account.targetAmount ? 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]' : 'bg-primary-500 shadow-[0_0_8px_rgba(14,165,233,0.5)]'}`}
-                                style={{ width: `${Math.min(100, (account.balance / account.targetAmount) * 100)}%` }}
-                              ></div>
+
+                        {hasTarget && (
+                          <div className="mt-2 max-w-xs space-y-1">
+                            <div className="flex items-center justify-between text-[11px] tabular-nums">
+                              <span className="text-gray-500 dark:text-gray-400">
+                                Goal {formatCurrency(account.targetAmount!)}
+                              </span>
+                              <span
+                                className={`font-semibold ${
+                                  targetReached
+                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    : "text-primary-600 dark:text-primary-400"
+                                }`}
+                              >
+                                {Math.round(targetPct)}%
+                              </span>
                             </div>
-                            <p className="text-[9px] font-black tracking-widest text-gray-500 dark:text-gray-400 uppercase mt-1.5">
-                              <span className={account.balance >= account.targetAmount ? 'text-green-500' : 'text-primary-500'}>
-                                {Math.round((account.balance / account.targetAmount) * 100)}%
-                              </span> 
-                              {' '}OF {formatCurrency(account.targetAmount).replace('Rp', '')} GOAL 🚀
-                            </p>
+                            <div className="h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                              <div
+                                className={`h-full rounded-full ${
+                                  targetReached
+                                    ? "bg-emerald-500"
+                                    : "bg-primary-500"
+                                }`}
+                                style={{
+                                  width: `${Math.min(targetPct, 100)}%`,
+                                }}
+                              />
+                            </div>
                           </div>
                         )}
                       </div>
-                      
-                      <div className="flex items-center justify-end gap-2 w-full">
+                    </div>
+
+                    <div className="flex items-center justify-between gap-4 sm:justify-end">
+                      <div className="text-left sm:text-right tabular-nums">
+                        <p className="text-base font-bold text-gray-900 dark:text-white">
+                          {formatCurrency(account.balance)}
+                        </p>
+                        {account.isActive && (
+                          <p className="text-xs text-gray-400">
+                            {sharePct.toFixed(1)}% of total
+                          </p>
+                        )}
+                      </div>
+
+                      <div
+                        className="flex items-center gap-1"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <button
-                          onClick={() => {
-                            setAdjustingAccount(account);
-                            setAdjustModalOpen(true);
-                            setIsAdding(true);
-                            setAdjustAmount("");
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            startAdjust(account, false);
                           }}
-                          className="btn btn-secondary py-1.5 px-3 text-[10px] font-black tracking-widest uppercase bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400 border-transparent hover:border-primary-200"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-gray-200 bg-white px-2.5 text-xs font-semibold text-gray-700 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-primary-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:border-primary-800 dark:hover:bg-primary-900/30 dark:hover:text-primary-300"
                         >
-                          Quick Adjust
+                          <SlidersHorizontal className="h-3.5 w-3.5" />
+                          Adjust
                         </button>
-                        <RowActions
-                          onEdit={() => handleEdit(account)}
-                          onDelete={() => deleteAccount(account.id)}
-                        />
+                        <button
+                          type="button"
+                          onClick={() => openEdit(account)}
+                          aria-label={`Edit ${account.name}`}
+                          className="flex h-8 w-8 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+                        >
+                          <Edit2 className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteAccount(account)}
+                          aria-label={`Delete ${account.name}`}
+                          className="flex h-8 w-8 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/20 dark:hover:text-rose-400"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
                       </div>
                     </div>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          ) : (
-            <EmptyState
-              icon={Wallet}
-              title={searchQuery ? "BRUH, NOTHING FOUND 💀" : "NO BUCKETS YET 🏜️"}
-              description={
-                searchQuery
-                  ? `We looked everywhere but couldn't find "${searchQuery}". Try a different name?`
-                  : "Your money needs a home! Create your first bucket to start tracking your stash."
-              }
-              action={
-                <button
-                  onClick={() => {
-                    setSearchQuery("");
-                    if (!searchQuery) setIsModalOpen(true);
-                  }}
-                  className="btn btn-secondary px-8 font-black uppercase tracking-widest text-xs rounded-xl transition-all"
-                >
-                  {searchQuery ? "Clear Search" : "Create First Bucket"}
-                </button>
-              }
-            />
-          )}
-        </div>
-      </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
 
-      <Modal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title={editingAccountId ? "Edit Account" : "Add New Account"}
-      >
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-[10px] font-black text-gray-400 uppercase mb-2 tracking-widest ml-1">
-                Account Name
-              </label>
-              <input
-                type="text"
-                required
-                value={formData.name}
-                onChange={(e) =>
-                  setFormData({ ...formData, name: e.target.value })
-                }
-                className="w-full px-4 py-3 rounded-xl border-2 border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 dark:text-white font-bold focus:border-primary-500 outline-none transition-all"
-                placeholder="e.g. Main Savings"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-gray-400 uppercase mb-2 tracking-widest ml-1">
-                Bank / Provider
-              </label>
-              <input
-                type="text"
-                required
-                value={formData.bank}
-                onChange={(e) =>
-                  setFormData({ ...formData, bank: e.target.value })
-                }
-                className="w-full px-4 py-3 rounded-xl border-2 border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 dark:text-white font-bold focus:border-primary-500 outline-none transition-all"
-                placeholder="e.g. Mandiri, OVO"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-[10px] font-black text-gray-400 uppercase mb-2 tracking-widest ml-1">
-                Type
-              </label>
-              <SelectInput
-                value={formData.type}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    type: e.target.value as AccountType,
-                  })
-                }
-                className="px-4 py-3 rounded-xl border-2 border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 dark:text-white font-bold focus:border-primary-500 outline-none transition-all"
-              >
-                {ACCOUNT_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </SelectInput>
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-gray-400 uppercase mb-2 tracking-widest ml-1">
-                Purpose
-              </label>
-              <SelectInput
-                value={formData.purpose}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    purpose: e.target.value as AccountPurpose,
-                  })
-                }
-                className="px-4 py-3 rounded-xl border-2 border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 dark:text-white font-bold focus:border-primary-500 outline-none transition-all"
-              >
-                {PURPOSES.map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </SelectInput>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-[10px] font-black text-gray-400 uppercase mb-2 tracking-widest ml-1">
-                Current Balance
-              </label>
-              <CurrencyInput
-                required
-                value={formData.balance}
-                onChange={(val) =>
-                  setFormData({ ...formData, balance: val })
-                }
-                className="w-full px-4 py-3 rounded-xl border-2 border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 dark:text-white font-bold focus:border-primary-500 outline-none transition-all font-sans"
-                placeholder="Rp 0"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-black text-gray-400 uppercase mb-2 tracking-widest ml-1">
-                Target Goal (Optional)
-              </label>
-              <CurrencyInput
-                value={formData.targetAmount}
-                onChange={(val) =>
-                  setFormData({ ...formData, targetAmount: val })
-                }
-                className="w-full px-4 py-3 rounded-xl border-2 border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 dark:text-white font-bold focus:border-primary-500 outline-none transition-all font-sans placeholder-gray-300 dark:placeholder-gray-700"
-                placeholder="e.g. Rp 50.000.000"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 p-4 bg-primary-50 dark:bg-primary-900/10 rounded-xl border border-primary-100 dark:border-primary-900/20 group cursor-pointer hover:bg-primary-100 dark:hover:bg-primary-900/20 transition-all">
-            <label className="flex items-center gap-3 w-full cursor-pointer">
-              <div className="relative flex items-center justify-center">
-                <input
-                  type="checkbox"
-                  checked={formData.isSalaryAccount}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      isSalaryAccount: e.target.checked,
-                    })
-                  }
-                  className="peer appearance-none w-6 h-6 rounded-xl border-2 border-primary-200 dark:border-primary-800 checked:bg-primary-500 checked:border-primary-500 transition-all outline-none"
-                />
-                <CheckCircle2 className="w-4 h-4 text-white absolute scale-0 peer-checked:scale-100 transition-transform duration-200" />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-sm font-black text-primary-900 dark:text-primary-100 uppercase tracking-tight leading-none">
-                  Set as Salary Account
-                </span>
-                <span className="text-[10px] text-primary-700/60 dark:text-primary-400 mt-1 font-bold leading-tight">
-                  Designate as the primary source for monthly budget
-                  distribution.
-                </span>
-              </div>
-            </label>
-          </div>
-
-          <div className="flex gap-4 pt-4">
-            <button
-              type="button"
-              onClick={() => setIsModalOpen(false)}
-              className="flex-1 btn btn-secondary"
-            >
-              Cancel
-            </button>
-            <button type="submit" className="flex-1 btn btn-primary">
-              {editingAccountId ? "Update Account" : "Create Account"}
-            </button>
-          </div>
-        </form>
-      </Modal>
-      
-      {/* Quick Adjust Modal */}
-      <Modal
-        isOpen={adjustModalOpen}
-        onClose={() => setAdjustModalOpen(false)}
-        title={`Adjust ${adjustingAccount?.name || 'Balance'}`}
-      >
-        <form onSubmit={handleAdjustSubmit} className="space-y-6">
-          <div className="flex p-1 bg-gray-100 dark:bg-gray-900 rounded-xl">
-            <button
-              type="button"
-              onClick={() => setIsAdding(true)}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg text-sm font-black transition-all ${
-                isAdding
-                  ? "bg-white dark:bg-gray-800 text-green-500 shadow-sm"
-                  : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
-              }`}
-            >
-              Add Funds (+)
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsAdding(false)}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg text-sm font-black transition-all ${
-                !isAdding
-                  ? "bg-white dark:bg-gray-800 text-red-500 shadow-sm"
-                  : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
-              }`}
-            >
-              Withdraw (-)
-            </button>
-          </div>
-          
-          <div>
-            <label className="block text-[10px] font-black text-gray-400 uppercase mb-2 tracking-widest ml-1">
-              Amount to {isAdding ? 'Add' : 'Withdraw'}
-            </label>
-            <CurrencyInput
-              required
-              value={adjustAmount}
-              onChange={(val) => setAdjustAmount(val)}
-              className="w-full text-2xl px-4 py-4 rounded-xl border-2 border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 dark:text-white font-black text-center focus:border-primary-500 outline-none transition-all font-sans"
-              placeholder="Rp 0"
-            />
-            <p className="text-center text-xs font-bold text-gray-500 mt-3">
-              New Balance will be:{' '}
-              <span className={isAdding ? 'text-green-500' : 'text-red-500'}>
-                {adjustingAccount ? formatCurrency(
-                  isAdding 
-                    ? adjustingAccount.balance + (parseInt(adjustAmount.replace(/\D/g, "")) || 0)
-                    : Math.max(0, adjustingAccount.balance - (parseInt(adjustAmount.replace(/\D/g, "")) || 0))
-                ) : 'Rp 0'}
-              </span>
-            </p>
-          </div>
-          
-          <button type="submit" className={`w-full py-4 text-white font-black rounded-xl text-lg ${isAdding ? 'bg-green-500 hover:bg-green-600' : 'bg-red-500 hover:bg-red-600'} transition-colors`}>
-            Confirm {isAdding ? 'Addition' : 'Withdrawal'}
+        {/* Mobile Sticky Action Bar */}
+        <MobileActionBar>
+          <button
+            type="button"
+            onClick={openAdd}
+            className="flex h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-primary-500 text-sm font-semibold text-white active:bg-primary-600"
+          >
+            <Plus className="h-5 w-5" />
+            Add account
           </button>
-        </form>
-      </Modal>
- 
-      {/* Sticky Mobile Button */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 p-4 bg-white/80 dark:bg-gray-900/80 backdrop-blur-lg border-t border-gray-100 dark:border-gray-800 z-40">
-        <button
-          onClick={() => {
-            setEditingAccountId(null);
-            setFormData({
-              name: "",
-              bank: "",
-              type: "savings",
-              purpose: "salary_savings",
-              balance: "",
-              targetAmount: "",
-              isSalaryAccount: false,
-            });
-            setIsModalOpen(true);
-          }}
-          className="btn w-full bg-primary-500 dark:bg-white text-white dark:text-primary-500 shadow-xl shadow-primary-500/20 py-4 font-black"
-        >
-          <Plus className="w-5 h-5" />
-          Add New Account
-        </button>
+        </MobileActionBar>
       </div>
+
+      <AccountDrawer
+        isOpen={isDrawerOpen}
+        onClose={() => {
+          setIsDrawerOpen(false);
+          setEditingAccount(null);
+        }}
+        editingAccount={liveDrawerAccount}
+        mode={drawerMode}
+        totalBalance={totalBalance}
+        onSave={handleSaveAccount}
+        onDelete={(account) => deleteAccount(account.id)}
+        onAdjust={(account) => startAdjust(account, true)}
+      />
+
+      <AdjustBalanceDrawer
+        account={adjustingAccount}
+        onClose={closeAdjust}
+        onConfirm={handleAdjustConfirm}
+      />
     </div>
   );
 };

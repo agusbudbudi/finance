@@ -71,7 +71,7 @@ export class ExcelExportService {
     
     const link = document.createElement("a");
     link.href = url;
-    link.download = `finance_export_${new Date().toISOString().split("T")[0]}.xlsx`;
+    link.download = `fidom_export_${new Date().toISOString().split("T")[0]}.xlsx`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

@@ -11,6 +11,10 @@ export interface SimpleTransaction {
   fromCC: boolean; // true = paid via credit card (expense only)
   creditCardName?: string; // which CC if fromCC is true
   createdAt: string;
+  /** Bank's own transaction ID when imported from an e-statement (used to skip duplicates). */
+  externalId?: string;
+  /** Where the record came from, e.g. "jago-statement". Absent = entered manually / Excel. */
+  importSource?: string;
 }
 
 export interface SimpleModeConfig {

@@ -12,11 +12,17 @@
   --color-primary-700: #1c3e99;
   --color-primary-800: #122a66;
   --color-primary-900: #091533;
+  --color-primary-950: #050b1c;
 
-  --radius-xl: 1rem;
-  --radius-2xl: 1.5rem;
-  --radius-3xl: 2rem;
-  --radius-4xl: 2.5rem;
+  /* Compact radius scale (smaller than Tailwind defaults) */
+  --radius-xs: 0.125rem;
+  --radius-sm: 0.1875rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
+  --radius-3xl: 0.75rem;
+  --radius-4xl: 1rem;
 }
 
 :root {
@@ -70,47 +76,6 @@ body {
   }
 }
 
-@layer components {
-  .card {
-    @apply rounded-xl border transition-all duration-300 bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800 shadow-lg shadow-black/2 overflow-hidden;
-  }
-
-  .glass-card {
-    @apply bg-white/80 dark:bg-gray-900/80 backdrop-blur-md rounded-xl border border-white/20 dark:border-white/5 shadow-lg ;
-  }
-
-  .btn {
-    @apply px-4 py-3 md:px-6 md:py-3 rounded-xl font-semibold transition-all duration-200 active:scale-95 flex items-center justify-center gap-2;
-  }
-
-  .btn-pill {
-    @apply px-4 py-1.5 rounded-full text-sm font-medium transition-all;
-  }
-
-  .btn-primary {
-    @apply bg-primary-500 hover:bg-primary-600 text-white shadow-lg  shadow-primary-500/20;
-  }
-
-  .btn-secondary {
-    @apply bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border border-gray-100 dark:border-gray-700;
-  }
-
-  .input {
-    @apply w-full px-3 py-2.5 md:px-4 md:py-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all;
-  }
-
-  .pill-nav {
-    @apply flex items-center bg-gray-100 dark:bg-gray-800 rounded-full p-1;
-  }
-
-  .pill-nav-item {
-    @apply px-4 py-2 rounded-full text-sm font-medium transition-all;
-  }
-
-  .pill-nav-item.active {
-    @apply bg-white dark:bg-gray-700 text-primary-500 dark:text-primary-400 shadow-sm;
-  }
-}
 
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
@@ -121,4 +86,77 @@ body {
 }
 ::-webkit-scrollbar-thumb {
   @apply bg-gray-200 dark:bg-gray-800 rounded-full hover:bg-gray-300 dark:hover:bg-gray-700;
+}
+
+/* ── Auth screen illustrations ─────────────────────────────
+   Base styles are the final state; animations only run "from",
+   so reduced-motion users still see the complete illustration. */
+@keyframes auth-enter {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+}
+/* 6s loops: build up, hold, reset */
+@keyframes auth-draw-loop {
+  0% { stroke-dashoffset: 1; opacity: 1; }
+  35%, 88% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes auth-area-loop {
+  0%, 25% { opacity: 0; }
+  45%, 88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes auth-dot-loop {
+  0%, 33% { opacity: 0; transform: scale(0.4); }
+  40%, 88% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@keyframes auth-ping {
+  from { transform: scale(1); opacity: 0.55; }
+  to { transform: scale(2.8); opacity: 0; }
+}
+@keyframes auth-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes auth-spin-rev {
+  to { transform: rotate(-360deg); }
+}
+@keyframes auth-ring-loop {
+  0%, 8% { stroke-dashoffset: 100; }
+  40%, 85% { stroke-dashoffset: 32; }
+  100% { stroke-dashoffset: 100; }
+}
+@keyframes auth-shackle {
+  0%, 70%, 100% { transform: translateY(0); }
+  80% { transform: translateY(-3px); }
+  90% { transform: translateY(0); }
+}
+@keyframes auth-blink {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+.auth-enter { animation: auth-enter 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.auth-draw-loop { stroke-dasharray: 1; stroke-dashoffset: 0; animation: auth-draw-loop 6s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+.auth-area-loop { animation: auth-area-loop 6s ease-out infinite; }
+.auth-dot-loop { animation: auth-dot-loop 6s ease-out infinite; transform-origin: 268px 12px; }
+.auth-ping { animation: auth-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite; transform-origin: center; transform-box: fill-box; }
+.auth-spin { animation: auth-spin 40s linear infinite; }
+.auth-spin-rev { animation: auth-spin-rev 28s linear infinite; }
+.auth-ring-loop { animation: auth-ring-loop 6s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+.auth-shackle { animation: auth-shackle 4s ease-in-out infinite; }
+.auth-blink { animation: auth-blink 1.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-illustration,
+  .auth-illustration * {
+    animation: none !important;
+  }
+}
+
+/* Hide scrollbars but keep scrolling (used by Modal body and horizontal filter rows) */
+@utility scrollbar-hide {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
