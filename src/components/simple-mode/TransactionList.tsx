@@ -14,6 +14,7 @@ import { EmptyState, emptySecondaryBtn } from "../common/EmptyState";
 import { SearchInput } from "../common/form";
 import { FilterBar } from "../common/layout";
 import { SegmentedControl } from "../common/SegmentedControl";
+import { isNotCounted } from "../../utils/simpleFlows";
 
 const PAGE_SIZE = 20;
 const rp = (n: number) => `Rp ${n.toLocaleString("id-ID")}`;
@@ -36,7 +37,6 @@ interface TransactionListProps {
 
 export const TransactionList = ({ type = "expense", month, onEditClick, onViewClick }: TransactionListProps) => {
   const isIncome = type === "income";
-  const switchingSub = isIncome ? "Switching In" : "Switching Out";
   const noun = isIncome ? "income" : "expense";
   const nounPlural = isIncome ? "income records" : "expenses";
   const { transactions, deleteTransaction, filters, setFilters, resetFilters, applyFilters } =
@@ -274,7 +274,7 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
                 {g.rows.map((tx) => {
                   // Income is stored with fromBank "Outside"; only the receiving bank matters.
                   const from = isIncome ? "" : tx.fromCC ? tx.creditCardName || "Credit card" : tx.fromBank;
-                  const isSwitching = tx.subCategory === switchingSub;
+                  const isSwitching = isNotCounted(tx);
                   return (
                     <li
                       key={tx.id}

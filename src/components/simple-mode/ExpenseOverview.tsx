@@ -10,9 +10,9 @@ import { MobileActionBar, PageHeader } from "../common/layout";
 import { plural } from "../../utils/plural";
 import { headerActionClass } from "../common/Button";
 import { StatusBadge } from "../common/StatusBadge";
+import { isNotCounted } from "../../utils/simpleFlows";
 
 const DAILY_LIMIT = 500000;
-const SWITCHING_OUT = "Switching Out";
 
 const rp = (n: number) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -43,19 +43,19 @@ export const ExpenseOverview = ({
     const todayTotal = todayTxs.reduce((s, t) => s + t.amount, 0);
 
     const monthTxs = transactions.filter((t) => t.date.startsWith(month) && isExpense(t) && applyFilters(t));
-    const switchingTxs = monthTxs.filter((t) => t.subCategory === SWITCHING_OUT);
+    const switchingTxs = monthTxs.filter((t) => isNotCounted(t));
     const switchingTotal = switchingTxs.reduce((s, t) => s + t.amount, 0);
     const gross = monthTxs.reduce((s, t) => s + t.amount, 0);
     const pure = gross - switchingTotal;
     const pureCount = monthTxs.length - switchingTxs.length;
     const ccTotal = monthTxs
-      .filter((t) => t.fromCC && t.subCategory !== SWITCHING_OUT)
+      .filter((t) => t.fromCC && !isNotCounted(t))
       .reduce((s, t) => s + t.amount, 0);
 
     // Category breakdown of pure spending
     const byCat = new Map<string, number>();
     monthTxs
-      .filter((t) => t.subCategory !== SWITCHING_OUT)
+      .filter((t) => !isNotCounted(t))
       .forEach((t) => byCat.set(t.category || "Other", (byCat.get(t.category || "Other") || 0) + t.amount));
     const sorted = [...byCat.entries()].sort((a, b) => b[1] - a[1]);
     const top = sorted.slice(0, 4).map(([name, amount]) => ({ name, amount, color: getCategoryColor(name, "expense") }));
@@ -225,7 +225,7 @@ export const ExpenseOverview = ({
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
           <span>
             <strong className="font-semibold text-gray-900 dark:text-white">{rp(stats.switchingTotal)}</strong> moved to
-            savings &amp; investments ({plural(stats.switchingCount, "transfer")}, "Switching Out") — not counted as spending.
+            savings, other accounts or loans ({plural(stats.switchingCount, "transfer")}, "Switching Out" &amp; Account Transfer) — not counted as spending.
           </span>
         </div>
       </section>

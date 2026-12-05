@@ -19,6 +19,7 @@ import { DetailList } from "../common/layout";
 import { errorClass, labelClass } from "../common/form";
 import { SegmentedControl } from "../common/SegmentedControl";
 import { buttonClass } from "../common/Button";
+import { isNotCounted, notCountedLabel } from "../../utils/simpleFlows";
 
 const expenseSchema = z.object({
   date: z.string().min(1, "Date is required"),
@@ -403,7 +404,7 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
   const details = initialData && (() => {
     const tx = initialData;
     const from = isIncome ? "" : tx.fromCC ? tx.creditCardName || "Credit card" : tx.fromBank;
-    const isSwitching = tx.subCategory === (isIncome ? "Switching In" : "Switching Out");
+    const isSwitching = isNotCounted(tx);
     const rows: [string, React.ReactNode][] = [
       ["Date", format(parseISO(tx.date), "EEEE, d MMMM yyyy")],
       ["Category", tx.category || "—"],
@@ -461,7 +462,7 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
           </p>
           {isSwitching && (
             <p className="mt-1 text-xs text-gray-500">
-              {isIncome ? "Switching In — not counted as income." : "Switching Out — not counted as spending."}
+              {notCountedLabel(tx)}
             </p>
           )}
         </div>

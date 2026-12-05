@@ -15,6 +15,7 @@ import { inputClass, labelClass } from "../components/common/form";
 import { buttonClass, headerActionClass } from "../components/common/Button";
 import { plural } from "../utils/plural";
 import { useUIStore } from "../stores/useUIStore";
+import { isNotCounted } from "../utils/simpleFlows";
 
 interface Config {
   categories: Record<string, string[]>;
@@ -59,13 +60,13 @@ export const SimpleBudgetPage = () => {
     [config, form.category],
   );
 
-  // Monthly pure income (exclude Switching In)
+  // Monthly pure income (excludes Switching In and loans)
   const monthlyPureIncome = useMemo(() => {
     const incomes = transactions.filter(
       (t) => t.type === "income" && t.date.startsWith(selectedMonth),
     );
     const switchingIn = incomes
-      .filter((t) => t.subCategory === "Switching In")
+      .filter((t) => isNotCounted(t))
       .reduce((s, t) => s + t.amount, 0);
     return incomes.reduce((s, t) => s + t.amount, 0) - switchingIn;
   }, [transactions, selectedMonth]);

@@ -21,6 +21,7 @@ import { SegmentedControl } from "../components/common/SegmentedControl";
 import { plural } from "../utils/plural";
 import { CreditCardArt, IncomeArt, SavingsArt, SpendingArt } from "../components/dashboard/HeroArt";
 import { useUIStore } from "../stores/useUIStore";
+import { isNotCounted } from "../utils/simpleFlows";
 
 type Tab = "overview" | "income" | "spending" | "cc";
 type Row = [string, number];
@@ -54,8 +55,8 @@ export const SimpleSummaryPage = () => {
     );
     const incomes = transactions.filter((t) => t.type === "income" && t.date.startsWith(selectedMonth));
 
-    const switchingOut = expenses.filter((t) => t.subCategory === "Switching Out");
-    const switchingIn = incomes.filter((t) => t.subCategory === "Switching In");
+    const switchingOut = expenses.filter((t) => isNotCounted(t));
+    const switchingIn = incomes.filter((t) => isNotCounted(t));
     const totalSwitchingOut = sumBy(switchingOut);
     const totalSwitchingIn = sumBy(switchingIn);
 
@@ -66,7 +67,7 @@ export const SimpleSummaryPage = () => {
 
     const cc = expenses.filter((t) => t.fromCC);
     const totalCCExpense = sumBy(cc);
-    const totalPureCCExpense = totalCCExpense - sumBy(cc.filter((t) => t.subCategory === "Switching Out"));
+    const totalPureCCExpense = totalCCExpense - sumBy(cc.filter((t) => isNotCounted(t)));
 
     const sub = (t: { category: string; subCategory: string }) => `${t.category} > ${t.subCategory}`;
     return {
@@ -88,6 +89,8 @@ export const SimpleSummaryPage = () => {
       expenseSubs: groupBy(expenses, sub),
       incomeCats: groupBy(incomes, (t) => t.category),
       incomeSubs: groupBy(incomes, sub),
+      pureIncomeSubs: groupBy(incomes.filter((t) => !isNotCounted(t)), sub),
+      pureExpenseSubs: groupBy(expenses.filter((t) => !isNotCounted(t)), sub),
       ccCats: groupBy(cc, (t) => t.category),
       ccSubs: groupBy(cc, sub),
     };
@@ -164,7 +167,7 @@ export const SimpleSummaryPage = () => {
           <div>
             <h2 className="text-sm font-semibold text-gray-900 dark:text-white">Reimbursement tracking</h2>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              Money you paid out for others or moved away ("Switching Out") vs money that came back ("Switching In").
+              Money you paid out for others, lent or moved away ("Switching Out", Account Transfer) vs money that came back ("Switching In", Loan).
               Neither is counted as income or spending.
             </p>
           </div>
@@ -197,15 +200,15 @@ export const SimpleSummaryPage = () => {
           <SummaryChart
             type="bar"
             title="Income distribution"
-            description="Pure income by source detail (reimbursements excluded)."
-            data={s.incomeSubs}
+            description="Pure income by source detail (reimbursements and loans excluded)."
+            data={s.pureIncomeSubs}
             palette={INCOME_COLORS}
           />
           <SummaryChart
             type="pie"
             title="Spending distribution"
-            description="Pure spending by sub category (transfers excluded)."
-            data={s.expenseSubs}
+            description="Pure spending by sub category (transfers and loans excluded)."
+            data={s.pureExpenseSubs}
             palette={SPENDING_COLORS}
           />
         </div>

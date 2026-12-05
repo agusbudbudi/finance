@@ -3,7 +3,7 @@ import { SimpleModeConfig, SimpleTransaction } from "../../types/simpleTransacti
 export interface CategoryGuess {
   category: string;
   subCategory: string;
-  reason: "history" | "merchant" | "notes" | "pocket";
+  reason: "history" | "merchant" | "notes" | "pocket" | "own-account";
 }
 
 interface Input {
@@ -12,7 +12,23 @@ interface Input {
   merchant: string;
   pocket?: string;
   time?: string; // HH:mm, helps pick lunch vs dinner
+  /** Account holder's name (profile). A transfer to/from this name is money moving between own accounts. */
+  ownName?: string;
 }
+
+/**
+ * True when the counterparty is the user themself: every word of the profile name (2+ letters)
+ * appears in the counterparty, e.g. "AGUS BUDIMAN" in "TRSF E-BANKING AGUS BUDIMAN".
+ * A single name under 5 letters, or the default "User", never matches.
+ */
+export const isOwnName = (counterparty: string, ownName?: string): boolean => {
+  if (!ownName) return false;
+  const words = normalise(ownName).split(" ").filter((w) => w.length >= 2);
+  // A lone short first name ("Agus") matches too many other people; need two words or a long single name.
+  if (words.length === 0 || words.join(" ") === "user" || (words.length === 1 && words[0].length < 5)) return false;
+  const text = ` ${normalise(counterparty)} `;
+  return words.every((w) => text.includes(` ${w} `));
+};
 
 // Keyword → [category, sub category]. Sub categories must exist in simple-mode-config.json.
 const MERCHANT_RULES: [RegExp, string, string][] = [
@@ -31,12 +47,16 @@ const MERCHANT_RULES: [RegExp, string, string][] = [
   [/pln|listrik/i, "Utilities", "Listrik"],
   [/indihome|biznet|first media|myrepublic|internet/i, "Utilities", "Internet"],
   [/pdam/i, "Utilities", "Air"],
-  [/telkomsel|indosat|xl axiata|smartfren|pulsa/i, "Utilities", "Telepon"],
+  [/telkomsel|indosat|xl axiata|smartfren|\bby\.u\b|\baxis\b|\btri\b|pulsa|kuota|paket data/i, "Utilities", "Pulsa & Kuota"],
   [/apotek|kimia farma|guardian|century/i, "Health", "Apotek"],
   [/indomaret|alfamart|alfamidi/i, "Groceries", "Supermarket"],
   [/superindo|hypermart|transmart|lotte|ranch market|hero\b/i, "Groceries", "Supermarket"],
   [/tokopedia|shopee|lazada|blibli|tiktok shop/i, "Shopping", "Lainnya"],
   [/traveloka|tiket\.com|agoda|airasia|garuda|lion air|citilink/i, "Travel", "Tiket"],
+  [/kitabisa|baznas|dompet dhuafa|rumah zakat|lazismu|nu care|benihbaik|\bzakat\b/i, "Donation", "Donasi"],
+  [/\bvape\b|vapor|liquid|\brokok\b|tobacco/i, "Lifestyle", "Rokok / Vape"],
+  [/toys|mainan|\blego\b|hobby|gundam/i, "Shopping", "Mainan & Hobi"],
+  [/\bkost?\b|kos-kosan|sewa kamar|mamikos|rukita|\bcove\b/i, "Housing", "Kos / Sewa"],
   [/biaya admin|admin fee|bank fee/i, "Admin Fee", "Bank Fee"],
   // BCA e-statements truncate merchant names and use their own fee wording.
   [/\bidm\b|indoma(ret)?\b/i, "Groceries", "Supermarket"],
@@ -49,6 +69,7 @@ const MERCHANT_RULES: [RegExp, string, string][] = [
 // Income keywords (statement credits).
 const INCOME_RULES: [RegExp, string, string][] = [
   [/cashback/i, "Other", "Cashback"],
+  [/pinjam|pelunasan|bayar hutang|bayar utang|cicilan hutang/i, "Loan", "Pengembalian Pinjaman"],
   [/refund|pengembalian/i, "Other", "Refund"],
   [/\bbunga\b|interest/i, "Investment", "Interest"],
   [/gaji|payroll|salary/i, "Salary", "Main Job"],
@@ -65,6 +86,14 @@ const NOTE_RULES: [RegExp, (time?: string) => [string, string]][] = [
   [/belanja bulanan|groceries|pasar/i, () => ["Groceries", "Bulanan"]],
   [/obat|dokter/i, () => ["Health", "Dokter"]],
   [/gym/i, () => ["Health", "Gym"]],
+  [/bayar hutang|bayar utang|cicil hutang|cicil utang/i, () => ["Account Transfer", "Bayar Hutang"]],
+  [/pinjam(in|kan)?\b|minjemin|ngutangin/i, () => ["Account Transfer", "Pinjamkan Uang"]],
+  [/\bkost?\b|bayar kos|sewa kamar/i, () => ["Housing", "Kos / Sewa"]],
+  [/\bzakat\b/i, () => ["Donation", "Zakat"]],
+  [/sedekah|infaq|infak|sodaqoh|sumbangan|donasi/i, () => ["Donation", "Sedekah / Infaq"]],
+  [/rokok|vape|liquid|\bpod\b/i, () => ["Lifestyle", "Rokok / Vape"]],
+  [/pulsa|kuota|paket data/i, () => ["Utilities", "Pulsa & Kuota"]],
+  [/mainan|toys?\b/i, () => ["Shopping", "Mainan & Hobi"]],
 ];
 
 // Jago pockets the user uses as envelopes → a sensible default category.
@@ -115,6 +144,10 @@ const historyIndex = (history: SimpleTransaction[]): HistoryEntry[] => {
  */
 export const suggestCategory = (input: Input, history: SimpleTransaction[], config: SimpleModeConfig | null): CategoryGuess | null => {
   const merchant = normalise(input.merchant);
+
+  // 0. Transfer to/from the user's own name: moving own money, not income or spending.
+  if (isOwnName(`${input.merchant} ${input.text}`, input.ownName) && valid(config, input.type, "Account Transfer", "Antar Rekening"))
+    return { category: "Account Transfer", subCategory: "Antar Rekening", reason: "own-account" };
 
   // 1. History: most recent transaction of the same type whose description contains this merchant.
   if (merchant.length >= 3) {
