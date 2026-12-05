@@ -4,10 +4,12 @@ import { TransactionList } from "../components/simple-mode/TransactionList";
 import { TransactionModal } from "../components/simple-mode/TransactionModal";
 import { StatementImportModal } from "../components/simple-mode/StatementImportModal";
 import { SimpleTransaction } from "../types/simpleTransaction";
+import { useUIStore } from "../stores/useUIStore";
 
 export const SimpleIncomePage = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
+  const selectedMonth = useUIStore((s) => s.simpleMonth);
+  const setSelectedMonth = useUIStore((s) => s.setSimpleMonth);
   const [editingTx, setEditingTx] = useState<SimpleTransaction | null>(null);
   const [drawerMode, setDrawerMode] = useState<"view" | "edit">("edit");
   const [isStatementOpen, setIsStatementOpen] = useState(false);

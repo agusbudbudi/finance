@@ -14,6 +14,7 @@ import { MobileActionBar, PageHeader } from "../components/common/layout";
 import { inputClass, labelClass } from "../components/common/form";
 import { buttonClass, headerActionClass } from "../components/common/Button";
 import { plural } from "../utils/plural";
+import { useUIStore } from "../stores/useUIStore";
 
 interface Config {
   categories: Record<string, string[]>;
@@ -28,9 +29,8 @@ const formatRupiah = (val: string) => {
 const parseRupiah = (val: string) => Number(val.replace(/\D/g, "")) || 0;
 
 export const SimpleBudgetPage = () => {
-  const [selectedMonth, setSelectedMonth] = useState(
-    new Date().toISOString().slice(0, 7),
-  );
+  const selectedMonth = useUIStore((s) => s.simpleMonth);
+  const setSelectedMonth = useUIStore((s) => s.setSimpleMonth);
   const [config, setConfig] = useState<Config | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<SimpleBudgetItem | null>(null);
