@@ -31,6 +31,30 @@ const HUES = {
 type Drawing = (h: Hue) => ReactNode;
 
 const D: Record<string, Drawing> = {
+  house: (h) => (
+    <>
+      <path d="M2.8 11.2 12 3.5l9.2 7.7" stroke={h.dark} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <path d="M5 10.5 12 4.8l7 5.7V19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" fill={h.main} />
+      <rect x="10" y="14" width="4" height="7" rx="1" fill={h.dark} />
+      <rect x="6.8" y="11.5" width="2.6" height="2.6" rx=".6" fill={h.light} />
+      <rect x="14.6" y="11.5" width="2.6" height="2.6" rx=".6" fill={h.light} />
+    </>
+  ),
+  shield: (h) => (
+    <>
+      <path d="M12 2.8 19.5 5.6v5.6c0 4.8-3.2 8.6-7.5 10-4.3-1.4-7.5-5.2-7.5-10V5.6z" fill={h.main} />
+      <path d="M12 2.8v18.4c4.3-1.4 7.5-5.2 7.5-10V5.6z" fill={h.dark} fillOpacity=".25" />
+      <path d="m8.6 12 2.4 2.4 4.6-4.8" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </>
+  ),
+  phone: (h) => (
+    <>
+      <rect x="6" y="2.5" width="12" height="19" rx="2.6" fill={h.main} />
+      <rect x="7.8" y="5" width="8.4" height="12.6" rx="1.2" fill={h.light} />
+      <path d="M10.8 9v5l4-2.5z" fill={h.dark} />
+      <rect x="10.5" y="18.8" width="3" height="1.2" rx=".6" fill="#fff" fillOpacity=".8" />
+    </>
+  ),
   bowl: (h) => (
     <>
       <path d="M14.5 2.5 19 9" stroke={h.dark} strokeWidth="1.6" strokeLinecap="round" />
@@ -208,6 +232,24 @@ const EXPENSE: Record<string, [keyof typeof D, keyof typeof HUES]> = {
   "Admin Fee": ["receipt", "slate"],
   "Account Transfer": ["transfer", "emerald"],
   Other: ["tag", "gray"],
+  // Recurring bill categories (src/pages/RecurringPage.tsx)
+  Subscription: ["phone", "indigo"],
+  Rent: ["house", "purple"],
+  Insurance: ["shield", "emerald"],
+  Loan: ["bills", "red"],
+  // Full-mode expense / allocation categories (src/types/expense.ts)
+  "Food & Drink": ["bowl", "orange"],
+  Investment: ["chart", "green"],
+  investment: ["chart", "green"],
+  family_support: ["people", "teal"],
+  daily_spending: ["bag", "pink"],
+  savings: ["bills", "emerald"],
+  emergency_fund: ["heart", "red"],
+  ovo_topup: ["card", "purple"],
+  credit_card_buffer: ["card", "indigo"],
+  deposito: ["bills", "green"],
+  lifestyle_buffer: ["clapper", "purple"],
+  other: ["tag", "gray"],
 };
 
 const INCOME: Record<string, [keyof typeof D, keyof typeof HUES]> = {

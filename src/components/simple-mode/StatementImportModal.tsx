@@ -11,6 +11,9 @@ import { JagoRow, JagoStatement, looksLikeJago, parseJagoStatement } from "../..
 import { suggestCategory } from "../../services/import/categorySuggest";
 import { CategoryIllustration, categoryOptions } from "./CategoryIllustration";
 import { BankLogo } from "../common/BankLogo";
+import { EmptyState } from "../common/EmptyState";
+import { StatusBadge } from "../common/StatusBadge";
+import { plural } from "../../utils/plural";
 
 interface Props {
   isOpen: boolean;
@@ -211,7 +214,7 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
           importedAt: new Date().toISOString(),
         });
       }
-      toast.success(`${count} transactions imported from Jago`, `Closing balance ${rp(statement.closingBalance)} saved for reconciliation.`);
+      toast.success(`${plural(count, "transaction")} imported from Jago`, `Closing balance ${rp(statement.closingBalance)} saved for reconciliation.`);
       reset();
       onClose();
     } catch (err) {
@@ -261,7 +264,7 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
               className="flex h-11 items-center gap-2 rounded-lg bg-primary-500 px-5 text-sm font-semibold text-white hover:bg-primary-600 disabled:opacity-40"
             >
               {step === "importing" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              Import {included.length} transactions
+              Import {plural(included.length, "transaction")}
             </button>
           </div>
         ) : undefined
@@ -397,7 +400,7 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
                 <p className="font-semibold">
                   {allImported
                     ? "This statement has already been imported"
-                    : `${exactCount} of ${drafts.length} transactions were already imported`}
+                    : `${exactCount} of ${plural(drafts.length, "transaction")} were already imported`}
                 </p>
                 <p className="mt-0.5 text-sky-800/80 dark:text-sky-200/80">
                   {allImported
@@ -423,9 +426,14 @@ export const StatementImportModal = ({ isOpen, onClose }: Props) => {
 
           {/* Rows */}
           {drafts.length === 0 ? (
-            <p className="rounded-lg border border-gray-100 p-8 text-center text-sm text-gray-500 dark:border-gray-800">
-              No spending or income found — only pocket movements.
-            </p>
+            <div className="rounded-lg border border-gray-100 dark:border-gray-800">
+              <EmptyState
+                size="sm"
+                illustration="search"
+                title="No spending or income found"
+                description="This statement only has movements between your own pockets."
+              />
+            </div>
           ) : (
             <ul className="divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-100 dark:divide-gray-800 dark:border-gray-800">
               {drafts.map((d) => (
@@ -511,12 +519,12 @@ const DraftRow = ({
           <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-white">
             <span className="truncate">{d.description}</span>
             {d.duplicate === "exact" && (
-              <Badge tone="sky">
+              <StatusBadge size="sm" tone="info">
                 <History className="h-3 w-3" />
                 Already imported
-              </Badge>
+              </StatusBadge>
             )}
-            {d.duplicate === "possible" && <Badge tone="amber">Possible duplicate</Badge>}
+            {d.duplicate === "possible" && <StatusBadge size="sm" tone="warning">Possible duplicate</StatusBadge>}
           </p>
           <p className="truncate text-xs text-gray-500">
             {format(parseISO(d.row.date), "EEE, d MMM")}
@@ -559,13 +567,4 @@ const DraftRow = ({
   );
 };
 
-const Badge = ({ tone, children }: { tone: "sky" | "amber"; children: React.ReactNode }) => (
-  <span
-    className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold ${
-      tone === "amber" ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300" : "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300"
-    }`}
-  >
-    {children}
-  </span>
-);
 

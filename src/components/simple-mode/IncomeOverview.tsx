@@ -5,6 +5,10 @@ import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStor
 import { MonthSelector } from "../common/MonthSelector";
 import { getCategoryColor } from "./CategoryIllustration";
 import { BankLogo } from "../common/BankLogo";
+import { EmptyState } from "../common/EmptyState";
+import { MobileActionBar, PageHeader } from "../common/layout";
+import { headerActionClass } from "../common/Button";
+import { StatusBadge } from "../common/StatusBadge";
 
 const SWITCHING_IN = "Switching In";
 const rp = (n: number) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
@@ -38,7 +42,7 @@ export const IncomeOverview = ({ month, onMonthChange, onAddClick, onImportClick
       const m = new Map<string, number>();
       pureTxs.forEach((t) => m.set(key(t), (m.get(key(t)) || 0) + t.amount));
       const sorted = [...m.entries()].sort((a, b) => b[1] - a[1]);
-      const top = sorted.slice(0, 4).map(([name, amount], i) => ({ name, amount, color: getCategoryColor(name, "income") }));
+      const top = sorted.slice(0, 4).map(([name, amount]) => ({ name, amount, color: getCategoryColor(name, "income") }));
       const rest = sorted.slice(4).reduce((s, [, a]) => s + a, 0);
       return rest > 0 ? [...top, { name: "Other", amount: rest, color: "#CBD5E1" }] : top;
     };
@@ -55,22 +59,23 @@ export const IncomeOverview = ({ month, onMonthChange, onAddClick, onImportClick
       categories: group((t) => t.category || "Other"),
       banks: group((t) => t.toBank || "Unknown"),
     };
+    // `filters` is listed on purpose: applyFilters reads it from the store, so changes must recompute.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transactions, applyFilters, filters, month, today]);
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">Income</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">Money coming in, day by day.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <MonthSelector value={month} onChange={onMonthChange} />
+      <PageHeader
+        title="Income"
+        description="Money coming in, day by day."
+        actions={
+          <>
+            <MonthSelector value={month} onChange={onMonthChange} />
           {onImportClick && (
             <button
               type="button"
               onClick={onImportClick}
-              className="hidden h-11 items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 md:flex dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800"
+              className={headerActionClass("secondary")}
             >
               <FileText className="h-4 w-4" />
               Import statement
@@ -79,13 +84,14 @@ export const IncomeOverview = ({ month, onMonthChange, onAddClick, onImportClick
           <button
             type="button"
             onClick={onAddClick}
-            className="hidden h-11 items-center gap-2 rounded-lg bg-primary-500 px-4 text-sm font-semibold text-white hover:bg-primary-600 md:flex"
+            className={headerActionClass()}
           >
             <Plus className="h-4 w-4" />
             Add income
           </button>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       <section
         aria-label={`${monthName} income summary`}
@@ -107,15 +113,7 @@ export const IncomeOverview = ({ month, onMonthChange, onAddClick, onImportClick
               Today <strong className="font-semibold text-gray-900 dark:text-white">{rp(stats.todayTotal)}</strong> ·{" "}
               {stats.todayCount} records
             </span>
-            <span
-              className={`rounded px-2 py-0.5 text-xs font-semibold ${
-                stats.todayTotal > 0
-                  ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-300"
-                  : "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400"
-              }`}
-            >
-              {stats.todayTotal > 0 ? "Active" : "No activity"}
-            </span>
+            <StatusBadge tone={stats.todayTotal > 0 ? "success" : "neutral"}>{stats.todayTotal > 0 ? "Active" : "No activity"}</StatusBadge>
           </div>
 
           {stats.banks.length > 0 && (
@@ -139,7 +137,7 @@ export const IncomeOverview = ({ month, onMonthChange, onAddClick, onImportClick
         <div className="flex flex-col gap-3">
           <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Where it came from</span>
           {stats.categories.length === 0 ? (
-            <p className="text-sm text-gray-400">No income recorded this month yet.</p>
+            <EmptyState size="sm" illustration="income" title="No income yet" description="Income you record this month shows up here." className="!py-2" />
           ) : (
             <>
               <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">
@@ -174,7 +172,7 @@ export const IncomeOverview = ({ month, onMonthChange, onAddClick, onImportClick
       </section>
 
       {/* Mobile action */}
-      <div className="fixed inset-x-0 bottom-0 z-50 flex gap-2 border-t border-gray-100 bg-white/90 p-4 backdrop-blur md:hidden dark:border-gray-900 dark:bg-gray-950/90">
+      <MobileActionBar>
         <button
           type="button"
           onClick={onAddClick}
@@ -194,7 +192,7 @@ export const IncomeOverview = ({ month, onMonthChange, onAddClick, onImportClick
             Import
           </button>
         )}
-      </div>
+      </MobileActionBar>
     </div>
   );
 };

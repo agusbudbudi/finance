@@ -13,6 +13,9 @@ import { Modal } from "../common/Modal";
 import { ExcelImportService, ImportResult, SheetPreview } from "../../services/import/excelImportService";
 import { ExcelTemplateService } from "../../services/export/excelTemplateService";
 import { FileText } from "lucide-react";
+import { buttonClass } from "../common/Button";
+import { StatusBadge } from "../common/StatusBadge";
+import { SegmentedControl } from "../common/SegmentedControl";
 
 interface ExcelImportModalProps {
   isOpen: boolean;
@@ -85,17 +88,17 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
   };
 
   const renderUpload = () => (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div 
         onClick={() => fileInputRef.current?.click()}
-        className="border-2 border-dashed border-gray-200 dark:border-gray-800 rounded-2xl p-10 flex flex-col items-center justify-center gap-4 hover:border-emerald-500/50 hover:bg-emerald-50/50 dark:hover:bg-emerald-500/5 transition-all cursor-pointer group"
+        className="group flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed border-gray-200 p-8 transition-colors hover:border-primary-300 hover:bg-primary-50/40 dark:border-gray-800 dark:hover:border-primary-800 dark:hover:bg-primary-900/10"
       >
-        <div className="w-16 h-16 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center text-emerald-500 group-hover:scale-110 transition-transform">
-          <Upload className="w-8 h-8" />
+        <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary-50 text-primary-500 dark:bg-primary-900/30">
+          <Upload className="h-6 w-6" />
         </div>
         <div className="text-center">
-          <p className="text-lg font-bold text-gray-900 dark:text-white">Click to upload Excel</p>
-          <p className="text-sm text-gray-500 font-medium mt-1">or drag and drop .xlsx file here</p>
+          <p className="text-sm font-semibold text-gray-900 dark:text-white">Click to upload Excel</p>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">.xlsx or .xls, using the template layout</p>
         </div>
         <input 
           type="file" 
@@ -109,24 +112,25 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
       <div className="flex flex-col gap-4">
         <button
           onClick={() => ExcelTemplateService.downloadTemplate()}
-          className="w-full py-4 bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border border-gray-100 dark:border-gray-700 rounded-xl font-bold flex items-center justify-center gap-2 transition-all active:scale-95 shadow-sm"
+          type="button"
+          className={buttonClass("secondary", "lg", "w-full")}
         >
           <FileText className="w-4 h-4 text-primary-500" />
           Download Excel Template
         </button>
 
-        <div className="bg-blue-50 dark:bg-blue-500/5 rounded-xl p-4 flex gap-3 border border-blue-100 dark:border-blue-900/30">
-          <Info className="w-5 h-5 text-blue-500 shrink-0 mt-0.5" />
-          <p className="text-sm text-blue-700 dark:text-blue-300 font-medium leading-relaxed">
+        <div className="flex gap-2.5 rounded-md bg-gray-50 px-3.5 py-3 dark:bg-gray-800/60">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary-500" />
+          <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-300">
             Make sure your Excel file follows the template structure for best results. Data with missing required fields will be skipped.
           </p>
         </div>
       </div>
 
       {error && (
-        <div className="bg-red-50 dark:bg-red-500/5 rounded-xl p-4 flex gap-3 border border-red-100 dark:border-red-900/30 text-red-600 dark:text-red-400">
-          <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
-          <p className="text-sm font-bold">{error}</p>
+        <div role="alert" className="flex gap-2.5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-rose-700 dark:border-rose-900/40 dark:bg-rose-950 dark:text-rose-400">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <p className="text-sm">{error}</p>
         </div>
       )}
     </div>
@@ -135,14 +139,14 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
   const renderProcessing = () => (
     <div className="py-12 flex flex-col items-center justify-center gap-6">
       <div className="relative">
-        <div className="w-16 h-16 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin"></div>
-        <FileSpreadsheet className="w-6 h-6 text-emerald-500 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
+        <div className="h-14 w-14 animate-spin rounded-full border-4 border-primary-500/20 border-t-primary-500"></div>
+        <FileSpreadsheet className="w-5 h-5 text-primary-500 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
       </div>
       <div className="text-center">
-        <p className="text-lg font-bold text-gray-900 dark:text-white">
-          {isSaving ? `Saving Records (${progressCount})...` : "Processing Data..."}
+        <p className="text-base font-semibold text-gray-900 dark:text-white">
+          {isSaving ? `Saving records (${progressCount})…` : "Processing data…"}
         </p>
-        <p className="text-sm text-gray-500 font-medium mt-1">
+        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
           {isSaving 
             ? "Writing data to secure cloud storage" 
             : "Validating and mapping your financial records"}
@@ -160,44 +164,30 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
       <div className="space-y-4 flex flex-col h-[60vh]">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white">Data Preview</h3>
-            <p className="text-sm text-gray-500">Review your parsed data before importing. Only VALID rows will be saved.</p>
+            <h3 className="text-base font-semibold text-gray-900 dark:text-white">Data preview</h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Review the parsed rows. Only valid rows are imported.</p>
           </div>
-          <div className="flex items-center gap-4 text-sm font-bold">
-            <div className="flex items-center gap-1.5 text-green-600 dark:text-green-400">
-              <CheckCircle2 className="w-4 h-4" /> Valid: {results?.totalSuccess || 0}
-            </div>
-            <div className="flex items-center gap-1.5 text-red-600 dark:text-red-400">
-              <AlertTriangle className="w-4 h-4" /> Invalid: {results?.totalFailed || 0}
-            </div>
+          <div className="flex items-center gap-2">
+            <StatusBadge tone="success" icon={<CheckCircle2 className="h-3.5 w-3.5" />}>Valid {results?.totalSuccess || 0}</StatusBadge>
+            <StatusBadge tone="danger" icon={<AlertTriangle className="h-3.5 w-3.5" />}>Invalid {results?.totalFailed || 0}</StatusBadge>
           </div>
         </div>
 
         {/* Tabs */}
-        <div className="flex overflow-x-auto pb-2 border-b border-gray-100 dark:border-gray-800 gap-2 shrink-0 hide-scrollbar">
-          {previews.map((sheet) => (
-            <button
-              key={sheet.sheetName}
-              onClick={() => setActiveTab(sheet.sheetName)}
-              className={`px-4 py-2 rounded-lg text-sm font-bold whitespace-nowrap transition-all ${
-                activeTab === sheet.sheetName
-                  ? "bg-primary-500 text-white"
-                  : "bg-gray-50 dark:bg-gray-900 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
-              }`}
-            >
-              {sheet.sheetName}
-              <span className="ml-2 px-2 py-0.5 rounded-full bg-white/20 text-xs">
-                {sheet.rows.length}
-              </span>
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          mode="tabs"
+          aria-label="Sheets"
+          className="shrink-0"
+          value={activeTab}
+          onChange={setActiveTab}
+          options={previews.map((sheet) => ({ value: sheet.sheetName, label: `${sheet.sheetName} (${sheet.rows.length})` }))}
+        />
 
         {/* Table Area */}
-        <div className="flex-1 overflow-auto rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 custom-scrollbar">
+        <div className="flex-1 overflow-auto rounded-lg border border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-900">
           {activeSheet && activeSheet.rows.length > 0 ? (
             <table className="w-full text-left text-sm whitespace-nowrap">
-              <thead className="sticky top-0 bg-gray-50 dark:bg-gray-950 text-gray-500 dark:text-gray-400 uppercase tracking-widest text-[10px] font-black z-10 shadow-sm">
+              <thead className="sticky top-0 z-10 bg-gray-50 text-xs font-medium text-gray-500 dark:bg-gray-950 dark:text-gray-400">
                 <tr>
                   <th className="px-4 py-3 border-b border-gray-100 dark:border-gray-800 w-24">Status</th>
                   {Object.keys(activeSheet.rows[0].originalData).map((key) => (
@@ -212,20 +202,16 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                   <tr key={idx} className={`hover:bg-gray-50 dark:hover:bg-white/5 transition-colors ${!row.isValid ? "bg-red-50/30 dark:bg-red-900/10" : ""}`}>
                     <td className="px-4 py-3">
                       {row.isValid ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-[10px] font-black tracking-widest">
-                          <CheckCircle2 className="w-3 h-3" /> VALID
-                        </span>
+                        <StatusBadge tone="success" icon={<CheckCircle2 className="h-3 w-3" />}>Valid</StatusBadge>
                       ) : (
                         <div className="flex flex-col gap-1">
-                          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 text-[10px] font-black tracking-widest w-fit">
-                            <AlertTriangle className="w-3 h-3" /> INVALID
-                          </span>
-                          {row.error && <span className="text-[10px] text-red-500 font-bold whitespace-normal max-w-[150px] leading-tight mt-1">{row.error}</span>}
+                          <StatusBadge tone="danger" icon={<AlertTriangle className="h-3 w-3" />} className="w-fit">Invalid</StatusBadge>
+                          {row.error && <span className="mt-1 max-w-[180px] whitespace-normal text-xs leading-tight text-rose-600 dark:text-rose-400">{row.error}</span>}
                         </div>
                       )}
                     </td>
                     {Object.keys(activeSheet.rows[0].originalData).map((key) => (
-                      <td key={key} className="px-4 py-3 text-gray-700 dark:text-gray-300 font-medium">
+                      <td key={key} className="px-4 py-3 text-gray-700 dark:text-gray-300">
                         {row.originalData[key] !== undefined && row.originalData[key] !== null 
                           ? String(row.originalData[key]) 
                           : <span className="text-gray-300 dark:text-gray-700">-</span>}
@@ -245,13 +231,13 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
         <div className="pt-4 flex gap-4 border-t border-gray-100 dark:border-gray-800 shrink-0">
           <button
             onClick={reset}
-            className="flex-1 btn btn-secondary py-3"
+            className={buttonClass("secondary", "lg", "flex-1")}
           >
             Cancel
           </button>
           <button
             onClick={handleConfirmImport}
-            className="flex-1 btn btn-primary py-3 shadow-xl flex items-center justify-center gap-2"
+            className={buttonClass("primary", "lg", "flex-1")}
             disabled={results?.totalSuccess === 0 || isSaving}
           >
             {isSaving ? (
@@ -282,34 +268,34 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
 
 
     return (
-      <div className="space-y-6">
-        <div className="flex items-center gap-4 p-4 bg-gray-50 dark:bg-white/5 rounded-2xl border border-gray-100 dark:border-white/10">
-          <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-            results.totalFailed === 0 ? "bg-green-100 text-green-600" : "bg-orange-100 text-orange-600"
+      <div className="space-y-5">
+        <div className="flex items-center gap-3 rounded-lg border border-gray-100 bg-gray-50/70 p-4 dark:border-gray-800 dark:bg-gray-800/40">
+          <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${
+            results.totalFailed === 0 ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30" : "bg-amber-50 text-amber-600 dark:bg-amber-900/30"
           }`}>
             {results.totalFailed === 0 ? <CheckCircle2 /> : <AlertTriangle />}
           </div>
           <div>
-            <p className="text-sm text-gray-500 font-bold uppercase tracking-wider">Import Status</p>
-            <p className="text-lg font-black text-gray-900 dark:text-white">
-              {results.totalSuccess} Imported, {results.totalFailed} Skipped
+            <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Import status</p>
+            <p className="text-base font-semibold text-gray-900 dark:text-white">
+              {results.totalSuccess} imported · {results.totalFailed} skipped
             </p>
           </div>
         </div>
 
-        <div className="grid gap-3">
+        <div className="divide-y divide-gray-100 rounded-lg border border-gray-100 dark:divide-gray-800 dark:border-gray-800">
           {sections.map((section) => (
-            <div key={section.label} className="flex items-center justify-between p-4 bg-white dark:bg-gray-950 rounded-xl border border-gray-100 dark:border-gray-800">
-              <span className="font-bold text-gray-700 dark:text-gray-300">{section.label}</span>
+            <div key={section.label} className="flex items-center justify-between px-4 py-3 text-sm">
+              <span className="text-gray-700 dark:text-gray-300">{section.label}</span>
               <div className="flex gap-4">
                 <div className="flex items-center gap-1.5">
-                  <div className="w-2 h-2 rounded-full bg-green-500"></div>
-                  <span className="text-sm font-bold text-gray-900 dark:text-white">{section.data.success}</span>
+                  <div className="h-2 w-2 rounded-full bg-emerald-500"></div>
+                  <span className="font-semibold text-gray-900 tabular-nums dark:text-white">{section.data.success}</span>
                 </div>
                 {section.data.failed > 0 && (
                   <div className="flex items-center gap-1.5">
-                    <div className="w-2 h-2 rounded-full bg-red-500"></div>
-                    <span className="text-sm font-bold text-gray-900 dark:text-white">{section.data.failed}</span>
+                    <div className="h-2 w-2 rounded-full bg-rose-500"></div>
+                    <span className="font-semibold text-gray-900 tabular-nums dark:text-white">{section.data.failed}</span>
                   </div>
                 )}
               </div>
@@ -322,9 +308,10 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
             onSuccess();
             onClose();
           }}
-          className="w-full py-4 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-bold flex items-center justify-center gap-2 transition-all active:scale-95 shadow-lg shadow-emerald-500/20"
+          type="button"
+          className={buttonClass("primary", "lg", "w-full")}
         >
-          Finish & Reload Page
+          Finish & reload
           <ChevronRight className="w-4 h-4" />
         </button>
       </div>

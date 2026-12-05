@@ -6,6 +6,7 @@ import { SimpleTransaction } from "../../types/simpleTransaction";
 import { format, isValid, parse } from "date-fns";
 import { Modal } from "../common/Modal";
 import { toast } from "../common/Toast";
+import { plural } from "../../utils/plural";
 
 interface BulkUploadModalProps {
   isOpen: boolean;
@@ -150,7 +151,7 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClos
         setProgressCount(saved.size);
       }
       toast.success(
-        `${saved.size} expenses imported`,
+        `${plural(saved.size, "expense")} imported`,
         skipped > 0 ? `${skipped} rows without a valid date were skipped.` : undefined,
       );
       setData([]);
@@ -214,7 +215,7 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClos
               ) : (
                 <>
                   <Upload className="h-4 w-4" />
-                  {data.length > 0 ? `Import ${data.length} expenses` : "Import"}
+                  {data.length > 0 ? `Import ${plural(data.length, "expense")}` : "Import"}
                 </>
               )}
             </button>
@@ -298,7 +299,7 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClos
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">{fileName}</p>
                 <p className="text-xs text-gray-500">
-                  {data.length} transactions · {rp(summary.total)}
+                  {plural(data.length, "transaction")} · {rp(summary.total)}
                   {summary.cc > 0 && ` · ${summary.cc} on credit card`}
                 </p>
               </div>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight, Edit2, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Edit2, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { endOfMonth, format, isToday, isYesterday, parseISO } from "date-fns";
 import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStore";
 import { useSimpleModeConfig } from "../../hooks/useSimpleModeConfig";
@@ -10,6 +10,10 @@ import { CategoryIllustration, categoryOptions } from "./CategoryIllustration";
 import { toast } from "../common/Toast";
 import { confirmDialog } from "../common/ConfirmDialog";
 import { BankLogo } from "../common/BankLogo";
+import { EmptyState, emptySecondaryBtn } from "../common/EmptyState";
+import { SearchInput } from "../common/form";
+import { FilterBar } from "../common/layout";
+import { SegmentedControl } from "../common/SegmentedControl";
 
 const PAGE_SIZE = 20;
 const rp = (n: number) => `Rp ${n.toLocaleString("id-ID")}`;
@@ -52,11 +56,6 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
 
 
   // Quick chips: the month's most used categories.
-  const chipCategories = useMemo(() => {
-    const counts = new Map<string, number>();
-    monthExpenses.forEach((t) => t.category && counts.set(t.category, (counts.get(t.category) || 0) + 1));
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c]) => c);
-  }, [monthExpenses]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -70,6 +69,8 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
             .some((v) => String(v).toLowerCase().includes(q)),
       )
       .sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || "").localeCompare(a.createdAt || ""));
+    // `filters` is listed on purpose: applyFilters reads it from the store, so changes must recompute.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monthExpenses, applyFilters, filters, search]);
 
   useEffect(() => setPage(1), [month, filters, search]);
@@ -95,20 +96,6 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
   const minDate = `${month}-01`;
   const maxDate = format(endOfMonth(parseISO(minDate)), "yyyy-MM-dd");
 
-  const chip = (label: string, active: boolean, onClick: () => void) => (
-    <button
-      key={label}
-      type="button"
-      onClick={onClick}
-      className={`h-9 shrink-0 rounded-full border px-3.5 text-sm font-medium transition-colors ${
-        active
-          ? "border-primary-500 bg-primary-500 text-white"
-          : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
-      }`}
-    >
-      {label}
-    </button>
-  );
 
   const clearAll = () => {
     resetFilters();
@@ -118,29 +105,38 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
   return (
     <div className="flex flex-col gap-3">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="flex h-10 min-w-[220px] flex-1 items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-gray-400 focus-within:border-primary-500 dark:border-gray-800 dark:bg-gray-900">
-          <Search className="h-4 w-4 shrink-0" />
-          <span className="sr-only">Search {nounPlural}</span>
-          <input
-            type="search"
+      <FilterBar
+        search={
+          <SearchInput
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={setSearch}
             placeholder={isIncome ? "Search description, source or bank" : "Search description, category or bank"}
-            className="w-full bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400 dark:text-white"
+            aria-label={`Search ${nounPlural}`}
           />
-        </label>
-        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0">
-          {chip("All", !filters.category && (isIncome || filters.fromCC === null), () =>
-            setFilters(isIncome ? { category: "" } : { category: "", fromCC: null }),
-          )}
-          {chipCategories.map((c) =>
-            chip(c, filters.category === c, () => setFilters({ category: filters.category === c ? "" : c })),
-          )}
-          {!isIncome &&
-            chip("Credit card", filters.fromCC === true, () =>
-              setFilters({ fromCC: filters.fromCC === true ? null : true }),
-            )}
+        }
+      >
+        {!isIncome && (
+          <SegmentedControl
+            aria-label="Payment method"
+            className="md:w-fit"
+            value={filters.fromCC === null ? "all" : filters.fromCC ? "cc" : "bank"}
+            onChange={(v) => setFilters({ fromCC: v === "all" ? null : v === "cc" })}
+            options={[
+              { value: "all", label: "All" },
+              { value: "bank", label: "Bank / cash" },
+              { value: "cc", label: "Credit card" },
+            ]}
+          />
+        )}
+        <div className="w-full sm:w-52">
+          <Select
+            aria-label="Category"
+            size="sm"
+            value={filters.category}
+            onChange={(v) => setFilters({ category: v })}
+            emptyOption="All categories"
+            options={config ? categoryOptions(Object.keys(isIncome ? config.incomeCategories : config.categories), type, 20) : []}
+          />
         </div>
         <button
           type="button"
@@ -164,11 +160,11 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
             Clear
           </button>
         )}
-      </div>
+      </FilterBar>
 
       {/* Advanced filters */}
       {isFilterOpen && (
-        <div className="grid grid-cols-1 gap-4 rounded-lg border border-gray-100 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4 dark:border-gray-800 dark:bg-gray-900">
+        <div className="grid grid-cols-1 gap-4 rounded-lg border border-gray-100 bg-white p-4 sm:grid-cols-2 lg:grid-cols-3 dark:border-gray-800 dark:bg-gray-900">
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <span className="text-xs font-medium text-gray-500">Date range</span>
             <div className="flex items-center gap-2">
@@ -220,62 +216,30 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
               />
             )}
           </div>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-gray-500">Category</span>
-            <Select
-              size="sm"
-              aria-label="Category"
-              value={filters.category}
-              onChange={(v) => setFilters({ category: v })}
-              emptyOption="All categories"
-              options={config ? categoryOptions(Object.keys(isIncome ? config.incomeCategories : config.categories), type, 20) : []}
-            />
-          </div>
-          {!isIncome && (
-          <div className="flex flex-col gap-1.5 sm:col-span-2 lg:col-span-4">
-            <span className="text-xs font-medium text-gray-500">Payment method</span>
-            <div className="flex gap-2">
-              {[
-                { label: "Any", value: null },
-                { label: "Credit card", value: true },
-                { label: "Bank / cash", value: false },
-              ].map((o) => (
-                <button
-                  key={o.label}
-                  type="button"
-                  onClick={() => setFilters({ fromCC: o.value })}
-                  className={`h-9 rounded-lg border px-3 text-sm font-medium ${
-                    filters.fromCC === o.value
-                      ? "border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
-                      : "border-gray-200 text-gray-600 dark:border-gray-800 dark:text-gray-300"
-                  }`}
-                >
-                  {o.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          )}
+          
+          
         </div>
       )}
 
       {/* List */}
       {filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-lg border border-gray-100 bg-white p-12 text-center dark:border-gray-800 dark:bg-gray-900">
-          <Search className="mb-3 h-8 w-8 text-gray-300" />
-          <h3 className="font-semibold text-gray-900 dark:text-white">
-            {hasAnyFilter ? "No matches found" : `No ${nounPlural} this month`}
-          </h3>
-          <p className="mt-1 max-w-xs text-sm text-gray-500">
-            {hasAnyFilter
-              ? "Try changing the search or filters."
-              : `Tap “${isIncome ? "Add income" : "Add expense"}” to record your first one.`}
-          </p>
-          {hasAnyFilter && (
-            <button type="button" onClick={clearAll} className="mt-4 text-sm font-semibold text-primary-500 hover:text-primary-600">
-              Clear all filters
-            </button>
-          )}
+        <div className="rounded-lg border border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-900">
+          <EmptyState
+            illustration={hasAnyFilter ? "search" : isIncome ? "income" : "transactions"}
+            title={hasAnyFilter ? "No matches found" : `No ${nounPlural} this month`}
+            description={
+              hasAnyFilter
+                ? "Try changing the search or filters."
+                : `Tap “${isIncome ? "Add income" : "Add expense"}” to record your first one.`
+            }
+            action={
+              hasAnyFilter ? (
+                <button type="button" onClick={clearAll} className={emptySecondaryBtn}>
+                  Clear all filters
+                </button>
+              ) : undefined
+            }
+          />
         </div>
       ) : (
         <section

@@ -15,6 +15,10 @@ import {
 } from "recharts";
 import { useSimpleTransactionStore } from "../stores/useSimpleTransactionStore";
 import { MonthSelector } from "../components/common/MonthSelector";
+import { EmptyState } from "../components/common/EmptyState";
+import { PageHeader } from "../components/common/layout";
+import { SegmentedControl } from "../components/common/SegmentedControl";
+import { plural } from "../utils/plural";
 
 type Tab = "overview" | "income" | "spending" | "cc";
 type Row = [string, number];
@@ -84,6 +88,8 @@ export const SimpleSummaryPage = () => {
       ccCats: groupBy(cc, (t) => t.category),
       ccSubs: groupBy(cc, sub),
     };
+    // `filters` is listed on purpose: applyFilters reads it from the store, so changes must recompute.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transactions, selectedMonth, applyFilters, filters]);
 
   const savingRate = s.totalPureIncome > 0 ? (s.leftOver / s.totalPureIncome) * 100 : null;
@@ -98,13 +104,15 @@ export const SimpleSummaryPage = () => {
   return (
     <div className="flex w-full flex-col gap-5 pb-20">
       {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">Summary</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">Financial overview for {monthName}.</p>
-        </div>
-        <MonthSelector value={selectedMonth} onChange={setSelectedMonth} />
-      </header>
+      <PageHeader
+        title="Summary"
+        description={<>Financial overview for {monthName}.</>}
+        actions={
+          <>
+            <MonthSelector value={selectedMonth} onChange={setSelectedMonth} />
+          </>
+        }
+      />
 
       {/* Key numbers */}
       <section
@@ -115,7 +123,7 @@ export const SimpleSummaryPage = () => {
           label={`Income in ${monthName}`}
           value={rp(s.totalPureIncome)}
           valueClass="text-emerald-600 dark:text-emerald-400"
-          lines={[`Gross ${rp(s.totalIncome)}`, `${s.incomes.length} entries · incl. ${s.switchingIn.length} reimbursements`]}
+          lines={[`Gross ${rp(s.totalIncome)}`, `${plural(s.incomes.length, "entry", "entries")} · incl. ${plural(s.switchingIn.length, "reimbursement")}`]}
         />
         <Stat
           label={`Spending in ${monthName}`}
@@ -157,9 +165,9 @@ export const SimpleSummaryPage = () => {
           </div>
         </div>
         <div className="flex flex-col items-stretch gap-3 md:flex-row md:items-center">
-          <FlowBox label="Switching out" value={rp(s.totalSwitchingOut)} sub={`${s.switchingOut.length} items paid`} />
+          <FlowBox label="Switching out" value={rp(s.totalSwitchingOut)} sub={`${plural(s.switchingOut.length, "item")} paid`} />
           <ArrowRight className="hidden h-4 w-4 shrink-0 text-gray-300 md:block" aria-hidden="true" />
-          <FlowBox label="Switching in" value={rp(s.totalSwitchingIn)} sub={`${s.switchingIn.length} items reimbursed`} />
+          <FlowBox label="Switching in" value={rp(s.totalSwitchingIn)} sub={`${plural(s.switchingIn.length, "item")} reimbursed`} />
           <span className="hidden text-gray-300 md:block" aria-hidden="true">=</span>
           <FlowBox
             label="Net balance"
@@ -171,24 +179,13 @@ export const SimpleSummaryPage = () => {
       </section>
 
       {/* Tabs */}
-      <div role="tablist" aria-label="Summary views" className="flex w-full gap-1 overflow-x-auto rounded-lg bg-gray-100 p-1 sm:w-fit dark:bg-gray-800">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === t.id}
-            onClick={() => setActiveTab(t.id)}
-            className={`h-9 shrink-0 rounded-md px-4 text-sm font-semibold transition-colors ${
-              activeTab === t.id
-                ? "bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white"
-                : "text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        mode="tabs"
+        aria-label="Summary views"
+        value={activeTab}
+        onChange={setActiveTab}
+        options={tabs.map((t) => ({ value: t.id, label: t.label }))}
+      />
 
       {activeTab === "overview" && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -403,7 +400,7 @@ const SummaryChart = ({
       {description && <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{description}</p>}
 
       {chartData.length === 0 ? (
-        <p className="py-16 text-center text-sm text-gray-400">No data for this period.</p>
+        <EmptyState illustration="chart" title="No data for this period" description="Try another month or clear the filters." />
       ) : (
         <>
           <div className="relative mt-4 h-[280px] w-full">

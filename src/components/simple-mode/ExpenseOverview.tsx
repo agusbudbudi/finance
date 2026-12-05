@@ -5,6 +5,11 @@ import { MonthSelector } from "../common/MonthSelector";
 import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStore";
 import { useSimpleBudgetStore } from "../../stores/useSimpleBudgetStore";
 import { getCategoryColor } from "./CategoryIllustration";
+import { EmptyState } from "../common/EmptyState";
+import { MobileActionBar, PageHeader } from "../common/layout";
+import { plural } from "../../utils/plural";
+import { headerActionClass } from "../common/Button";
+import { StatusBadge } from "../common/StatusBadge";
 
 const DAILY_LIMIT = 500000;
 const SWITCHING_OUT = "Switching Out";
@@ -53,7 +58,7 @@ export const ExpenseOverview = ({
       .filter((t) => t.subCategory !== SWITCHING_OUT)
       .forEach((t) => byCat.set(t.category || "Other", (byCat.get(t.category || "Other") || 0) + t.amount));
     const sorted = [...byCat.entries()].sort((a, b) => b[1] - a[1]);
-    const top = sorted.slice(0, 4).map(([name, amount], i) => ({ name, amount, color: getCategoryColor(name, "expense") }));
+    const top = sorted.slice(0, 4).map(([name, amount]) => ({ name, amount, color: getCategoryColor(name, "expense") }));
     const rest = sorted.slice(4).reduce((s, [, a]) => s + a, 0);
     const categories = rest > 0 ? [...top, { name: "Other", amount: rest, color: "#CBD5E1" }] : top;
 
@@ -88,6 +93,8 @@ export const ExpenseOverview = ({
       budgetTotal,
       budgetSpent,
     };
+    // `filters` is listed on purpose: applyFilters reads it from the store, so changes must recompute.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transactions, budgets, applyFilters, filters, month, today]);
 
   const budgetPct = stats.budgetTotal > 0 ? Math.min((stats.budgetSpent / stats.budgetTotal) * 100, 100) : 0;
@@ -98,17 +105,16 @@ export const ExpenseOverview = ({
   return (
     <div className="flex flex-col gap-5">
       {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">Expenses</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">Everything you spent, day by day.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <MonthSelector value={month} onChange={onMonthChange} />
+      <PageHeader
+        title="Spending"
+        description="Everything you spent, day by day."
+        actions={
+          <>
+            <MonthSelector value={month} onChange={onMonthChange} />
           <button
             type="button"
             onClick={onBulkUploadClick}
-            className="hidden h-11 items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 md:flex dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800"
+            className={headerActionClass("secondary")}
           >
             <FileSpreadsheet className="h-4 w-4" />
             Import
@@ -116,13 +122,14 @@ export const ExpenseOverview = ({
           <button
             type="button"
             onClick={onAddClick}
-            className="hidden h-11 items-center gap-2 rounded-lg bg-primary-500 px-4 text-sm font-semibold text-white hover:bg-primary-600 md:flex"
+            className={headerActionClass()}
           >
             <Plus className="h-4 w-4" />
             Add expense
           </button>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       {/* Summary card */}
       <section
@@ -136,7 +143,7 @@ export const ExpenseOverview = ({
               {rp(stats.pure)}
             </span>
             <span className="text-sm text-gray-500 dark:text-gray-400">
-              {stats.pureCount} transactions · {rp(stats.dailyAvg)}/day avg · Gross {rp(stats.gross)}
+              {plural(stats.pureCount, "transaction")} · {rp(stats.dailyAvg)}/day avg · Gross {rp(stats.gross)}
             </span>
           </div>
 
@@ -145,19 +152,9 @@ export const ExpenseOverview = ({
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-sm">
               <span className="text-gray-500 dark:text-gray-400">
                 Today <strong className="font-semibold text-gray-900 dark:text-white">{rp(stats.todayTotal)}</strong>
-                {" "}· {stats.todayCount} transactions
+                {" "}· {plural(stats.todayCount, "transaction")}
               </span>
-              <span
-                className={`rounded px-2 py-0.5 text-xs font-semibold ${
-                  stats.todayTotal === 0
-                    ? "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400"
-                    : highToday
-                      ? "bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-300"
-                      : "bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-300"
-                }`}
-              >
-                {stats.todayTotal === 0 ? "No activity" : highToday ? "High spending today" : "Normal pacing"}
-              </span>
+              <StatusBadge tone={stats.todayTotal === 0 ? "neutral" : highToday ? "danger" : "success"}>{stats.todayTotal === 0 ? "No activity" : highToday ? "High spending today" : "Normal pacing"}</StatusBadge>
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
               <div
@@ -193,7 +190,7 @@ export const ExpenseOverview = ({
         <div className="flex flex-col gap-3">
           <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Where it went</span>
           {stats.categories.length === 0 ? (
-            <p className="text-sm text-gray-400">No spending recorded this month yet.</p>
+            <EmptyState size="sm" illustration="transactions" title="No spending yet" description="Expenses you add this month show up here." className="!py-2" />
           ) : (
             <>
               <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">
@@ -228,13 +225,13 @@ export const ExpenseOverview = ({
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
           <span>
             <strong className="font-semibold text-gray-900 dark:text-white">{rp(stats.switchingTotal)}</strong> moved to
-            savings &amp; investments ({stats.switchingCount} transfers, "Switching Out") — not counted as spending.
+            savings &amp; investments ({plural(stats.switchingCount, "transfer")}, "Switching Out") — not counted as spending.
           </span>
         </div>
       </section>
 
       {/* Mobile actions */}
-      <div className="fixed inset-x-0 bottom-0 z-50 flex gap-2 border-t border-gray-100 bg-white/90 p-4 backdrop-blur md:hidden dark:border-gray-900 dark:bg-gray-950/90">
+      <MobileActionBar>
         <button
           type="button"
           onClick={onAddClick}
@@ -252,7 +249,7 @@ export const ExpenseOverview = ({
           <FileSpreadsheet className="h-5 w-5" />
           Import
         </button>
-      </div>
+      </MobileActionBar>
     </div>
   );
 };

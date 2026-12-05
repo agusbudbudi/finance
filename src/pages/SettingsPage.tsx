@@ -24,6 +24,7 @@ import { ProfileModal } from "../components/layout/ProfileModal";
 import { useUIStore } from "../stores/useUIStore";
 import { useProfileStore } from "../stores/useProfileStore";
 import { useAuthStore } from "../stores/useAuthStore";
+import { buttonClass } from "../components/common/Button";
 
 const RESET_WORD = "RESET";
 
@@ -54,7 +55,7 @@ export const SettingsPage = () => {
 
   const handleToggleMode = () => {
     toggleSimpleMode();
-    navigate(isSimpleMode ? "/dashboard" : "/simple");
+    navigate(isSimpleMode ? "/home" : "/simple/spending");
   };
 
   const handleExportJson = () => {
@@ -394,7 +395,7 @@ const PrimaryButton = ({ children, onClick, disabled }: { children: ReactNode; o
     type="button"
     onClick={onClick}
     disabled={disabled}
-    className="flex h-10 items-center gap-2 rounded-lg bg-primary-500 px-4 text-sm font-semibold text-white hover:bg-primary-600 disabled:opacity-50"
+    className={buttonClass("primary", "md")}
   >
     {children}
   </button>

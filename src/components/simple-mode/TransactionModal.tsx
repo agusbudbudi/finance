@@ -1,7 +1,7 @@
-import { Controller, useForm } from "react-hook-form";
+import { Controller, type Resolver, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { ArrowRight, Edit2, Trash2, X } from "lucide-react";
+import { ArrowRight, Edit2, Trash2 } from "lucide-react";
 import { CategoryIllustration, categoryOptions } from "./CategoryIllustration";
 import { Select } from "../common/Select";
 import { DatePicker } from "../common/DatePicker";
@@ -10,10 +10,15 @@ import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStor
 import { format, parseISO } from "date-fns";
 import { useEffect, useState } from "react";
 import { Modal } from "../common/Modal";
+import { Drawer } from "../common/Drawer";
 import { SimpleTransaction } from "../../types/simpleTransaction";
 import { toast } from "../common/Toast";
 import { confirmDialog } from "../common/ConfirmDialog";
 import { BankLogo } from "../common/BankLogo";
+import { DetailList } from "../common/layout";
+import { errorClass, labelClass } from "../common/form";
+import { SegmentedControl } from "../common/SegmentedControl";
+import { buttonClass } from "../common/Button";
 
 const expenseSchema = z.object({
   date: z.string().min(1, "Date is required"),
@@ -73,7 +78,8 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
     reset,
     formState: { errors },
   } = useForm<FormData>({
-    resolver: zodResolver(schema),
+    // The schema switches between expense and income; both validate into the merged FormData shape.
+    resolver: zodResolver(schema) as unknown as Resolver<FormData>,
     defaultValues: {
       date: format(new Date(), "yyyy-MM-dd"),
       fromCC: false,
@@ -175,14 +181,6 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
     onClose();
   };
 
-  // Close drawer with Escape
-  useEffect(() => {
-    if (!asDrawer || !isOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [asDrawer, isOpen, onClose]);
-
   const title = isViewing
     ? isIncome ? "Income details" : "Expense details"
     : initialData
@@ -208,16 +206,7 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
   };
   const submitLabel = initialData ? "Save changes" : isIncome ? "Save income" : "Save expense";
 
-  const labelClass = "mb-1.5 block text-xs font-medium text-gray-500 dark:text-gray-400";
-  const errorClass = "mt-1 text-xs text-rose-500";
   const sourceError = errors.fromBank || errors.creditCardName;
-
-  const segment = (active: boolean) =>
-    `h-10 flex-1 rounded-md text-sm font-semibold transition-colors ${
-      active
-        ? "bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white"
-        : "text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
-    }`;
 
   const form = (
     <form id="transaction-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
@@ -226,14 +215,25 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
         <label htmlFor="tx-amount" className={labelClass}>Amount</label>
         <div className="flex h-14 items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 focus-within:border-primary-500 dark:border-gray-800 dark:bg-gray-900">
           <span className="text-lg font-semibold text-gray-400">Rp</span>
-          <input
-            id="tx-amount"
-            type="number"
-            inputMode="numeric"
-            autoFocus={isOpen}
-            {...register("amount", { valueAsNumber: true })}
-            className="w-full bg-transparent text-2xl font-bold text-gray-900 outline-none dark:text-white"
-            placeholder="0"
+          {/* Shown as Rupiah (1.250.000) while typing; stored as a plain number. */}
+          <Controller
+            control={control}
+            name="amount"
+            render={({ field }) => (
+              <input
+                id="tx-amount"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                autoFocus={isOpen}
+                ref={field.ref}
+                onBlur={field.onBlur}
+                value={field.value ? Number(field.value).toLocaleString("id-ID") : ""}
+                onChange={(e) => field.onChange(Number(e.target.value.replace(/\D/g, "")) || 0)}
+                className="w-full bg-transparent text-2xl font-bold text-gray-900 outline-none dark:text-white"
+                placeholder="0"
+              />
+            )}
           />
         </div>
         {errors.amount && <p className={errorClass}>{errors.amount.message}</p>}
@@ -255,14 +255,15 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
       {!isIncome && (
         <div>
           <span className={labelClass}>Paid with</span>
-          <div role="group" aria-label="Paid with" className="flex gap-1 rounded-lg bg-gray-100 p-1 dark:bg-gray-800">
-            <button type="button" aria-pressed={!fromCC} onClick={() => setValue("fromCC", false)} className={segment(!fromCC)}>
-              Bank / wallet
-            </button>
-            <button type="button" aria-pressed={!!fromCC} onClick={() => setValue("fromCC", true)} className={segment(!!fromCC)}>
-              Credit card
-            </button>
-          </div>
+          <SegmentedControl
+            aria-label="Paid with"
+            value={fromCC ? "cc" : "bank"}
+            onChange={(v) => setValue("fromCC", v === "cc")}
+            options={[
+              { value: "bank", label: "Bank / wallet" },
+              { value: "cc", label: "Credit card" },
+            ]}
+          />
           <div className="mt-2">
             <Controller
               key={fromCC ? "cc" : "bank"}
@@ -385,14 +386,14 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
       <button
         type="button"
         onClick={handleCancel}
-        className="h-11 flex-1 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-800 dark:text-gray-200 dark:hover:bg-gray-800"
+        className={buttonClass("secondary", "lg", "flex-1")}
       >
         {cameFromView ? "Back" : "Cancel"}
       </button>
       <button
         type="submit"
         form="transaction-form"
-        className="h-11 flex-[2] rounded-lg bg-primary-500 text-sm font-semibold text-white hover:bg-primary-600"
+        className={buttonClass("primary", "lg", "flex-[2]")}
       >
         {submitLabel}
       </button>
@@ -464,14 +465,7 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
             </p>
           )}
         </div>
-        <dl className="divide-y divide-gray-100 rounded-lg border border-gray-100 dark:divide-gray-800 dark:border-gray-800">
-          {rows.map(([k, v]) => (
-            <div key={k} className="flex gap-4 px-4 py-3 text-sm">
-              <dt className="w-28 shrink-0 text-gray-500 dark:text-gray-400">{k}</dt>
-              <dd className="min-w-0 flex-1 break-words text-gray-900 dark:text-white">{v}</dd>
-            </div>
-          ))}
-        </dl>
+        <DetailList rows={rows} />
       </div>
     );
   })();
@@ -496,14 +490,14 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
           }
         }}
         aria-label="Delete"
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-gray-800 dark:hover:bg-rose-900/20"
+        className={buttonClass("danger-icon", "lg", "shrink-0")}
       >
         <Trash2 className="h-4 w-4" />
       </button>
       <button
         type="button"
         onClick={() => setIsViewing(false)}
-        className="flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-primary-500 text-sm font-semibold text-white hover:bg-primary-600"
+        className={buttonClass("primary", "lg", "flex-1")}
       >
         <Edit2 className="h-4 w-4" />
         Edit {isIncome ? "income" : "expense"}
@@ -520,39 +514,18 @@ export const TransactionModal = ({ isOpen, onClose, type, initialData, asDrawer 
   }
 
   return (
-    <>
-      {/* Mobile backdrop */}
-      {isOpen && (
-        <div className="fixed inset-0 z-[60] bg-black/40 md:hidden" onClick={onClose} aria-hidden="true" />
-      )}
-      <aside
-        aria-label={title}
-        aria-hidden={!isOpen}
-        inert={!isOpen}
-        className={`fixed inset-y-0 right-0 z-[70] w-full max-w-md transition-all duration-300 ease-out md:sticky md:top-0 md:z-auto md:max-w-none md:shrink-0 md:self-start md:translate-x-0 md:overflow-hidden ${
-          isOpen ? "translate-x-0 md:ml-5 md:w-[400px] md:opacity-100" : "translate-x-full md:ml-0 md:w-0 md:opacity-0"
-        }`}
-      >
-        <div className="flex h-full w-full flex-col bg-white md:h-[calc(100dvh-6rem)] md:w-[400px] md:rounded-lg md:border md:border-gray-100 dark:bg-gray-900 md:dark:border-gray-800">
-          <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4 dark:border-gray-800">
-            <h2 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h2>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-800 dark:hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="flex-1 overflow-y-auto px-5 py-5">{isOpen && (isViewing ? details : form)}</div>
-          <div className="border-t border-gray-100 px-5 py-4 dark:border-gray-800">
-            {/* Distinct keys: otherwise React reuses the "Edit" <button> as the submit button,
-                its type flips to "submit" mid-click and the browser submits the form. */}
-            {isViewing ? <div key="view">{viewActions}</div> : <div key="edit">{actions}</div>}
-          </div>
-        </div>
-      </aside>
-    </>
+    <Drawer
+      isOpen={isOpen}
+      onClose={onClose}
+      title={title}
+      closeOnEscape
+      footer={
+        // Distinct keys: otherwise React reuses the "Edit" <button> as the submit button,
+        // its type flips to "submit" mid-click and the browser submits the form.
+        isViewing ? <div key="view">{viewActions}</div> : <div key="edit">{actions}</div>
+      }
+    >
+      {isViewing ? details : form}
+    </Drawer>
   );
 };
