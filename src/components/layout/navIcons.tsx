@@ -183,13 +183,8 @@ export const TargetIcon = make((p, s, _f, d) => (
  * Drawn for solid (primary) buttons, the page is filled with currentColor and the
  * arrow is knocked out with `knockoutClassName` (defaults to the primary button colour).
  */
-export const StatementUploadIcon = ({
-  className = "",
-  knockoutClassName = "stroke-primary-600",
-}: {
-  className?: string;
-  knockoutClassName?: string;
-}) => (
+/** Duotone (light page, brand-blue details). Colours are fixed, so it only suits light and dark surfaces alike. */
+export const StatementUploadIcon = ({ className = "" }: { className?: string }) => (
   <svg
     viewBox="0 0 24 24"
     aria-hidden="true"
@@ -198,18 +193,24 @@ export const StatementUploadIcon = ({
     className={`shrink-0 ${className}`}
   >
     {/* page */}
-    <path fill="currentColor" d="M7 2.5h7.2l5.3 5.3V19a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 19V5A2.5 2.5 0 0 1 7 2.5z" />
+    <path
+      className="fill-primary-200 dark:fill-primary-800"
+      d="M7 2.5h7.2l5.3 5.3V19a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 19V5A2.5 2.5 0 0 1 7 2.5z"
+    />
     {/* folded corner */}
     <path
-      fill="currentColor"
-      fillOpacity={0.45}
-      className={knockoutClassName}
+      className="fill-primary-400 stroke-primary-500 dark:fill-primary-600 dark:stroke-primary-400"
       strokeWidth={1.2}
-      d="M14.2 2.5v3.3a2 2 0 0 0 2 2h3.3"
+      d="M14.2 2.5v3.3a2 2 0 0 0 2 2h3.3z"
     />
     {/* upload arrow */}
-    <path fill="none" className={knockoutClassName} strokeWidth={1.9} d="M12 18v-6.5M9.25 14.25 12 11.5l2.75 2.75" />
+    <path
+      fill="none"
+      className="stroke-primary-600 dark:stroke-primary-300"
+      strokeWidth={1.9}
+      d="M12 18v-6.5M9.25 14.25 12 11.5l2.75 2.75"
+    />
     {/* statement lines */}
-    <path fill="none" className={knockoutClassName} strokeWidth={1.5} strokeOpacity={0.55} d="M7.75 7h3.5" />
+    <path fill="none" className="stroke-primary-500 dark:stroke-primary-400" strokeWidth={1.5} strokeOpacity={0.6} d="M7.75 7h3.5" />
   </svg>
 );
