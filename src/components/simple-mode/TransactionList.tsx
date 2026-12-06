@@ -6,6 +6,7 @@ import { useSimpleTransactionStore } from "../../stores/useSimpleTransactionStor
 import { useSimpleModeConfig } from "../../hooks/useSimpleModeConfig";
 import { SimpleTransaction } from "../../types/simpleTransaction";
 import { Select } from "../common/Select";
+import { Popover } from "../common/Popover";
 import { DatePicker } from "../common/DatePicker";
 import { CategoryIllustration, categoryOptions } from "./CategoryIllustration";
 import { toast } from "../common/Toast";
@@ -18,6 +19,12 @@ import { SegmentedControl } from "../common/SegmentedControl";
 import { isNotCounted } from "../../utils/simpleFlows";
 import { LoadMore, useLoadMore } from "../common/LoadMore";
 import { RowActions } from "../common/RowActions";
+import { useAccountsStore } from "../../stores/useAccountsStore";
+import { resolveAccount } from "../../utils/accountBalance";
+
+/** Id prefix of a read-only "transfer in" row mirrored from an expense into another own account. */
+const MIRROR = "transfer-in:";
+const isMirror = (t: SimpleTransaction) => t.id.startsWith(MIRROR);
 
 const rp = (n: number) => `Rp ${n.toLocaleString("id-ID")}`;
 
@@ -48,6 +55,7 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
   const urlQuery = searchParams.get("q") ?? "";
   const [search, setSearch] = useState(urlQuery);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const filterBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (urlQuery) setSearch(urlQuery);
@@ -65,10 +73,31 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
   const hasStoreFilters = Object.values(filters).some((v) => v !== "" && v !== null);
   const hasAnyFilter = hasStoreFilters || search.trim() !== "";
 
-  const monthExpenses = useMemo(
-    () => transactions.filter((t) => (t.type || "expense") === type && t.date.startsWith(month)),
-    [transactions, month, type],
-  );
+  const accounts = useAccountsStore((s) => s.accounts);
+
+  // Income also lists money moved in from another own account. That move is one expense record
+  // (fromBank → toBank) with no income record of its own, so without this the receiving bank's
+  // list is short of what its statement shows. These rows are read-only and never counted.
+  const monthExpenses = useMemo(() => {
+    const own = transactions.filter((t) => (t.type || "expense") === type && t.date.startsWith(month));
+    if (!isIncome) return own;
+    const transfersIn: SimpleTransaction[] = transactions
+      .filter(
+        (t) =>
+          (t.type || "expense") === "expense" &&
+          !t.fromCC &&
+          !!t.toBank &&
+          t.date.startsWith(month) &&
+          !!resolveAccount(accounts, t.toBank),
+      )
+      .map((t) => ({
+        ...t,
+        id: `${MIRROR}${t.id}`,
+        type: "income",
+        description: `Transfer in from ${t.fromBank || "another account"}`,
+      }));
+    return [...own, ...transfersIn];
+  }, [transactions, month, type, isIncome, accounts]);
 
 
   // Quick chips: the month's most used categories.
@@ -111,7 +140,7 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
     const dayTotals = new Map<string, number>();
     // Day subtotal = what counts (rows marked "Not counted" stay listed but aren't added).
     filtered.forEach((t) => {
-      if (!isNotCounted(t)) dayTotals.set(t.date, (dayTotals.get(t.date) || 0) + t.amount);
+      if (!isNotCounted(t) && !isMirror(t)) dayTotals.set(t.date, (dayTotals.get(t.date) || 0) + t.amount);
     });
     const out: { date: string; total: number; rows: SimpleTransaction[] }[] = [];
     pageItems.forEach((t) => {
@@ -124,6 +153,8 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
 
   const minDate = `${month}-01`;
   const maxDate = format(endOfMonth(parseISO(minDate)), "yyyy-MM-dd");
+  // Empty range = whole month, so the tray shows the month bounds; only a narrower range counts as a filter.
+  const customRange = (!!filters.startDate && filters.startDate !== minDate) || (!!filters.endDate && filters.endDate !== maxDate);
 
 
   const clearAll = () => {
@@ -173,7 +204,32 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
             options={config ? categoryOptions(Object.keys(isIncome ? config.incomeCategories : config.categories), type, 20) : []}
           />
         </div>
+        <div className="w-full sm:w-52">
+          {isIncome ? (
+            <Select
+              size="sm"
+              aria-label="Deposited to"
+              value={filters.toSource}
+              onChange={(v) => setFilters({ toSource: v })}
+              emptyOption="All banks"
+              options={(config?.banks ?? []).map((b) => ({ value: b, label: b, icon: <BankLogo name={b} size={18} /> }))}
+            />
+          ) : (
+            <Select
+              size="sm"
+              aria-label="Paid from"
+              value={filters.fromSource}
+              onChange={(v) => setFilters({ fromSource: v })}
+              emptyOption="All sources"
+              options={[
+                ...(config?.banks ?? []).map((b) => ({ value: b, label: b, icon: <BankLogo name={b} size={18} /> })),
+                ...(config?.creditCards ?? []).map((c) => ({ value: c, label: `${c} (credit card)`, icon: <BankLogo name={c} size={18} /> })),
+              ]}
+            />
+          )}
+        </div>
         <button
+          ref={filterBtnRef}
           type="button"
           onClick={() => setIsFilterOpen((o) => !o)}
           aria-expanded={isFilterOpen}
@@ -183,7 +239,7 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
         >
           <SlidersHorizontal className="h-4 w-4" />
           More filters
-          {hasStoreFilters && <span className="h-1.5 w-1.5 rounded-full bg-primary-500" />}
+          {customRange && <span className="h-1.5 w-1.5 rounded-full bg-primary-500" />}
         </button>
         {hasAnyFilter && (
           <button
@@ -197,64 +253,59 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
         )}
       </FilterBar>
 
-      {/* Advanced filters */}
-      {isFilterOpen && (
-        <div className="grid grid-cols-1 gap-4 rounded-lg border border-gray-100 bg-white p-4 sm:grid-cols-2 lg:grid-cols-3 dark:border-gray-800 dark:bg-gray-900">
-          <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <span className="text-xs font-medium text-gray-500">Date range</span>
-            <div className="flex items-center gap-2">
-              <DatePicker
-                size="sm"
-                aria-label="Start date"
-                placeholder="From"
-                clearable
-                min={minDate}
-                max={filters.endDate || maxDate}
-                value={filters.startDate}
-                onChange={(v) => setFilters({ startDate: v })}
-              />
-              <span className="text-gray-300">–</span>
-              <DatePicker
-                size="sm"
-                aria-label="End date"
-                placeholder="To"
-                clearable
-                min={filters.startDate || minDate}
-                max={maxDate}
-                value={filters.endDate}
-                onChange={(v) => setFilters({ endDate: v })}
-              />
-            </div>
+      {/* More filters tray */}
+      <Popover
+        anchorRef={filterBtnRef}
+        open={isFilterOpen}
+        onClose={() => setIsFilterOpen(false)}
+        matchWidth={false}
+        keepOpenForNested
+        estimatedHeight={180}
+      >
+        <div className="flex w-[min(26rem,calc(100vw-1rem))] flex-col gap-3 p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-semibold text-gray-900 dark:text-white">More filters</span>
+            <button
+              type="button"
+              onClick={() => setIsFilterOpen(false)}
+              aria-label="Close filters"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-800 dark:hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
           <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-gray-500">{isIncome ? "Deposited to" : "Paid from (bank / card)"}</span>
-            {isIncome ? (
-              <Select
-                size="sm"
-                aria-label="Deposited to"
-                value={filters.toSource}
-                onChange={(v) => setFilters({ toSource: v })}
-                emptyOption="All banks"
-                options={(config?.banks ?? []).map((b) => ({ value: b, label: b, icon: <BankLogo name={b} size={18} /> }))}
-              />
-            ) : (
-              <Select
-                size="sm"
-                aria-label="Paid from"
-                value={filters.fromSource}
-                onChange={(v) => setFilters({ fromSource: v })}
-                emptyOption="All sources"
-                options={[
-                  ...(config?.banks ?? []).map((b) => ({ value: b, label: b, icon: <BankLogo name={b} size={18} /> })),
-                  ...(config?.creditCards ?? []).map((c) => ({ value: c, label: `${c} (credit card)`, icon: <BankLogo name={c} size={18} /> })),
-                ]}
-              />
-            )}
+            <span className="text-xs font-medium text-gray-500">Date range</span>
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <DatePicker
+                  size="sm"
+                  aria-label="Start date"
+                  placeholder="From"
+                  clearable={customRange}
+                  min={minDate}
+                  max={filters.endDate || maxDate}
+                  value={filters.startDate || minDate}
+                  onChange={(v) => setFilters({ startDate: v })}
+                />
+              </div>
+              <span className="text-gray-300">–</span>
+              <div className="min-w-0 flex-1">
+                <DatePicker
+                  size="sm"
+                  aria-label="End date"
+                  placeholder="To"
+                  clearable={customRange}
+                  min={filters.startDate || minDate}
+                  max={maxDate}
+                  value={filters.endDate || maxDate}
+                  onChange={(v) => setFilters({ endDate: v })}
+                />
+              </div>
+            </div>
           </div>
-          
-          
         </div>
-      )}
+      </Popover>
 
       {/* List */}
       {filtered.length === 0 ? (
@@ -293,8 +344,9 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
               <ul>
                 {g.rows.map((tx) => {
                   // Income is stored with fromBank "Outside"; only the receiving bank matters.
-                  const from = isIncome ? "" : tx.fromCC ? tx.creditCardName || "Credit card" : tx.fromBank;
-                  const isSwitching = isNotCounted(tx);
+                  const mirror = isMirror(tx);
+                  const from = isIncome && !mirror ? "" : tx.fromCC ? tx.creditCardName || "Credit card" : tx.fromBank;
+                  const isSwitching = mirror || isNotCounted(tx);
                   return (
                     <li
                       key={tx.id}
@@ -302,9 +354,11 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
                     >
                       <button
                         type="button"
+                        disabled={mirror}
+                        title={mirror ? `Recorded as a transfer out of ${tx.fromBank}. Open it in Spending to edit.` : undefined}
                         onClick={() => (onViewClick ?? onEditClick)(tx)}
                         aria-label={`View ${tx.description || tx.subCategory || tx.category}`}
-                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-3 text-left outline-none focus-visible:bg-primary-50/60 md:gap-4 md:px-5 dark:focus-visible:bg-primary-900/20"
+                        className="flex min-w-0 flex-1 cursor-pointer items-center disabled:cursor-default gap-3 px-4 py-3 text-left outline-none focus-visible:bg-primary-50/60 md:gap-4 md:px-5 dark:focus-visible:bg-primary-900/20"
                       >
                       <CategoryIllustration category={tx.category} type={type} size={38} />
                       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -327,8 +381,8 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
                           )}
                           {tx.toBank && (
                             <>
-                              {isIncome ? <span aria-hidden="true">·</span> : <ArrowRight className="h-3 w-3" aria-label="to" />}
-                              {isIncome && <span>to</span>}
+                              {isIncome && !mirror ? <span aria-hidden="true">·</span> : <ArrowRight className="h-3 w-3" aria-label="to" />}
+                              {isIncome && !mirror && <span>to</span>}
                               <span className="inline-flex items-center gap-1">
                                 <BankLogo name={tx.toBank} size={14} />
                                 <span className="text-emerald-600 dark:text-emerald-400">{tx.toBank}</span>
@@ -344,7 +398,7 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
                       )}
                       {isSwitching && (
                         <span className="hidden rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-500 sm:inline dark:bg-gray-800 dark:text-gray-400">
-                          Not counted
+                          {mirror ? "Transfer in" : "Not counted"}
                         </span>
                       )}
                       <span
@@ -360,6 +414,10 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
                         {rp(tx.amount)}
                       </span>
                       </button>
+                      {mirror ? (
+                        // Keeps the amount column aligned with rows that have actions.
+                        <span className="w-14 shrink-0" aria-hidden="true" />
+                      ) : (
                       <RowActions
                         onEdit={() => onEditClick(tx)}
                         editLabel={`Edit ${noun}`}
@@ -378,6 +436,7 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
                         }}
                         deleteLabel={`Delete ${noun}`}
                       />
+                      )}
                     </li>
                   );
                 })}
