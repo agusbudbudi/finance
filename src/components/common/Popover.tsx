@@ -12,6 +12,8 @@ interface PopoverProps {
   /** Horizontal alignment to the anchor: "start" = left edges, "end" = right edges (menus at the right of the screen). */
   align?: "start" | "end";
   className?: string;
+  /** Clicks inside popovers opened from within this one (e.g. date pickers in a tray) do not close it. */
+  keepOpenForNested?: boolean;
 }
 
 /**
@@ -28,6 +30,7 @@ export const Popover = ({
   estimatedHeight = 280,
   align = "start",
   className = "",
+  keepOpenForNested = false,
 }: PopoverProps) => {
   const panelRef = useRef<HTMLDivElement>(null);
   // Start fixed + hidden so the first measurement uses the panel's own (shrink-to-fit)
@@ -66,6 +69,8 @@ export const Popover = ({
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
       if (panelRef.current?.contains(t) || anchorRef.current?.contains(t)) return;
+      // A popover opened from inside this one (e.g. a date picker in a filter tray) is not an outside click.
+      if (keepOpenForNested && t instanceof Element && t.closest("[data-popover]")) return;
       onClose();
     };
     const onKey = (e: KeyboardEvent) => {
@@ -81,12 +86,13 @@ export const Popover = ({
       document.removeEventListener("mousedown", onDown);
       window.removeEventListener("keydown", onKey, true);
     };
-  }, [open, onClose, anchorRef]);
+  }, [open, onClose, anchorRef, keepOpenForNested]);
 
   if (!open) return null;
   return createPortal(
     <div
       ref={panelRef}
+      data-popover
       style={style}
       className={`rounded-lg border border-gray-200 bg-white shadow-lg shadow-black/5 dark:border-gray-800 dark:bg-gray-900 ${className}`}
     >
