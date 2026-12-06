@@ -291,10 +291,30 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
     let count = 0;
     let added = 0;
     let updated = 0;
+    let skipped = 0;
     const savedIds = new Map<string, string>();
     let current: string | null = null;
     setRowStatus(Object.fromEntries(included.map((d) => [d.key, "queued" as const])));
     const mark = (key: string, status: RowImportStatus) => setRowStatus((s) => ({ ...s, [key]: status }));
+
+    /** True when the new fields are identical to the existing record — no DB write needed. */
+    const sameAsExisting = (t: SimpleTransaction, f: {
+      type: string; date: string; fromBank?: string | null; toBank?: string | null;
+      amount: number; category: string; subCategory: string; description?: string | null;
+      fromCC?: boolean; externalId?: string | null; importSource?: string | null;
+    }) =>
+      t.type === f.type &&
+      t.date === f.date &&
+      (t.fromBank ?? "") === (f.fromBank ?? "") &&
+      (t.toBank ?? "") === (f.toBank ?? "") &&
+      t.amount === f.amount &&
+      t.category === f.category &&
+      t.subCategory === f.subCategory &&
+      (t.description ?? "") === (f.description ?? "") &&
+      (t.fromCC ?? false) === (f.fromCC ?? false) &&
+      (t.externalId ?? "") === (f.externalId ?? "") &&
+      (t.importSource ?? "") === (f.importSource ?? "");
+
     try {
       for (const d of included) {
         current = d.key;
@@ -327,9 +347,14 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
         };
 
         if (existing) {
-          await updateTransaction(existing.id, fields);
+          if (sameAsExisting(existing, fields)) {
+            // Identical to what's already stored — skip the DB write.
+            skipped++;
+          } else {
+            await updateTransaction(existing.id, fields);
+            updated++;
+          }
           savedIds.set(d.key, existing.id);
-          updated++;
         } else {
           const id = crypto.randomUUID();
           await addTransaction({
@@ -385,10 +410,14 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
       }
       const actionSummary =
         added > 0 && updated > 0
-          ? `${added} imported, ${updated} updated from ${statement.bank}`
+          ? `${added} imported, ${updated} updated${skipped > 0 ? `, ${skipped} unchanged` : ""} from ${statement.bank}`
           : updated > 0
-            ? `${plural(updated, "transaction")} updated from ${statement.bank}`
-            : `${plural(added, "transaction")} imported from ${statement.bank}`;
+            ? `${plural(updated, "transaction")} updated${skipped > 0 ? `, ${skipped} unchanged` : ""} from ${statement.bank}`
+            : added > 0
+              ? `${plural(added, "transaction")} imported from ${statement.bank}`
+              : skipped > 0
+                ? `Semua sudah ada (${skipped} transaksi), tidak ada yang berubah`
+                : "";
       toast.success(actionSummary, `Closing balance ${rp(statement.closingBalance)} saved for reconciliation.`);
       reset();
       onClose();
