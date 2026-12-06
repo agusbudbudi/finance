@@ -6,6 +6,10 @@ import { plural } from "../../utils/plural";
 
 interface OverTimePositionCardProps {
   totalBalance: number;
+  /** Liquid assets now minus last month end, over accounts known in both; null without history. */
+  liquidChange: number | null;
+  liquidChangePct: number | null;
+  liquidLastMonth: number;
   knownAccountsCount: number;
   totalAccountsCount: number;
   totalCardDebt: number;
@@ -37,6 +41,9 @@ const shortIDR = (n: number) => {
 
 export const OverTimePositionCard = ({
   totalBalance,
+  liquidChange,
+  liquidChangePct,
+  liquidLastMonth,
   knownAccountsCount,
   totalAccountsCount,
   totalCardDebt,
@@ -169,21 +176,34 @@ export const OverTimePositionCard = ({
         aria-label="Over time key metrics"
         className="grid grid-cols-1 divide-y divide-gray-100 rounded-lg border border-gray-100 bg-white sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x dark:divide-gray-800 dark:border-gray-800 dark:bg-gray-900"
       >
+        {/* Change this month: the headline above is the level, this is the movement */}
         <Link
           to="/simple/accounts"
           className="flex flex-col gap-1 p-5 text-left transition-colors hover:bg-gray-50/80 dark:hover:bg-gray-800/40"
         >
-          <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
-            Total liquid assets
-          </span>
-          <span className="text-2xl font-bold tracking-tight text-gray-900 tabular-nums dark:text-white">
-            {formatCurrency(Math.round(totalBalance))}
+          <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Change this month</span>
+          <span
+            className={`text-2xl font-bold tracking-tight tabular-nums ${
+              liquidChange === null
+                ? "text-gray-400"
+                : liquidChange < 0
+                  ? "text-rose-600 dark:text-rose-400"
+                  : "text-emerald-600 dark:text-emerald-400"
+            }`}
+          >
+            {liquidChange === null
+              ? "-"
+              : `${liquidChange < 0 ? "− " : "+"}${formatCurrency(Math.abs(Math.round(liquidChange)))}`}
           </span>
           <span className="text-xs text-gray-500 dark:text-gray-400">
-            {knownAccountsCount} of {totalAccountsCount} anchored
+            {liquidChange === null
+              ? "Needs last month's balance"
+              : `Liquid assets vs ${shortIDR(liquidLastMonth)} last month end`}
           </span>
           <span className="text-xs text-gray-500 dark:text-gray-400">
-            Net {netWorth < 0 ? "− " : ""}{shortIDR(Math.abs(netWorth))} after CC
+            {liquidChangePct !== null
+              ? `${liquidChangePct >= 0 ? "+" : ""}${liquidChangePct.toFixed(1)}% month to date`
+              : "Month to date"}
           </span>
         </Link>
 
