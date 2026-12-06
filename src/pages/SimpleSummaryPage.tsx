@@ -28,7 +28,7 @@ import { plural } from "../utils/plural";
 import { CreditCardArt, IncomeArt, SavingsArt, SpendingArt } from "../components/dashboard/HeroArt";
 import { useUIStore } from "../stores/useUIStore";
 import { isNotCounted } from "../utils/simpleFlows";
-import { accountMonth, currentBalance } from "../utils/accountBalance";
+import { accountMonth, currentBalance, resolveAccount } from "../utils/accountBalance";
 import { spentAcrossBudgets } from "../utils/simpleBudget";
 import { summarizeSimpleInvestments } from "../utils/simpleInvestment";
 import { formatCurrency } from "../utils/formatters";
@@ -65,6 +65,9 @@ import type { SimpleTransaction } from "../types/simpleTransaction";
 type Scope = "monthly" | "overtime";
 type Tab = "overview" | "income" | "spending" | "cc" | "reimbursements";
 type Row = [string, number];
+
+/** Id prefix of a receiving leg mirrored from an own-account transfer expense. */
+const MIRROR = "transfer-in:";
 
 const rp = (n: number) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
 const short = (n: number) =>
@@ -113,14 +116,44 @@ export const SimpleSummaryPage = () => {
     const incomes = transactions.filter((t) => t.type === "income" && t.date.startsWith(selectedMonth));
 
     const switchingOut = expenses.filter((t) => isNotCounted(t));
-    const switchingIn = incomes.filter((t) => isNotCounted(t));
+    const realSwitchingIn = incomes.filter((t) => isNotCounted(t));
+    // A move between own accounts can be one expense record (fromBank to toBank) with no income record.
+    // Mirror it as the receiving leg so it pairs up, unless the other side already recorded it.
+    // Each real income record covers at most one transfer, and may sit in the neighbouring month.
+    const day = (d: string) => parseISO(d).getTime();
+    const coverers = transactions.filter(
+      (i) => i.type === "income" && isNotCounted(i) && !!resolveAccount(accounts, i.toBank),
+    );
+    const used = new Set<string>();
+    const mirroredIn: SimpleTransaction[] = switchingOut
+      .filter((t) => {
+        if (t.fromCC || !t.toBank) return false;
+        const dest = resolveAccount(accounts, t.toBank);
+        if (!dest) return false;
+        const cover = coverers.find(
+          (i) =>
+            !used.has(i.id) &&
+            i.amount === t.amount &&
+            resolveAccount(accounts, i.toBank)?.id === dest.id &&
+            Math.abs(day(i.date) - day(t.date)) <= 86_400_000,
+        );
+        if (cover) used.add(cover.id);
+        return !cover;
+      })
+      .map((t) => ({
+        ...t,
+        id: `${MIRROR}${t.id}`,
+        type: "income",
+        description: `Transfer in from ${t.fromBank || "another account"}`,
+      }));
+    const switchingIn = [...realSwitchingIn, ...mirroredIn];
     const totalSwitchingOut = sumBy(switchingOut);
     const totalSwitchingIn = sumBy(switchingIn);
 
     const totalExpense = sumBy(expenses);
     const totalPureExpense = totalExpense - totalSwitchingOut;
     const totalIncome = sumBy(incomes);
-    const totalPureIncome = totalIncome - totalSwitchingIn;
+    const totalPureIncome = totalIncome - sumBy(realSwitchingIn);
 
     const cc = expenses.filter((t) => t.fromCC);
     const totalCCExpense = sumBy(cc);
@@ -132,6 +165,7 @@ export const SimpleSummaryPage = () => {
       incomes,
       switchingOut,
       switchingIn,
+      realSwitchingInCount: realSwitchingIn.length,
       totalSwitchingOut,
       totalSwitchingIn,
       netSwitching: totalSwitchingOut - totalSwitchingIn,
@@ -151,7 +185,7 @@ export const SimpleSummaryPage = () => {
       ccCats: groupBy(cc, (t) => t.category),
       ccSubs: groupBy(cc, sub),
     };
-  }, [transactions, selectedMonth]);
+  }, [transactions, selectedMonth, accounts]);
 
   const savingRate = s.totalPureIncome > 0 ? (s.leftOver / s.totalPureIncome) * 100 : null;
 
@@ -491,7 +525,7 @@ export const SimpleSummaryPage = () => {
           art={<IncomeArt size={44} />}
           value={rp(s.totalPureIncome)}
           valueClass="text-emerald-600 dark:text-emerald-400"
-          lines={[`Gross ${rp(s.totalIncome)}`, `${plural(s.incomes.length, "entry", "entries")} · incl. ${plural(s.switchingIn.length, "reimbursement")}`]}
+          lines={[`Gross ${rp(s.totalIncome)}`, `${plural(s.incomes.length, "entry", "entries")} · incl. ${plural(s.realSwitchingInCount, "reimbursement")}`]}
         />
         <Stat
           label={`Spending in ${monthName}`}
@@ -692,7 +726,8 @@ export const SimpleSummaryPage = () => {
             setOpenDay(null);
             setAccountDrawer(null);
             setBillDrawer(null);
-            setTxDrawer(tx);
+            // A mirrored receiving leg opens the expense record it comes from.
+            setTxDrawer(tx.id.startsWith(MIRROR) ? (transactions.find((t) => t.id === tx.id.slice(MIRROR.length)) ?? null) : tx);
           }}
         />
       )}

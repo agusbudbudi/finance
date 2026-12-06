@@ -47,12 +47,12 @@ export const DetailList = ({
 );
 
 /**
- * Standard list toolbar: filters on the left (segmented control, selects, "Clear"),
- * search on the right at a fixed width. On mobile the search comes first, full width.
+ * Standard list toolbar: search first (left, fixed width), then the filters
+ * (segmented control, selects, "Clear"). On mobile the search is full width on top.
  */
 export const FilterBar = ({ search, children }: { search?: ReactNode; children?: ReactNode }) => (
-  <div className="flex flex-col-reverse gap-2 md:flex-row md:items-center md:justify-between">
-    <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>
+  <div className="flex flex-col gap-2 md:flex-row md:items-center">
     {search && <div className="w-full md:w-64 md:shrink-0">{search}</div>}
+    <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>
   </div>
 );
