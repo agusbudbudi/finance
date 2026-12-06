@@ -177,3 +177,39 @@ export const TargetIcon = make((p, s, _f, d) => (
     <C {...d} cx="12" cy="12" r="1.9" />
   </>
 ));
+
+/**
+ * Statement upload: a bank statement page with a folded corner and an upward arrow.
+ * Drawn for solid (primary) buttons, the page is filled with currentColor and the
+ * arrow is knocked out with `knockoutClassName` (defaults to the primary button colour).
+ */
+export const StatementUploadIcon = ({
+  className = "",
+  knockoutClassName = "stroke-primary-600",
+}: {
+  className?: string;
+  knockoutClassName?: string;
+}) => (
+  <svg
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={`shrink-0 ${className}`}
+  >
+    {/* page */}
+    <path fill="currentColor" d="M7 2.5h7.2l5.3 5.3V19a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 19V5A2.5 2.5 0 0 1 7 2.5z" />
+    {/* folded corner */}
+    <path
+      fill="currentColor"
+      fillOpacity={0.45}
+      className={knockoutClassName}
+      strokeWidth={1.2}
+      d="M14.2 2.5v3.3a2 2 0 0 0 2 2h3.3"
+    />
+    {/* upload arrow */}
+    <path fill="none" className={knockoutClassName} strokeWidth={1.9} d="M12 18v-6.5M9.25 14.25 12 11.5l2.75 2.75" />
+    {/* statement lines */}
+    <path fill="none" className={knockoutClassName} strokeWidth={1.5} strokeOpacity={0.55} d="M7.75 7h3.5" />
+  </svg>
+);

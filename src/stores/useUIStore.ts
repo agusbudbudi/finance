@@ -27,6 +27,10 @@ interface UIState {
   /** Selected month (yyyy-MM) shared across Simple Mode pages. */
   simpleMonth: string;
   setSimpleMonth: (month: string) => void;
+  /** App-wide import chooser (statement / Excel), mounted once in AppLayout. */
+  isImportOpen: boolean;
+  openImport: () => void;
+  closeImport: () => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -55,4 +59,7 @@ export const useUIStore = create<UIState>((set) => ({
     }
     set({ simpleMonth: month });
   },
+  isImportOpen: false,
+  openImport: () => set({ isImportOpen: true, isSidebarOpen: false }),
+  closeImport: () => set({ isImportOpen: false }),
 }));

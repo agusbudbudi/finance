@@ -11,6 +11,7 @@ import {
   OverviewIcon,
   PieIcon,
   ReceiptIcon,
+  StatementUploadIcon,
   TargetIcon,
   WalletIcon,
 } from "./navIcons";
@@ -86,7 +87,7 @@ const simpleNavigation: NavGroup[] = [
 
 export const Sidebar = () => {
   const navigate = useNavigate();
-  const { isSidebarOpen, isSidebarCollapsed, toggleSidebarCollapse, setSidebarOpen, isSimpleMode, toggleSimpleMode } =
+  const { isSidebarOpen, isSidebarCollapsed, toggleSidebarCollapse, setSidebarOpen, isSimpleMode, toggleSimpleMode, openImport } =
     useUIStore();
   // "Collapsed" is a desktop preference; the mobile drawer always shows full labels.
   const isDesktop = useIsDesktop();
@@ -149,6 +150,22 @@ export const Sidebar = () => {
 
       {/* Main navigation */}
       <nav aria-label="Main" className={`flex-1 overflow-y-auto pt-3 pb-3 ${collapsed ? "px-2" : "px-3"}`}>
+        {isSimpleMode && (
+          <div className={`mb-4 ${collapsed ? "flex justify-center" : ""}`}>
+            <button
+              type="button"
+              onClick={openImport}
+              title={collapsed ? "Upload statement" : undefined}
+              aria-label="Upload statement"
+              className={`group flex items-center justify-center rounded-lg bg-primary-600 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 ${
+                collapsed ? "h-10 w-10" : "h-10 w-full gap-2 px-3"
+              }`}
+            >
+              <StatementUploadIcon className="h-5 w-5" knockoutClassName="stroke-primary-600 transition-colors group-hover:stroke-primary-700" />
+              {!collapsed && <span>Upload statement</span>}
+            </button>
+          </div>
+        )}
         {groups.map((group, groupIdx) => (
           <div key={group.label} className={groupIdx > 0 ? (collapsed ? "mt-2 border-t border-gray-100 pt-2 dark:border-gray-800" : "mt-4") : ""}>
             {!collapsed && (
@@ -192,7 +209,7 @@ export const Sidebar = () => {
             </div>
           </div>
         ) : (
-          <div className="flex h-10 w-10 items-center justify-center mx-auto" title="Sync active — end-to-end encrypted">
+          <div className="flex h-10 w-10 items-center justify-center mx-auto" title="Sync active, end-to-end encrypted">
             <ShieldCheck className="h-[18px] w-[18px] text-emerald-500" />
           </div>
         )}
