@@ -265,7 +265,13 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
     const exclude = new Set([norm(stBank), stAccount ? norm(stAccount.name) : ""].filter(Boolean));
 
     const text = `${d.row.counterparty} ${d.row.notes} ${d.row.sourceDetail.join(" ")} ${d.row.type}`.toLowerCase();
-    const candidates = [...new Set([...(config?.banks ?? []), ...accounts.map((a) => a.name)])];
+    // A move between the main account and a pocket stays inside this bank. The text then holds the
+    // pocket's name (e.g. "Dana Darurat" is a BCA pocket, not the DANA e-wallet), so only a separate
+    // time deposit account can be the counterparty there.
+    const internal = d.row.kind === "internal";
+    const candidates = internal
+      ? accounts.filter((a) => a.type === "deposit").map((a) => a.name)
+      : [...new Set([...(config?.banks ?? []), ...accounts.map((a) => a.name)])];
     const direct = candidates
       .filter((b) => !exclude.has(norm(b)))
       .sort((a, b) => b.length - a.length) // "Mandiri Family" before "Mandiri"
@@ -336,6 +342,12 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
         // When the other leg is already recorded it credits/debits the other bank itself; naming it
         // here too would move that money twice.
         const detectedOther = d.category === OWN_TRANSFER && !d.otherLegRecorded ? otherBank(d) : undefined;
+        // Re-importing an internal row must not keep a wrong counterparty saved earlier (a pocket name
+        // read as a bank); only a time deposit account survives.
+        const prior = (name?: string | null) =>
+          d.row.kind !== "internal" || resolveAccount(accounts, name ?? undefined)?.type === "deposit"
+            ? (name ?? undefined)
+            : undefined;
         const fields = {
           type: d.type,
           date: d.row.date,
@@ -343,7 +355,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
             d.type === "expense"
               ? statement.bank
               : d.category === OWN_TRANSFER
-                ? (detectedOther ?? existing?.fromBank ?? "Outside")
+                ? (detectedOther ?? prior(existing?.fromBank) ?? "Outside")
                 : "Outside",
           toBank:
             d.type === "income"
@@ -351,7 +363,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
               : d.category === OWN_TRANSFER
                 ? d.otherLegRecorded
                   ? undefined
-                  : (detectedOther ?? existing?.toBank)
+                  : (detectedOther ?? prior(existing?.toBank))
                 : undefined,
           amount,
           category: d.category,
