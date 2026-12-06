@@ -213,7 +213,7 @@ export const SummaryReimbursementsTab = ({
                       <div className="min-w-0">
                         <button type="button" onClick={() => onSelectTx(p.out)} className="flex flex-col gap-1.5 text-left w-full">
                           <div className="flex flex-wrap items-center justify-between gap-1.5 w-full">
-                            <div className="flex flex-wrap items-center gap-1.5">
+                            <div className="flex-1 flex flex-wrap items-center gap-1.5 min-w-0">
                               <p className="truncate text-sm font-medium text-gray-900 dark:text-white">{p.out.description || p.out.subCategory || p.out.category}</p>
                               <StatusBadge tone="success" size="sm">Pair #{p.pairNum}</StatusBadge>
                             </div>
@@ -233,7 +233,7 @@ export const SummaryReimbursementsTab = ({
                       <div className="min-w-0">
                         <button type="button" onClick={() => onSelectTx(p.in)} className="flex flex-col gap-1.5 text-left w-full">
                           <div className="flex flex-wrap items-center justify-between gap-1.5 w-full">
-                            <div className="flex flex-wrap items-center gap-1.5">
+                            <div className="flex-1 flex flex-wrap items-center gap-1.5 min-w-0">
                               <p className="truncate text-sm font-medium text-emerald-600 dark:text-emerald-400">{p.in.description || p.in.subCategory || p.in.category}</p>
                               <StatusBadge tone="success" size="sm">Pair #{p.pairNum}</StatusBadge>
                             </div>
