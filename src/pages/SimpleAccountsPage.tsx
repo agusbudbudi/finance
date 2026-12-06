@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { format, parseISO } from "date-fns";
-import { AlertCircle, CheckCircle2, FileText, Plus } from "lucide-react";
+import { AlertCircle, ArrowDownRight, ArrowUpRight, CheckCircle2, ChevronDown, FileText, Plus, Upload } from "lucide-react";
 import { useAccountsStore } from "../stores/useAccountsStore";
 import { useStatementStore } from "../stores/useStatementStore";
 import { useSimpleTransactionStore } from "../stores/useSimpleTransactionStore";
@@ -13,12 +14,13 @@ import { isInvestmentAccount } from "../utils/simpleInvestment";
 import { formatCurrency } from "../utils/formatters";
 import { plural } from "../utils/plural";
 import { BankLogo } from "../components/common/BankLogo";
+import { Collapsible } from "../components/common/Collapsible";
+import { SegmentedControl } from "../components/common/SegmentedControl";
 import { MonthSelector } from "../components/common/MonthSelector";
 import { EmptyState, emptyPrimaryBtn } from "../components/common/EmptyState";
 import { MobileActionBar, PageHeader } from "../components/common/layout";
 import { StatusBadge } from "../components/common/StatusBadge";
-import { headerActionClass } from "../components/common/Button";
-import { RowActions } from "../components/common/RowActions";
+import { buttonClass, headerActionClass } from "../components/common/Button";
 import { confirmDialog } from "../components/common/ConfirmDialog";
 import { toast } from "../components/common/Toast";
 import { ACCOUNT_TYPE_OPTIONS } from "../components/buckets/AccountDrawer";
@@ -31,8 +33,25 @@ const STATEMENT_BANKS: StatementBank[] = ["Jago", "BCA", "SeaBank", "Blu"];
 const statementBankOf = (account: Account) =>
   STATEMENT_BANKS.find((b) => b.toLowerCase() === account.bank.trim().toLowerCase());
 
+/** Accounts are listed by kind of account. Savings and checking are both plain bank accounts. */
+const ACCOUNT_GROUPS: { key: string; label: string; types: Account["type"][] }[] = [
+  { key: "bank", label: "Bank accounts", types: ["savings", "checking"] },
+  { key: "ewallet", label: "E-wallets", types: ["ewallet"] },
+  { key: "deposit", label: "Time deposits", types: ["deposit"] },
+  { key: "investment", label: "Investments", types: ["investment"] },
+];
+
 const typeLabel = (t: string) => ACCOUNT_TYPE_OPTIONS.find((o) => o.value === t)?.label ?? t;
 const monthLabel = (m: string) => format(parseISO(`${m}-01`), "MMMM yyyy");
+/**
+ * Transactions page for one account, with its bank pre-selected. When the statement is higher than
+ * the transactions add up to, money in is missing, so Income; otherwise Spending.
+ */
+const transactionsPath = (account: Account, m: AccountMonth, banks: string[]) => {
+  const name = banks.includes(account.name) ? account.name : account.bank;
+  const page = m.status === "off" && (m.difference ?? 0) > 0 ? "income" : "spending";
+  return `/simple/${page}?bank=${encodeURIComponent(name)}`;
+};
 const money = (n: number | null) => (n === null ? "-" : formatCurrency(Math.round(n)));
 
 const STATUS: Record<AccountMonth["status"], { tone: "success" | "danger" | "neutral" | "warning"; label: string }> = {
@@ -55,7 +74,15 @@ export const SimpleAccountsPage = () => {
     mode?: "view" | "edit";
     prefillBank?: string;
   } | null>(null);
-  const [importBank, setImportBank] = useState<StatementBank | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const toggle = (id: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const [filter, setFilter] = useState<"all" | "todo" | "done">("all");
+  const [importBank, setImportBank] = useState<{ bank?: StatementBank } | null>(null);
 
   const rows = useMemo(
     () =>
@@ -71,7 +98,47 @@ export const SimpleAccountsPage = () => {
   const known = rows.filter((r) => r.balance !== null);
   const total = known.reduce((s, r) => s + (r.balance ?? 0), 0);
   const reconciled = rows.filter((r) => r.month.status === "reconciled").length;
-  const off = rows.filter((r) => r.month.status === "off").length;
+  const offRows = rows.filter((r) => r.month.status === "off");
+  const off = offRows.length;
+  const shown = rows.filter((r) =>
+    filter === "all" ? true : filter === "done" ? r.month.status === "reconciled" : r.month.status !== "reconciled",
+  );
+  const groups = ACCOUNT_GROUPS.map((g) => {
+    const rowsIn = shown.filter((r) => g.types.includes(r.account.type));
+    return { ...g, rows: rowsIn, total: rowsIn.reduce((sum, r) => sum + (r.balance ?? 0), 0) };
+  }).filter((g) => g.rows.length > 0);
+  const count = (n: number) => <span className="ml-1.5 font-medium text-gray-400">{n}</span>;
+
+  /** Money in minus money out across the accounts that have a balance, for the selected month. */
+  const monthChange = known.reduce((s, r) => s + r.month.moneyIn - r.month.moneyOut, 0);
+  const monthName = format(parseISO(`${month}-01`), "MMMM");
+
+  /** Share of the total per account, biggest first. Past 7 the rest fold into "Other". */
+  const shares = useMemo(() => {
+    const pos = rows.filter((r) => (r.balance ?? 0) > 0).sort((a, b) => (b.balance ?? 0) - (a.balance ?? 0));
+    const sum = pos.reduce((s, r) => s + (r.balance ?? 0), 0);
+    if (sum <= 0) return [];
+    const head = pos.slice(0, 7).map((r, i) => ({
+      key: r.account.id,
+      name: r.account.name,
+      value: r.balance ?? 0,
+      color: `var(--series-${i + 1})`,
+    }));
+    const tail = pos.slice(7).reduce((s, r) => s + (r.balance ?? 0), 0);
+    const all = tail > 0 ? [...head, { key: "other", name: "Other", value: tail, color: "var(--series-other)" }] : head;
+    return all.map((x) => ({ ...x, pct: (x.value / sum) * 100 }));
+  }, [rows]);
+
+  /** Banks with an account that has no statement for the month, and whose e-statement we can read. */
+  const toImport = useMemo(() => {
+    const banks = new Map<StatementBank, string>();
+    for (const r of rows) {
+      const b = statementBankOf(r.account);
+      if (b && (r.month.status === "no-statement" || r.month.status === "no-anchor") && !banks.has(b))
+        banks.set(b, r.account.bank);
+    }
+    return [...banks.entries()];
+  }, [rows]);
 
   const handleSave = async (payload: AccountPayload, id?: string) => {
     try {
@@ -105,6 +172,7 @@ export const SimpleAccountsPage = () => {
     }
   };
 
+  const bankNames = config?.banks ?? [];
   const bankSuggestions = [...new Set([...(config?.banks ?? []), ...unmatched.map(([n]) => n)])];
 
   const drawerEl = (
@@ -123,7 +191,7 @@ export const SimpleAccountsPage = () => {
         onSave={handleSave}
         onDelete={handleDelete}
       />
-      <StatementImportModal isOpen={importBank !== null} bank={importBank ?? undefined} onClose={() => setImportBank(null)} />
+      <StatementImportModal isOpen={importBank !== null} bank={importBank?.bank} onClose={() => setImportBank(null)} />
     </>
   );
 
@@ -203,59 +271,216 @@ export const SimpleAccountsPage = () => {
         {/* Summary */}
         <section
           aria-label="Accounts summary"
-          className="grid grid-cols-1 gap-5 rounded-lg border border-gray-100 bg-white p-5 @2xl:grid-cols-[1fr_auto] @2xl:items-end dark:border-gray-800 dark:bg-gray-900"
+          className="grid grid-cols-1 overflow-hidden rounded-lg border border-gray-100 bg-white @2xl:grid-cols-[1fr_22rem] dark:border-gray-800 dark:bg-gray-900"
         >
-          <div className="flex items-start gap-3.5">
-            <LiquidAssetsArt size={52} />
-            <div className="min-w-0 flex-1">
-              <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Total balance today</span>
-              <p className="mt-1 text-3xl font-bold tracking-tight text-gray-900 tabular-nums md:text-4xl dark:text-white">
-                {formatCurrency(Math.round(total))}
-              </p>
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                {known.length === rows.length
-                  ? `Across ${plural(rows.length, "account")}`
-                  : `${known.length} of ${rows.length} accounts. The rest need a statement or a starting balance`}
-              </p>
+          {/* Total and where it sits */}
+          <div className="min-w-0 p-5">
+            <div className="flex items-start gap-3.5">
+              <LiquidAssetsArt size={52} />
+              <div className="min-w-0 flex-1">
+                <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Total balance today</span>
+                <p className="mt-1 text-3xl font-bold tracking-tight text-gray-900 tabular-nums md:text-4xl dark:text-white">
+                  {formatCurrency(Math.round(total))}
+                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+                  <span>
+                    {known.length === rows.length
+                      ? `Across ${plural(rows.length, "account")}`
+                      : `${known.length} of ${rows.length} accounts. The rest need a statement or a starting balance`}
+                  </span>
+                  {Math.round(monthChange) !== 0 && (
+                    <span
+                      className={`inline-flex items-center gap-0.5 font-semibold tabular-nums ${
+                        monthChange > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
+                      }`}
+                    >
+                      {monthChange > 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
+                      {monthChange > 0 ? "+" : "−"}
+                      {formatCurrency(Math.abs(Math.round(monthChange)))} in {monthName}
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
+
+            {shares.length > 0 && (
+              <div className="mt-5">
+                <div
+                  role="img"
+                  aria-label={`Balance by account: ${shares.map((x) => `${x.name} ${x.pct.toFixed(1)}%`).join(", ")}`}
+                  className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full"
+                >
+                  {shares.map((x) => (
+                    <div key={x.key} className="h-full min-w-[3px]" style={{ flexGrow: x.value, backgroundColor: x.color }} />
+                  ))}
+                </div>
+                <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
+                  {shares.map((x) => (
+                    <li key={x.key} className="inline-flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: x.color }} />
+                      <span className="font-medium text-gray-700 dark:text-gray-200">{x.name}</span>
+                      <span className="tabular-nums text-gray-400">{x.pct.toFixed(1)}%</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
-          <div className="flex flex-wrap gap-2 text-sm">
-            <StatusBadge tone={reconciled === rows.length ? "success" : "neutral"}>
-              {reconciled} of {rows.length} reconciled · {monthLabel(month)}
-            </StatusBadge>
-            {off > 0 && <StatusBadge tone="danger">{plural(off, "account")} off</StatusBadge>}
+
+          {/* Reconciliation for the selected month */}
+          <div className="min-w-0 space-y-4 border-t border-gray-100 p-5 @2xl:border-t-0 @2xl:border-l dark:border-gray-800">
+            <div>
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="text-sm font-semibold text-gray-900 dark:text-white">{monthName} reconciliation</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  <strong className="text-sm font-bold text-gray-900 tabular-nums dark:text-white">{reconciled}</strong> of {rows.length}
+                </p>
+              </div>
+              <div
+                role="img"
+                aria-label={`${reconciled} of ${rows.length} accounts reconciled for ${monthLabel(month)}`}
+                className="mt-2.5 flex gap-1"
+              >
+                {rows.map((r) => (
+                  <span
+                    key={r.account.id}
+                    title={`${r.account.name}: ${STATUS[r.month.status].label}`}
+                    className={`h-1.5 flex-1 rounded-full ${
+                      r.month.status === "reconciled"
+                        ? "bg-emerald-500"
+                        : r.month.status === "off"
+                          ? "bg-rose-500"
+                          : "bg-gray-200 dark:bg-gray-800"
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {off > 0 && (
+              <div className="flex items-start gap-3 rounded-lg border border-rose-200 bg-rose-50/70 p-3 dark:border-rose-900/50 dark:bg-rose-950/30">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                    {off === 1
+                      ? `${offRows[0].account.name} is off by ${formatCurrency(Math.abs(Math.round(offRows[0].month.difference ?? 0)))}`
+                      : `${off} accounts are off`}
+                  </p>
+                  <p className="text-xs text-gray-600 dark:text-gray-300">
+                    {off === 1
+                      ? "Transactions do not match the statement closing."
+                      : offRows.map((r) => r.account.name).join(", ")}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDrawer({ account: offRows[0].account, mode: "view" })}
+                  className="shrink-0 text-xs font-semibold text-primary-600 hover:text-primary-700 dark:text-primary-300"
+                >
+                  Review
+                </button>
+              </div>
+            )}
+
+            {toImport.length > 0 ? (
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex -space-x-2">
+                    {toImport.slice(0, 4).map(([key, name]) => (
+                      <span key={key} className="flex rounded-[7px] ring-2 ring-white dark:ring-gray-900">
+                        <BankLogo name={name} size={28} />
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-sm text-gray-600 dark:text-gray-300">
+                    {plural(toImport.length, "statement")} to import
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setImportBank({})}
+                  className={buttonClass("secondary", "md", "w-full")}
+                >
+                  <Upload className="h-4 w-4" />
+                  Import statements
+                </button>
+              </div>
+            ) : (
+              off === 0 && (
+                <p className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                  {reconciled === rows.length ? "Every account matches its statement." : "No statements waiting to import."}
+                </p>
+              )
+            )}
           </div>
         </section>
 
         {unmatchedBanner}
 
         {/* Accounts */}
-        <div className="space-y-3">
-          {rows.map(({ account, month: m, balance }) => {
+        <SegmentedControl
+          mode="tabs"
+          aria-label="Filter accounts by reconciliation"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: <>All{count(rows.length)}</> },
+            { value: "todo", label: <>To reconcile{count(rows.length - reconciled)}</> },
+            { value: "done", label: <>Reconciled{count(reconciled)}</> },
+          ]}
+        />
+
+        <div className="space-y-6">
+          {shown.length === 0 && (
+            <p className="rounded-lg border border-gray-100 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400">
+              {filter === "done" ? "No account is reconciled yet this month." : "Every account is reconciled."}
+            </p>
+          )}
+          {groups.map((g) => (
+            <div key={g.key} className="space-y-3">
+              <div className="flex items-baseline justify-between gap-3 px-1">
+                <h2 className="text-base font-semibold text-gray-900 dark:text-white">
+                  {g.label} <span className="ml-1 text-sm font-medium text-gray-400">{g.rows.length}</span>
+                </h2>
+                <span className="text-sm font-medium text-gray-500 tabular-nums dark:text-gray-400">
+                  {formatCurrency(Math.round(g.total))}
+                </span>
+              </div>
+          {g.rows.map(({ account, month: m, balance }) => {
             const status = STATUS[m.status];
             const canImport = statementBankOf(account);
+            const open = expanded.has(account.id);
+            const panelId = `account-${account.id}`;
+            const goal = account.targetAmount && account.targetAmount > 0 ? account.targetAmount : 0;
+            const knownBal = balance !== null ? Math.max(0, balance) : null;
+            const sharePct = balance !== null && total > 0 ? Math.max(0, (balance / total) * 100) : 0;
+            const goalPct = goal && knownBal !== null ? (knownBal / goal) * 100 : 0;
+            const goalReached = goal > 0 && knownBal !== null && knownBal >= goal;
             return (
               <section
                 key={account.id}
                 aria-label={account.name}
-                className="rounded-lg border border-gray-100 bg-white p-5 dark:border-gray-800 dark:bg-gray-900"
+                className="overflow-hidden rounded-lg border border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-900"
               >
-                {/* Account + balance today */}
+                {/* Collapsed row: account, share or goal, status, balance */}
                 <div
                   role="button"
                   tabIndex={0}
-                  onClick={() => setDrawer({ account, mode: "view" })}
+                  aria-expanded={open}
+                  aria-controls={panelId}
+                  onClick={() => toggle(account.id)}
                   onKeyDown={(e) => {
                     if (e.target !== e.currentTarget) return;
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
-                      setDrawer({ account, mode: "view" });
+                      toggle(account.id);
                     }
                   }}
-                  className="group -m-2 flex cursor-pointer flex-wrap items-start justify-between gap-3 rounded-md p-2 transition-colors hover:bg-gray-50/70 dark:hover:bg-gray-800/40"
+                  className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto_1.25rem] items-center gap-x-3 gap-y-3 px-5 py-4 transition-colors hover:bg-gray-50/70 @2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_9rem_minmax(0,9rem)_1.25rem] @2xl:gap-x-6 dark:hover:bg-gray-800/40"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <BankLogo name={account.bank} size={36} />
+                    <BankLogo name={account.bank} size={40} />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate font-semibold text-gray-900 dark:text-white">{account.name}</p>
@@ -271,68 +496,75 @@ export const SimpleAccountsPage = () => {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-start gap-3">
-                    <div className="text-right tabular-nums">
-                      <p className="text-xl font-bold text-gray-900 dark:text-white">{money(balance)}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        {balance === null
-                          ? "Balance unknown"
-                          : total > 0
-                            ? `${((balance / total) * 100).toFixed(1)}% of total`
-                            : "Today"}
-                      </p>
-                    </div>
-                    <RowActions
-                      onEdit={() => setDrawer({ account, mode: "edit" })}
-                      editLabel={`Edit ${account.name}`}
-                    />
+
+                  <div className="order-last col-span-3 min-w-0 @2xl:order-none @2xl:col-span-1">
+                    {goal > 0 ? (
+                      <>
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="truncate text-gray-500 dark:text-gray-400">Goal {formatCurrency(goal)}</span>
+                          <span
+                            className={`font-semibold tabular-nums ${
+                              knownBal === null
+                                ? "font-normal text-gray-400"
+                                : goalReached
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-primary-600 dark:text-primary-400"
+                            }`}
+                          >
+                            {knownBal === null ? "Balance unknown" : `${Math.round(goalPct)}%`}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                          <div
+                            className={`h-full rounded-full ${goalReached ? "bg-emerald-500" : "bg-primary-500"}`}
+                            style={{ width: `${Math.min(goalPct, 100)}%` }}
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex items-center gap-3">
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                          <div
+                            className="h-full rounded-full"
+                            style={{
+                              width: `${Math.min(sharePct, 100)}%`,
+                              backgroundColor: shares.find((x) => x.key === account.id)?.color ?? "var(--series-other)",
+                            }}
+                          />
+                        </div>
+                        <span className="w-12 text-xs text-gray-500 tabular-nums dark:text-gray-400">
+                          {balance === null ? "-" : `${sharePct.toFixed(1)}%`}
+                        </span>
+                      </div>
+                    )}
                   </div>
+
+                  <div className="hidden @2xl:block">
+                    <StatusBadge tone={status.tone}>
+                      {m.status === "reconciled" && <CheckCircle2 className="h-3 w-3" />}
+                      {status.label}
+                    </StatusBadge>
+                  </div>
+
+                  <div className="text-right tabular-nums">
+                    <p className="font-bold text-gray-900 dark:text-white">{money(balance)}</p>
+                    <div className="mt-0.5 @2xl:hidden">
+                      <StatusBadge tone={status.tone} size="sm">
+                        {m.status === "reconciled" && <CheckCircle2 className="h-3 w-3" />}
+                        {status.label}
+                      </StatusBadge>
+                    </div>
+                  </div>
+
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`h-4 w-4 text-gray-400 transition-transform ${open ? "rotate-180" : ""}`}
+                  />
                 </div>
 
-                {account.targetAmount && account.targetAmount > 0 && (() => {
-                  const goal = account.targetAmount!;
-                  const knownBal = balance !== null ? Math.max(0, balance) : null;
-                  const pct = knownBal !== null ? (knownBal / goal) * 100 : 0;
-                  const reached = knownBal !== null && knownBal >= goal;
-                  return (
-                    <div className="mt-4 border-t border-gray-100 pt-3 dark:border-gray-800">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="text-gray-500 dark:text-gray-400">
-                          Goal{" "}
-                          <strong className="font-semibold text-gray-900 tabular-nums dark:text-white">
-                            {formatCurrency(goal)}
-                          </strong>
-                        </span>
-                        <span
-                          className={`font-semibold tabular-nums ${
-                            knownBal === null
-                              ? "text-gray-400 font-normal"
-                              : reached
-                                ? "text-emerald-600 dark:text-emerald-400"
-                                : "text-primary-600 dark:text-primary-400"
-                          }`}
-                        >
-                          {knownBal === null
-                            ? "Balance unknown"
-                            : reached
-                              ? `${Math.round(pct)}% · Reached`
-                              : `${Math.round(pct)}% · ${formatCurrency(Math.round(goal - knownBal))} left`}
-                        </span>
-                      </div>
-                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
-                        <div
-                          className={`h-full rounded-full ${
-                            reached ? "bg-emerald-500" : "bg-primary-500"
-                          }`}
-                          style={{ width: `${Math.min(pct, 100)}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })()}
-
                 {/* Reconciliation for the selected month */}
-                <div className="mt-4 border-t border-gray-100 pt-4 dark:border-gray-800">
+                <Collapsible open={open} id={panelId}>
+                <div className="border-t border-gray-100 p-5 dark:border-gray-800">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{monthLabel(month)}</span>
@@ -341,16 +573,6 @@ export const SimpleAccountsPage = () => {
                         {status.label}
                       </StatusBadge>
                     </div>
-                    {m.status !== "reconciled" && m.status !== "off" && canImport && (
-                      <button
-                        type="button"
-                        onClick={() => setImportBank(canImport)}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-primary-600 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-primary-900/30"
-                      >
-                        <FileText className="h-3.5 w-3.5" />
-                        Import {account.bank} statement
-                      </button>
-                    )}
                   </div>
 
                   {m.status === "no-anchor" ? (
@@ -408,10 +630,49 @@ export const SimpleAccountsPage = () => {
                       duplicate during import. Check {monthLabel(month)}'s {account.bank} transactions in Spending and Income.
                     </p>
                   )}
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-gray-100 pt-4 dark:border-gray-800">
+                    <p className="min-w-0 text-sm text-gray-500 dark:text-gray-400">
+                      {m.status === "reconciled"
+                        ? `${format(parseISO(`${month}-01`), "MMMM")} is reconciled for this account.`
+                        : m.status === "off"
+                          ? "Check for a missing or duplicated transaction."
+                          : canImport
+                            ? `Import your ${format(parseISO(`${month}-01`), "MMMM")} ${account.bank} e-statement to reconcile.`
+                            : "Set a starting balance to track this account."}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setDrawer({ account, mode: "view" })}
+                        className={buttonClass("ghost", "sm", "px-3 text-xs")}
+                      >
+                        View details
+                      </button>
+                      {(m.status === "no-statement" || m.status === "no-anchor") && canImport ? (
+                        <button
+                          type="button"
+                          onClick={() => setImportBank({ bank: canImport })}
+                          className={buttonClass("secondary", "sm", "px-3 text-xs")}
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          Import {account.bank} statement
+                        </button>
+                      ) : (
+                        (m.status === "off" || m.status === "reconciled") && (
+                          <Link to={transactionsPath(account, m, bankNames)} className={buttonClass("secondary", "sm", "px-3 text-xs")}>
+                            {m.status === "off" ? "Review transactions" : "View transactions"}
+                          </Link>
+                        )
+                      )}
+                    </div>
+                  </div>
                 </div>
+                </Collapsible>
               </section>
             );
           })}
+            </div>
+          ))}
         </div>
       </div>
 

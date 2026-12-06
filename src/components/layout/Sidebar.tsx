@@ -15,6 +15,7 @@ import {
   TargetIcon,
   WalletIcon,
 } from "./navIcons";
+import { buttonClass } from "../common/Button";
 import { useUIStore } from "../../stores/useUIStore";
 import { ComponentType, useEffect, useState } from "react";
 
@@ -101,14 +102,12 @@ export const Sidebar = () => {
   const groups = isSimpleMode ? simpleNavigation : fullNavigation;
 
   const rowClass = (active: boolean, tone: "default" | "danger" = "default") =>
-    `group flex w-full items-center rounded-lg text-sm transition-colors ${
-      collapsed ? "h-10 w-10 justify-center mx-auto" : "h-10 gap-3 px-3"
-    } ${
-      active
-        ? "bg-primary-50 font-semibold text-primary-600 dark:bg-gray-900 dark:text-white"
-        : tone === "danger"
-          ? "font-medium text-gray-500 hover:bg-rose-50 hover:text-rose-600 dark:text-gray-400 dark:hover:bg-rose-900/20"
-          : "font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900/60 dark:hover:text-white"
+    `group flex w-full items-center rounded-lg text-sm transition-colors ${collapsed ? "h-10 w-10 justify-center mx-auto" : "h-10 gap-3 px-3"
+    } ${active
+      ? "bg-primary-50 font-semibold text-primary-600 dark:bg-gray-900 dark:text-white"
+      : tone === "danger"
+        ? "font-medium text-gray-500 hover:bg-rose-50 hover:text-rose-600 dark:text-gray-400 dark:hover:bg-rose-900/20"
+        : "font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900/60 dark:hover:text-white"
     }`;
 
   return (
@@ -157,11 +156,11 @@ export const Sidebar = () => {
               onClick={openImport}
               title={collapsed ? "Upload statement" : undefined}
               aria-label="Upload statement"
-              className={`group flex items-center justify-center rounded-lg bg-primary-600 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 ${
-                collapsed ? "h-10 w-10" : "h-10 w-full gap-2 px-3"
-              }`}
+              className={buttonClass("secondary", "md", `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-950 ${
+                collapsed ? "w-10 px-0" : "w-full"
+              }`)}
             >
-              <StatementUploadIcon className="h-5 w-5" knockoutClassName="stroke-primary-600 transition-colors group-hover:stroke-primary-700" />
+              <StatementUploadIcon className="h-5 w-5" />
               {!collapsed && <span>Upload statement</span>}
             </button>
           </div>
@@ -228,15 +227,13 @@ export const Sidebar = () => {
               <>
                 <span className="flex-1 text-left">Simple mode</span>
                 <span
-                  className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
-                    isSimpleMode ? "bg-primary-500" : "bg-gray-200 dark:bg-gray-700"
-                  }`}
+                  className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${isSimpleMode ? "bg-primary-500" : "bg-gray-200 dark:bg-gray-700"
+                    }`}
                   aria-hidden="true"
                 >
                   <span
-                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${
-                      isSimpleMode ? "left-[18px]" : "left-0.5"
-                    }`}
+                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${isSimpleMode ? "left-[18px]" : "left-0.5"
+                      }`}
                   />
                 </span>
               </>
