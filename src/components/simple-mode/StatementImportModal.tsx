@@ -346,6 +346,33 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
         count++;
         setProgress(count);
       }
+
+      // When the other side of an own-account transfer was already recorded on a previous
+      // import but is missing its counterparty bank (otherBank() couldn't read it from the
+      // PDF text), back-fill it from this statement's bank so transactionFlows() allocates
+      // the money to both accounts instead of letting it disappear from one.
+      for (const d of drafts) {
+        if (d.duplicate !== "transfer") continue;
+        const existing = transactions.find(
+          (t) =>
+            t.category === OWN_TRANSFER &&
+            t.amount === Math.abs(d.row.amount) &&
+            t.date === d.row.date &&
+            t.type !== d.type
+        );
+        if (!existing) continue;
+        const updates: Partial<SimpleTransaction> = {};
+        if (d.type === "expense" && !existing.toBank && statement.bank !== existing.fromBank) {
+          updates.toBank = statement.bank;
+        }
+        if (d.type === "income" && !existing.fromBank && statement.bank !== existing.toBank) {
+          updates.fromBank = statement.bank;
+        }
+        if (Object.keys(updates).length > 0) {
+          await updateTransaction(existing.id, { ...existing, ...updates });
+          updated++;
+        }
+      }
       if (statement.month) {
         await saveStatement({
           bank: statement.bank,
