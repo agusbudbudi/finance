@@ -212,12 +212,12 @@ export const SummaryReimbursementsTab = ({
                       <CategoryIllustration category={p.out.category} type="expense" size={30} />
                       <div className="min-w-0">
                         <button type="button" onClick={() => onSelectTx(p.out)} className="flex flex-col gap-1.5 text-left w-full">
-                          <div className="flex flex-wrap items-center justify-between gap-1.5 w-full">
+                          <div className="flex flex-wrap items-center gap-1.5 w-full">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <p className="truncate text-sm font-medium text-gray-900 dark:text-white">{p.out.description || p.out.subCategory || p.out.category}</p>
                               <StatusBadge tone="success" size="sm">Pair #{p.pairNum}</StatusBadge>
                             </div>
-                            <span className="text-sm font-semibold text-gray-900 dark:text-white tabular-nums shrink-0">−{formatCurrency(p.out.amount)}</span>
+                            <span className="ml-2 text-sm font-semibold text-gray-900 dark:text-white tabular-nums shrink-0">−{formatCurrency(p.out.amount)}</span>
                           </div>
                           <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-gray-500 dark:text-gray-400">
                             <span>{format(parseISO(p.out.date), "d MMM")}</span> <span>·</span> <span>{p.out.category} › {p.out.subCategory}</span>
@@ -232,12 +232,12 @@ export const SummaryReimbursementsTab = ({
                       <CategoryIllustration category={p.in.category} type="income" size={30} />
                       <div className="min-w-0">
                         <button type="button" onClick={() => onSelectTx(p.in)} className="flex flex-col gap-1.5 text-left w-full">
-                          <div className="flex flex-wrap items-center justify-between gap-1.5 w-full">
+                          <div className="flex flex-wrap items-center gap-1.5 w-full">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <p className="truncate text-sm font-medium text-emerald-600 dark:text-emerald-400">{p.in.description || p.in.subCategory || p.in.category}</p>
                               <StatusBadge tone="success" size="sm">Pair #{p.pairNum}</StatusBadge>
                             </div>
-                            <span className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">+{formatCurrency(p.in.amount)}</span>
+                            <span className="ml-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">+{formatCurrency(p.in.amount)}</span>
                           </div>
                           <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-gray-500 dark:text-gray-400">
                             <span>{format(parseISO(p.in.date), "d MMM")}</span> <span>·</span> <span>{p.in.category} › {p.in.subCategory}</span>
