@@ -265,7 +265,7 @@ export const SettingsPage = () => {
         </div>
       </section>
 
-      <p className="text-center text-xs text-gray-400">Fidom · Local v1.2 · Your data is yours — export a snapshot anytime.</p>
+      <p className="text-center text-xs text-gray-400">Fidom · Local v1.2 · Your data is yours. Export a snapshot anytime.</p>
 
       {/* Dialogs */}
       <ExcelImportModal isOpen={isExcelImportOpen} onClose={() => setIsExcelImportOpen(false)} onSuccess={() => window.location.reload()} />

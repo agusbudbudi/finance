@@ -71,7 +71,7 @@ export const AuthScreen: React.FC = () => {
         illustration={<DashboardIllustration />}
       />
 
-      {/* Right panel — form */}
+      {/* Right panel: form */}
       <div className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
         <div className="w-full max-w-sm space-y-7">
           <AuthMobileBrand />

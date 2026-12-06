@@ -115,7 +115,7 @@ export const CreditCardPage = () => {
     .filter(({ st }) => st.tone === "overdue" || st.tone === "soon");
 
   // Card expenses that never reached a card (e.g. logged in Simple mode before the card was set up,
-  // or under a card name that didn't match). Only this cycle's — older ones would already be billed.
+  // or under a card name that didn't match). Only this cycle's, older ones would already be billed.
   const unlinked = useMemo(() => {
     if (!card) return [];
     const cardIds = new Set(cards.map((c) => c.id));
@@ -178,7 +178,7 @@ export const CreditCardPage = () => {
       }
       toast.success("Added to Spending", `${plural(cardOnly.length, "charge")} · ${formatCurrency(cardOnlyTotal)}`);
     } catch {
-      toast.error("Couldn't add all charges", "Some may already be in Spending — check the list and try again.");
+      toast.error("Couldn't add all charges", "Some may already be in Spending. Check the list and try again.");
     } finally {
       setMovingCardOnly(false);
     }
@@ -293,7 +293,7 @@ export const CreditCardPage = () => {
     if (!card) return;
     // Charges mirrored from an expense share its id; removing only the card side would desync them.
     if (expenses.some((e) => e.id === tx.id)) {
-      toast.error("Linked to an expense", "Delete it in Spending — the card charge is removed with it.");
+      toast.error("Linked to an expense", "Delete it in Spending. The card charge is removed with it.");
       return;
     }
     const ok = await confirmDialog({
@@ -498,7 +498,7 @@ export const CreditCardPage = () => {
                   {monthName(s.month)} bill · {formatCurrency(s.totalSpent)}
                 </p>
                 <p className="text-xs text-gray-600 dark:text-gray-300">
-                  {st.label} — due {safeDate(s.dueDate) ? format(safeDate(s.dueDate)!, "d MMM yyyy") : s.dueDate}
+                  {st.label} · due {safeDate(s.dueDate) ? format(safeDate(s.dueDate)!, "d MMM yyyy") : s.dueDate}
                 </p>
               </div>
             </div>
@@ -655,10 +655,10 @@ export const CreditCardPage = () => {
               >
                 {utilTone === "emerald" ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
                 {utilTone === "emerald"
-                  ? "Healthy — under 30% of your limit"
+                  ? "Healthy: under 30% of your limit"
                   : utilTone === "amber"
-                    ? "Above 30% — keeping it lower helps your credit health"
-                    : "High usage — over 70% of your limit"}
+                    ? "Above 30%. Keeping it lower helps your credit health"
+                    : "High usage: over 70% of your limit"}
               </p>
             </div>
 

@@ -244,7 +244,7 @@ export const ExpenseDrawer = ({ state, onClose, onSubmit, onEdit, onBackToView, 
           </span>,
         ],
         ["Type", isAllocation ? "Allocation transfer (Budget)" : "Manual expense"],
-        ["Note", expense.note || <span className="text-gray-400">—</span>],
+        ["Note", expense.note || <span className="text-gray-400">-</span>],
         ["Logged", safeFormat(expense.createdAt, "d MMM yyyy, HH:mm")],
       ];
 

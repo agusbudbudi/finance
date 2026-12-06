@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
 
-/* Shared form styles — import these instead of redefining them per file. */
+/* Shared form styles, import these instead of redefining them per file. */
 export const labelClass = "mb-1.5 block text-xs font-medium text-gray-500 dark:text-gray-400";
 export const inputClass =
   "h-11 w-full rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 dark:border-gray-800 dark:bg-gray-900 dark:text-white";
@@ -80,7 +80,7 @@ export const MoneyInput = ({
   );
 };
 
-/** Search box with icon and a clear button — the same everywhere. */
+/** Search box with icon and a clear button, the same everywhere. */
 export const SearchInput = ({
   value,
   onChange,

@@ -67,7 +67,7 @@ export const PostBillDrawer = ({ bill, month, paidFrom, isPosting, onCancel, onC
           <DetailList
             rows={[
               ["Billing month", monthLabel],
-              ["Expense date", info.dueDate ? format(parseISO(info.dueDate), "d MMM yyyy") : "—"],
+              ["Expense date", info.dueDate ? format(parseISO(info.dueDate), "d MMM yyyy") : "-"],
               [
                 "Deducted from",
                 paidFrom ? (
@@ -76,7 +76,7 @@ export const PostBillDrawer = ({ bill, month, paidFrom, isPosting, onCancel, onC
                     {paidFrom.label}
                   </span>
                 ) : (
-                  "—"
+                  "-"
                 ),
               ],
             ]}

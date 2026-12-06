@@ -213,7 +213,7 @@ export const parseBluStatement = (segs: TextSegment[]): ParsedStatement => {
       });
     });
   } else {
-    checks.push({ ok: false, label: "Transaction table header not found — is this a blu e-statement?" });
+    checks.push({ ok: false, label: "Transaction table header not found. Is this a blu e-statement?" });
   }
 
   // Money moved between bluAccount and a bluSaving / bluDeposito section shows up in both → internal.
@@ -274,7 +274,7 @@ export const parseBluStatement = (segs: TextSegment[]): ParsedStatement => {
         ? `Closing ${fmt(close)} matches`
         : bad > 0
           ? `${bad} printed balance${bad === 1 ? "" : "s"} didn't match the running total: ${where}`
-          : `Expected closing ${fmt(expected)}, statement says ${fmt(close)} — some rows were not read`,
+          : `Expected closing ${fmt(expected)}, statement says ${fmt(close)}. Some rows were not read`,
     });
     return { name: sec.name, previous: open, closing: close, rows: sec.rows };
   });
@@ -292,7 +292,7 @@ export const parseBluStatement = (segs: TextSegment[]): ParsedStatement => {
     }
   }
   if (opening === null || closing === null) checks.push({ ok: false, label: "Opening / ending balance not found in the header" });
-  if (header && rows.length === 0) checks.push({ ok: false, label: "No transactions found — is this a blu e-statement?" });
+  if (header && rows.length === 0) checks.push({ ok: false, label: "No transactions found. Is this a blu e-statement?" });
 
   return {
     bank: "Blu",

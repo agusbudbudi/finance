@@ -334,7 +334,7 @@ export const SimpleAccountDrawer = ({
             Current balance
           </span>
           <p className="mt-1 text-3xl font-bold tracking-tight text-gray-900 tabular-nums dark:text-white">
-            {viewData.balance === null ? "—" : formatCurrency(Math.round(viewData.balance))}
+            {viewData.balance === null ? "-" : formatCurrency(Math.round(viewData.balance))}
           </p>
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
             {viewData.balance === null
@@ -415,7 +415,7 @@ export const SimpleAccountDrawer = ({
                 <dt className="text-gray-400">Opening</dt>
                 <dd className="mt-0.5 font-semibold text-gray-900 dark:text-white">
                   {viewData.month.opening === null
-                    ? "—"
+                    ? "-"
                     : formatCurrency(Math.round(viewData.month.opening))}
                 </dd>
               </div>

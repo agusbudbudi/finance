@@ -180,7 +180,7 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClos
       if (current) mark(current, "error");
       // Drop the rows that were saved so retrying doesn't import them twice.
       setData((d) => d.filter((tx) => !saved.has(tx.id)));
-      setError(`Import stopped after ${saved.size} rows. Those were saved and removed from the list — press Import to retry the rest.`);
+      setError(`Import stopped after ${saved.size} rows. Those were saved and removed from the list. Press Import to retry the rest.`);
     } finally {
       setIsProcessing(false);
     }
@@ -349,14 +349,14 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClos
               <div className="flex items-start gap-2.5 rounded-md bg-amber-50 px-3.5 py-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
-                  {summary.flagged} {summary.flagged === 1 ? "row has" : "rows have"} missing data (highlighted). They will still be imported — remove them or fix them later with Edit. Rows without a valid date are skipped.
+                  {summary.flagged} {summary.flagged === 1 ? "row has" : "rows have"} missing data (highlighted). They will still be imported. Remove them or fix them later with Edit. Rows without a valid date are skipped.
                   {summary.unknownCard > 0 && (
                     <>
                       {" "}
                       <strong className="font-semibold">
                         {plural(summary.unknownCard, "row")} {summary.unknownCard === 1 ? "names a card" : "name cards"} that isn't set up
                       </strong>{" "}
-                      (cards: {cards.map((c) => c.cardName).join(", ")}). Those charges count as spending but won't reach any card — use one of
+                      (cards: {cards.map((c) => c.cardName).join(", ")}). Those charges count as spending but won't reach any card. Use one of
                       these names in the file, or add the card first.
                     </>
                   )}
@@ -384,11 +384,11 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClos
                     return (
                       <tr key={tx.id} className={issues.length ? "bg-amber-50/50 dark:bg-amber-900/10" : ""}>
                         <td className="whitespace-nowrap px-4 py-3 text-gray-600 dark:text-gray-300">
-                          {tx.date ? format(new Date(tx.date), "d MMM yyyy") : <span className="text-amber-600">—</span>}
+                          {tx.date ? format(new Date(tx.date), "d MMM yyyy") : <span className="text-amber-600">-</span>}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
                           <span className={tx.fromCC ? "font-medium text-purple-600 dark:text-purple-400" : "font-medium text-gray-900 dark:text-white"}>
-                            {from || <span className="text-amber-600">—</span>}
+                            {from || <span className="text-amber-600">-</span>}
                           </span>
                           {tx.fromCC && (
                             <span className="ml-1.5 rounded bg-purple-50 px-1.5 py-0.5 text-[11px] font-semibold text-purple-600 dark:bg-purple-900/30 dark:text-purple-300">
@@ -398,10 +398,10 @@ export const BulkUploadModal: React.FC<BulkUploadModalProps> = ({ isOpen, onClos
                           {tx.toBank && <span className="text-gray-400"> → <span className="text-emerald-600 dark:text-emerald-400">{tx.toBank}</span></span>}
                         </td>
                         <td className="px-4 py-3">
-                          <p className="text-gray-900 dark:text-white">{tx.category || <span className="text-amber-600">—</span>}</p>
+                          <p className="text-gray-900 dark:text-white">{tx.category || <span className="text-amber-600">-</span>}</p>
                           <p className="text-xs text-gray-500">{tx.subCategory || <span className="text-amber-600">missing sub category</span>}</p>
                         </td>
-                        <td className="max-w-[200px] truncate px-4 py-3 text-gray-500">{tx.description || "—"}</td>
+                        <td className="max-w-[200px] truncate px-4 py-3 text-gray-500">{tx.description || "-"}</td>
                         <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-gray-900 dark:text-white">
                           {tx.amount > 0 ? rp(tx.amount) : <span className="text-amber-600">Rp 0</span>}
                           {issues.length > 0 && (

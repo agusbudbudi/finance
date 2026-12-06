@@ -210,7 +210,7 @@ export const SimpleBillDrawer = ({
           "Status",
           liveBill.isActive === false ? (
             <span key="st" className="text-gray-500 dark:text-gray-400">
-              Paused — excluded from totals and alerts
+              Paused: excluded from totals and alerts
             </span>
           ) : (
             badge.label
@@ -461,7 +461,7 @@ export const SimpleBillDrawer = ({
             triggerIcon={<Search className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />}
             disabled={loadingConfig}
           />
-          <p className="mt-1 text-xs text-gray-400">Fills both fields below — or pick the category first.</p>
+          <p className="mt-1 text-xs text-gray-400">Fills both fields below, or pick the category first.</p>
         </div>
 
         <div className="grid grid-cols-2 gap-3">

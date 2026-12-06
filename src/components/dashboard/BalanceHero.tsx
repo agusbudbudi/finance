@@ -122,7 +122,7 @@ export const BalanceHero = ({
           </div>
         </div>
 
-        {/* Safe to spend today (current month only — it's based on today's date) */}
+        {/* Safe to spend today (current month only, it's based on today's date) */}
         {isCurrentMonth ? (
           <div className="flex items-center justify-between gap-4 rounded-md bg-gray-50 px-4 py-3 dark:bg-gray-800/60">
             <div className="min-w-0">

@@ -39,10 +39,10 @@ export const isNotCounted = (t: FlowTx): boolean =>
 /** Short reason shown on a transaction that isn't counted. */
 export const notCountedLabel = (t: FlowTx): string => {
   if (isIncomeTx(t)) {
-    if (t.category === "Account Transfer") return "Account transfer — not counted as income.";
-    return t.category === "Loan" ? "Loan — not counted as income." : "Switching In — not counted as income.";
+    if (t.category === "Account Transfer") return "Account transfer, not counted as income.";
+    return t.category === "Loan" ? "Loan, not counted as income." : "Switching In, not counted as income.";
   }
   return NON_SPENDING_CATEGORIES.has(t.category ?? "")
-    ? "Account transfer — not counted as spending."
-    : "Switching Out — not counted as spending.";
+    ? "Account transfer, not counted as spending."
+    : "Switching Out, not counted as spending.";
 };

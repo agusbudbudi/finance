@@ -137,7 +137,7 @@ export const OverTimePositionCard = ({
                 <p className="text-xl font-bold text-emerald-600 tabular-nums dark:text-emerald-400">
                   {emergencyRunwayMonths !== null
                     ? `${emergencyRunwayMonths.toFixed(1)} mo`
-                    : "—"}
+                    : "-"}
                 </p>
                 <p className="text-[11px] text-gray-400">
                   {avgMonthlySpend > 0

@@ -42,7 +42,7 @@ interface Draft {
   category: string;
   subCategory: string;
   description: string;
-  /** Matched existing transaction id (same externalId) — checking it updates instead of duplicating. */
+  /** Matched existing transaction id (same externalId), checking it updates instead of duplicating. */
   existingId?: string;
   /** exact: already imported · possible: entered by hand · transfer: other side of an own-account transfer already recorded */
   duplicate: "exact" | "possible" | "transfer" | null;
@@ -174,7 +174,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
       const segs = await extractPdfText(await f.arrayBuffer(), pw);
       if (token !== readToken.current) return; // modal was closed or reset meanwhile
       if (segs.length === 0) {
-        setError("No text found in this PDF. Scanned statements aren't supported — use the PDF downloaded from your bank's app.");
+        setError("No text found in this PDF. Scanned statements aren't supported. Use the PDF downloaded from your bank's app.");
         setStep("pick");
         return;
       }
@@ -297,7 +297,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
     setRowStatus(Object.fromEntries(included.map((d) => [d.key, "queued" as const])));
     const mark = (key: string, status: RowImportStatus) => setRowStatus((s) => ({ ...s, [key]: status }));
 
-    /** True when the new fields are identical to the existing record — no DB write needed. */
+    /** True when the new fields are identical to the existing record, no DB write needed. */
     const sameAsExisting = (t: SimpleTransaction, f: {
       type: string; date: string; fromBank?: string | null; toBank?: string | null;
       amount: number; category: string; subCategory: string; description?: string | null;
@@ -348,7 +348,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
 
         if (existing) {
           if (sameAsExisting(existing, fields)) {
-            // Identical to what's already stored — skip the DB write.
+            // Identical to what's already stored, skip the DB write.
             skipped++;
           } else {
             await updateTransaction(existing.id, fields);
@@ -424,7 +424,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
     } catch (err) {
       console.error(err);
       if (current) mark(current, "error");
-      toast.error("Import stopped", `${count} of ${included.length} saved. Saved rows are now unchecked — press Import again to retry the rest.`);
+      toast.error("Import stopped", `${count} of ${included.length} saved. Saved rows are now unchecked. Press Import again to retry the rest.`);
       setStep("preview");
       // Keep the user's edits; rows that were saved become "already imported" so a retry skips or updates them cleanly.
       setDrafts((ds) =>
@@ -528,7 +528,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
           </button>
           <p className="flex items-start gap-2 text-xs text-gray-500">
             <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            The PDF is read on this device only — it is never uploaded. Only the transactions you confirm are saved.
+            The PDF is read on this device only. It is never uploaded. Only the transactions you confirm are saved.
           </p>
           {error && <ErrorBox>{error}</ErrorBox>}
         </div>
@@ -602,8 +602,8 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 {statement.bank !== "Jago"
-                  ? "Every balance on the statement matches the transactions read — nothing was missed."
-                  : `All ${statement.pockets.length} pockets add up to the statement's closing balances — nothing was missed.`}
+                  ? "Every balance on the statement matches the transactions read. Nothing was missed."
+                  : `All ${statement.pockets.length} pockets add up to the statement's closing balances. Nothing was missed.`}
               </span>
             </div>
           ) : (
@@ -614,12 +614,12 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
               </div>
               <ul className="ml-6 list-disc text-xs">
                 {failedChecks.map((c) => (
-                  <li key={c.label}>{c.label}{c.detail ? ` — ${c.detail}` : ""}</li>
+                  <li key={c.label}>{c.label}{c.detail ? `: ${c.detail}` : ""}</li>
                 ))}
               </ul>
               <button
                 type="button"
-                onClick={() => { navigator.clipboard?.writeText(JSON.stringify(statement.debug, null, 2)); toast.success("Debug info copied", "Contains structure only — no amounts, names or notes."); }}
+                onClick={() => { navigator.clipboard?.writeText(JSON.stringify(statement.debug, null, 2)); toast.success("Debug info copied", "Contains structure only, no amounts, names or notes."); }}
                 className="ml-6 flex items-center gap-1.5 self-start text-xs font-semibold underline"
               >
                 <Copy className="h-3.5 w-3.5" /> Copy debug info
@@ -653,7 +653,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
                   {possibleCount} {possibleCount === 1 ? "transaction looks" : "transactions look"} like one you entered manually
                 </p>
                 <p className="mt-0.5 text-amber-800/80 dark:text-amber-200/80">
-                  Same date, amount and bank. Left unchecked — check it if it's actually a different transaction.
+                  Same date, amount and bank. Left unchecked. Check it if it's actually a different transaction.
                 </p>
               </div>
             </div>
@@ -726,11 +726,11 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
                 <span>
                   {bank !== "Jago" ? (
                     <>
-                      <strong className="font-semibold text-gray-900 dark:text-white">{plural(internalRows.length, "transfer")} between your own accounts and pockets</strong> skipped — moving your own money isn't income or spending. Transfer fees and pocket interest are still imported.
+                      <strong className="font-semibold text-gray-900 dark:text-white">{plural(internalRows.length, "transfer")} between your own accounts and pockets</strong> skipped. Moving your own money isn't income or spending. Transfer fees and pocket interest are still imported.
                     </>
                   ) : (
                     <>
-                      <strong className="font-semibold text-gray-900 dark:text-white">{plural(internalRows.length, "pocket movement")}</strong> skipped — moving money between your own pockets isn't income or spending.
+                      <strong className="font-semibold text-gray-900 dark:text-white">{plural(internalRows.length, "pocket movement")}</strong> skipped. Moving money between your own pockets isn't income or spending.
                     </>
                   )}
                 </span>
@@ -828,7 +828,7 @@ const DraftRow = ({
       </div>
 
       <div className="md:w-[320px]">
-        {/* One searchable picker: type a sub category ("kopi") or a category ("food") — sets both. */}
+        {/* One searchable picker: type a sub category ("kopi") or a category ("food"), sets both. */}
         <Select
           size="sm"
           aria-label="Category and sub category"
@@ -839,7 +839,7 @@ const DraftRow = ({
           }}
           options={subOptions}
           searchable
-          placeholder={d.category ? `${d.category} — pick a sub category` : "Search sub category"}
+          placeholder={d.category ? `${d.category}: pick a sub category` : "Search sub category"}
           triggerIcon={<Search className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />}
           disabled={disabled || !d.include}
         />

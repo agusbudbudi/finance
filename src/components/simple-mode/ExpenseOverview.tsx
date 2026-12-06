@@ -218,7 +218,7 @@ export const ExpenseOverview = ({
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
           <span>
             <strong className="font-semibold text-gray-900 dark:text-white">{rp(stats.switchingTotal)}</strong> moved to
-            savings, other accounts or loans ({plural(stats.switchingCount, "transfer")}, "Switching Out" &amp; Account Transfer) — not counted as spending.
+            savings, other accounts or loans ({plural(stats.switchingCount, "transfer")}, "Switching Out" &amp; Account Transfer), not counted as spending.
           </span>
         </div>
       </section>

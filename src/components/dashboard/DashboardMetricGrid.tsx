@@ -60,7 +60,7 @@ export const DashboardMetricGrid = ({
     },
     {
       label: "Budget utilization",
-      value: budgetLimit > 0 ? `${budgetUtilization.toFixed(1)}%` : "—",
+      value: budgetLimit > 0 ? `${budgetUtilization.toFixed(1)}%` : "-",
       valueClass:
         budgetUtilization > 100
           ? "text-rose-600 dark:text-rose-400"

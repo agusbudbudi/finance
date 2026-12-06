@@ -76,7 +76,7 @@ export const useExpenseStore = create<ExpenseStore>((set, get) => ({
     await StorageService.set("expenses", updated);
     set({ expenses: updated });
 
-    // 3. Apply the new effect (fresh state — the account may be the same one we just refunded).
+    // 3. Apply the new effect (fresh state, the account may be the same one we just refunded).
     if (merged.accountType === "credit_card") {
       await useCreditCardStore.getState().addTransaction(merged.accountId, {
         id: merged.id,

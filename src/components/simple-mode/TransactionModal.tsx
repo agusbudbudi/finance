@@ -399,7 +399,7 @@ export const TransactionModal = ({
           triggerIcon={<Search className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />}
           disabled={isLoading}
         />
-        <p className="mt-1 text-xs text-gray-400">Fills both fields below — or pick the category first.</p>
+        <p className="mt-1 text-xs text-gray-400">Fills both fields below, or pick the category first.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -529,15 +529,15 @@ export const TransactionModal = ({
     const isSwitching = isNotCounted(tx);
     const rows: [string, React.ReactNode][] = [
       ["Date", format(parseISO(tx.date), "EEEE, d MMMM yyyy")],
-      ["Category", tx.category || "—"],
-      [isIncome ? "Details" : "Sub category", tx.subCategory || "—"],
+      ["Category", tx.category || "-"],
+      [isIncome ? "Details" : "Sub category", tx.subCategory || "-"],
     ];
     if (!isIncome)
       rows.push([
         "Paid with",
         <span key="p" className="flex items-center gap-2">
           {from && <BankLogo name={from} size={18} />}
-          {from || "—"}
+          {from || "-"}
           {tx.fromCC && (
             <span className="rounded bg-purple-50 px-1.5 py-0.5 text-[11px] font-semibold text-purple-600 dark:bg-purple-900/30 dark:text-purple-300">
               Credit card

@@ -89,7 +89,7 @@ export const OverTimeSavingsChart = ({
                     : "text-emerald-600 dark:text-emerald-400"
                 }`}
               >
-                {avgRate !== null ? `${avgRate.toFixed(0)}%` : "—"}
+                {avgRate !== null ? `${avgRate.toFixed(0)}%` : "-"}
               </strong>
             </span>
             <span className="text-gray-500 dark:text-gray-400">

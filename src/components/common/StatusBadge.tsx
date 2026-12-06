@@ -12,7 +12,7 @@ const TONE: Record<BadgeTone, string> = {
 
 /**
  * Small state label (Paid, Pending, Due in 3d, Over budget…). Status colours are reserved for
- * state — never use them for categories. Add an icon when colour alone carries meaning.
+ * state, never use them for categories. Add an icon when colour alone carries meaning.
  */
 export const StatusBadge = ({
   tone = "neutral",

@@ -35,7 +35,7 @@ const DATE = new RegExp(`^(\\d{1,2}) (${MON})$`, "i");
 const PERIOD = new RegExp(`(\\d{1,2}) (${MON}) (\\d{4}) (?:sampai|s\\.?d\\.?|to|-) (\\d{1,2}) (${MON}) (\\d{4})`, "i");
 const SECTION_TITLE = /^(.+?)\s*-\s*RINCIAN TRANSAKSI$/i;
 const KNOWN_TYPES = ["Bunga", "Pajak", "Pembayaran", "Transfer Masuk", "Transfer Keluar", "Transfer", "Top Up", "Tarik Tunai", "Biaya", "Deposito", "Cashback", "Refund"];
-// Daily interest and its tax — merged into one row each per month.
+// Daily interest and its tax, merged into one row each per month.
 const DAILY_INTEREST = /^(Pajak )?Bunga Tabungan$/i;
 
 const near = (a: number, b: number, tol = 3) => Math.abs(a - b) <= tol;
@@ -226,7 +226,7 @@ export const parseSeabankStatement = (segs: TextSegment[]): ParsedStatement => {
         ? `Closing ${fmt(closing)} matches`
         : bad > 0
           ? `${bad} printed balance${bad === 1 ? "" : "s"} didn't match the running total: ${where}`
-          : `Expected closing ${fmt(expected)}, statement says ${fmt(closing)} — some rows were not read`,
+          : `Expected closing ${fmt(expected)}, statement says ${fmt(closing)}. Some rows were not read`,
     });
     if (!sum) checks.push({ ok: false, label: `${sec.name}: account summary not found`, detail: "opening balance taken from the first row" });
     else {
@@ -245,7 +245,7 @@ export const parseSeabankStatement = (segs: TextSegment[]): ParsedStatement => {
 
   const rawRows = sections.flatMap((s) => s.rows);
   const rows = pockets.flatMap((p) => p.rows);
-  if (rawRows.length === 0) checks.push({ ok: false, label: "No transactions found — is this a SeaBank e-statement?" });
+  if (rawRows.length === 0) checks.push({ ok: false, label: "No transactions found. Is this a SeaBank e-statement?" });
   if (badDates > 0) checks.push({ ok: false, label: `${badDates} rows skipped`, detail: "their date couldn't be read" });
 
   return {
