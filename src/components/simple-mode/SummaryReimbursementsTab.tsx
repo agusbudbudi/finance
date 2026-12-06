@@ -31,7 +31,21 @@ const pairReimbursements = (
   const remainingIns = [...ins].sort((a, b) => a.date.localeCompare(b.date));
 
   let pairNum = 1;
+  // A mirrored receiving leg ("transfer-in:<id>") belongs to the expense it came from: pair those first,
+  // so same-amount transfers to different accounts can't swap partners.
+  const outIds = new Set(sortedOuts.map((o) => o.id));
+  for (let i = remainingIns.length - 1; i >= 0; i--) {
+    const m = remainingIns[i];
+    const outId = m.id.startsWith("transfer-in:") ? m.id.slice("transfer-in:".length) : "";
+    if (!outId || !outIds.has(outId)) continue;
+    remainingIns.splice(i, 1);
+    pairById.set(outId, pairNum);
+    pairById.set(m.id, pairNum);
+    pairNum++;
+  }
+
   for (const out of sortedOuts) {
+    if (pairById.has(out.id)) continue;
     const outTime = parseISO(out.date).getTime();
     let bestIdx = -1;
     let bestDist = Infinity;
