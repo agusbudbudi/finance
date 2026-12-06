@@ -535,7 +535,7 @@ export const SimpleSummaryPage = () => {
             value={`${s.netSwitching > 0 ? "+ " : s.netSwitching < 0 ? "− " : ""}${rp(Math.abs(s.netSwitching))}`}
             sub={
               s.netSwitching > 0
-                ? "Outstanding — still waiting to come back"
+                ? "Outstanding, still waiting to come back"
                 : s.netSwitching < 0
                   ? "More switching in than out"
                   : "Fully reimbursed"
@@ -573,28 +573,30 @@ export const SimpleSummaryPage = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <SummaryUpcomingBills
+          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-5">
+              <SummaryUpcomingBills
+                month={selectedMonth}
+                onSelectBill={(bill) => {
+                  setOpenDay(null);
+                  setAccountDrawer(null);
+                  setTxDrawer(null);
+                  setBillDrawer({ bill, mode: "view" });
+                }}
+              />
+              <MonthlyBudgetAllocationsCard month={selectedMonth} />
+            </div>
+            <SummaryCalendarCard
               month={selectedMonth}
-              onSelectBill={(bill) => {
-                setOpenDay(null);
+              transactions={transactions}
+              onOpenDay={(day) => {
                 setAccountDrawer(null);
+                setBillDrawer(null);
                 setTxDrawer(null);
-                setBillDrawer({ bill, mode: "view" });
+                setOpenDay(day);
               }}
             />
-            <MonthlyBudgetAllocationsCard month={selectedMonth} />
           </div>
-          <SummaryCalendarCard
-            month={selectedMonth}
-            transactions={transactions}
-            onOpenDay={(day) => {
-              setAccountDrawer(null);
-              setBillDrawer(null);
-              setTxDrawer(null);
-              setOpenDay(day);
-            }}
-          />
         </div>
       )}
 

@@ -59,6 +59,42 @@ const pairReimbursements = (
   return pairById;
 };
 
+/** One side (out or in) of a paired row: icon, title, meta, amount aligned right. */
+const PairSide = ({
+  tx,
+  direction,
+  onSelect,
+}: {
+  tx: SimpleTransaction;
+  direction: "out" | "in";
+  onSelect: (tx: SimpleTransaction) => void;
+}) => {
+  const isIn = direction === "in";
+  const tone = isIn ? "text-emerald-600 dark:text-emerald-400" : "text-gray-900 dark:text-white";
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(tx)}
+      className="flex min-w-0 flex-1 items-center gap-3 rounded-md p-1.5 -m-1.5 text-left transition-colors hover:bg-gray-50 dark:hover:bg-gray-800/60"
+    >
+      <CategoryIllustration category={tx.category} type={isIn ? "income" : "expense"} size={30} />
+      <div className="min-w-0 flex-1">
+        <p className={`truncate text-sm font-medium ${tone}`}>
+          {tx.description || tx.subCategory || tx.category}
+        </p>
+        <p className="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">
+          {format(parseISO(tx.date), "d MMM")} · {tx.category}
+          {tx.subCategory ? ` › ${tx.subCategory}` : ""}
+        </p>
+      </div>
+      <span className={`shrink-0 text-sm font-semibold tabular-nums ${tone}`}>
+        {isIn ? "+" : "−"}
+        {formatCurrency(tx.amount)}
+      </span>
+    </button>
+  );
+};
+
 export const SummaryReimbursementsTab = ({
   switchingOut,
   switchingIn,
@@ -157,7 +193,7 @@ export const SummaryReimbursementsTab = ({
           <div>
             <p className="text-sm font-semibold text-gray-900 dark:text-white">
               {net === 0
-                ? "Net balance is Rp 0 — outflows and inflows balance out"
+                ? "Net balance is Rp 0: outflows and inflows balance out"
                 : net > 0
                   ? `${formatCurrency(net)} more went out than came back`
                   : `${formatCurrency(Math.abs(net))} more came back than went out`}
@@ -193,65 +229,32 @@ export const SummaryReimbursementsTab = ({
           aria-label="Paired reimbursements"
           className="flex flex-col overflow-hidden rounded-lg border border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-900"
         >
-          <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3.5 dark:border-gray-800">
-            <div>
+          <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-3.5 dark:border-gray-800">
+            <div className="min-w-0">
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
                 Paired transactions
               </h3>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                {pairs.length} pair(s) matched by exact amount — net zero
+                {plural(pairs.length, "pair")} matched by exact amount
               </p>
             </div>
+            <StatusBadge tone="success" size="sm">Net zero</StatusBadge>
           </div>
           <ul className="divide-y divide-gray-50 dark:divide-gray-800">
             {pairs.map((p) => (
               <li key={`pair-${p.pairNum}`} className="px-5 py-3">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-2 items-start lg:items-center">
-                  <div className="lg:col-span-5 min-w-0">
-                    <div className="flex items-start gap-3">
-                      <CategoryIllustration category={p.out.category} type="expense" size={30} />
-                      <div className="flex-1">
-                        <button type="button" onClick={() => onSelectTx(p.out)} className="flex flex-col gap-1.5 text-left w-full">
-                          <div className="flex items-center justify-between w-full">
-                            <div>
-                              <div className="flex-1 min-w-0 flex items-center gap-1.5">
-                                <p className="truncate text-sm font-medium text-gray-900 dark:text-white">{p.out.description || p.out.subCategory || p.out.category}</p>
-                                <StatusBadge tone="success" size="sm">Pair #{p.pairNum}</StatusBadge>
-                              </div>
-
-                              <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-gray-500 dark:text-gray-400">
-                                <span>{format(parseISO(p.out.date), "d MMM")}</span> <span>·</span> <span>{p.out.category} › {p.out.subCategory}</span>
-                              </p>
-                            </div>
-                            <div>
-                              <span className="text-sm font-semibold text-gray-900 dark:text-white tabular-nums shrink-0">−{formatCurrency(p.out.amount)}</span>
-                            </div>
-                          </div>
-
-                        </button>
-                      </div>
-                    </div>
+                <div className="mb-2 lg:hidden">
+                  <StatusBadge tone="success" size="sm">Pair #{p.pairNum}</StatusBadge>
+                </div>
+                <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
+                  <span className="hidden w-16 shrink-0 lg:block">
+                    <StatusBadge tone="success" size="sm">#{p.pairNum}</StatusBadge>
+                  </span>
+                  <PairSide tx={p.out} direction="out" onSelect={onSelectTx} />
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center self-center rounded-full bg-gray-100 dark:bg-gray-800">
+                    <ArrowRight className="h-3.5 w-3.5 rotate-90 text-gray-500 lg:rotate-0 dark:text-gray-400" />
                   </div>
-                  <div className="flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 h-8 w-8"><ArrowRight className="h-3.5 w-3.5 shrink-0 text-gray-500 dark:text-gray-400" /></div>
-                  <div className="lg:col-span-5 min-w-0">
-                    <div className="flex items-start gap-3">
-                      <CategoryIllustration category={p.in.category} type="income" size={30} />
-                      <div className="min-w-0">
-                        <button type="button" onClick={() => onSelectTx(p.in)} className="flex flex-col gap-1.5 text-left w-full">
-                          <div className="flex items-center justify-between w-full">
-                            <div className="flex-1 min-w-0 flex items-center gap-1.5">
-                              <p className="truncate text-sm font-medium text-emerald-600 dark:text-emerald-400">{p.in.description || p.in.subCategory || p.in.category}</p>
-                              <StatusBadge tone="success" size="sm">Pair #{p.pairNum}</StatusBadge>
-                            </div>
-                            <span className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">+{formatCurrency(p.in.amount)}</span>
-                          </div>
-                          <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-gray-500 dark:text-gray-400">
-                            <span>{format(parseISO(p.in.date), "d MMM")}</span> <span>·</span> <span>{p.in.category} › {p.in.subCategory}</span>
-                          </p>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+                  <PairSide tx={p.in} direction="in" onSelect={onSelectTx} />
                 </div>
               </li>
             ))}
