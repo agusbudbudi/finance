@@ -218,7 +218,7 @@ const D: Record<string, Drawing> = {
       <rect x="11" y="8" width="2" height="13.3" fill={h.light} />
     </>
   ),
-  // Boarding house / apartment block with a key — rent paid to a landlord.
+  // Boarding house / apartment block with a key, rent paid to a landlord.
   building: (h) => (
     <>
       <rect x="3" y="2.8" width="14" height="2.6" rx="1" fill={h.dark} />
@@ -234,7 +234,7 @@ const D: Record<string, Drawing> = {
       <rect x="19.4" y="19.4" width="1.3" height="1.2" rx=".4" fill={h.dark} />
     </>
   ),
-  // Sparkles — personal treats and habits.
+  // Sparkles, personal treats and habits.
   sparkle: (h) => (
     <>
       <path d="M10 2.8c.7 4 2.6 5.9 6.6 6.6-4 .7-5.9 2.6-6.6 6.6-.7-4-2.6-5.9-6.6-6.6 4-.7 5.9-2.6 6.6-6.6z" fill={h.main} />
@@ -243,7 +243,7 @@ const D: Record<string, Drawing> = {
       <circle cx="6" cy="19.2" r="1.3" fill={h.light} />
     </>
   ),
-  // Heart held in an open hand — giving.
+  // Heart held in an open hand, giving.
   handheart: (h) => (
     <>
       <path d="M12.6 12.4s-4.8-2.8-4.8-6a2.5 2.5 0 0 1 4.8-1.2 2.5 2.5 0 0 1 4.8 1.2c0 3.2-4.8 6-4.8 6z" fill={h.main} />
@@ -251,7 +251,7 @@ const D: Record<string, Drawing> = {
       <rect x="2.4" y="14.2" width="3" height="7.6" rx=".9" fill={h.dark} />
     </>
   ),
-  // Padlock — fixed-term time deposits.
+  // Padlock, fixed-term time deposits.
   lock: (h) => (
     <>
       <path d="M7.5 10V7.5a4.5 4.5 0 0 1 9 0V10" stroke={h.dark} strokeWidth="2.2" fill="none" strokeLinecap="round" />
@@ -260,7 +260,7 @@ const D: Record<string, Drawing> = {
       <rect x="11.2" y="15.5" width="1.6" height="2.6" rx=".8" fill={h.light} />
     </>
   ),
-  // Wallet — e-wallets and general spending accounts.
+  // Wallet, e-wallets and general spending accounts.
   wallet: (h) => (
     <>
       <rect x="5" y="4" width="13" height="5.5" rx="1.6" fill={h.light} />
@@ -347,7 +347,7 @@ const resolve = (category: string | undefined, type: IllustrationKind) => {
   return { draw: D[drawing], hue: HUES[hue] };
 };
 
-/** Category colour (main hue) — used for charts so they match the illustrations. */
+/** Category colour (main hue), used for charts so they match the illustrations. */
 export const getCategoryColor = (category: string | undefined, type: IllustrationKind = "expense") =>
   resolve(category, type).hue.main;
 
@@ -408,3 +408,94 @@ export const subCategoryOptions = (map: Record<string, string[]>, type: "expense
       icon: <CategoryIllustration category={category} type={type} size={size} />,
     })),
   );
+
+export type InvestmentActivityKind = "topup" | "return" | "withdrawal" | "manual";
+
+const coinStack = (h: Hue) => (
+  <>
+    <rect x="2.5" y="17.6" width="11" height="3.4" rx="1.7" fill={h.main} />
+    <rect x="3.5" y="13.8" width="11" height="3.4" rx="1.7" fill={h.light} />
+    <rect x="2.5" y="10" width="11" height="3.4" rx="1.7" fill={h.main} />
+  </>
+);
+
+const INVESTMENT_ACTIVITY: Record<InvestmentActivityKind, { draw: Drawing; hue: Hue; label: string }> = {
+  // Coin dropping onto the stack: money moved into the portfolio.
+  topup: {
+    label: "Top up",
+    hue: HUES.indigo,
+    draw: (h) => (
+      <>
+        {coinStack(h)}
+        <circle cx="18.6" cy="5.4" r="3" fill={h.main} />
+        <circle cx="18.6" cy="5.4" r="1.4" fill={h.light} />
+        <path d="M18.6 10.4v4.8m-2-2 2 2 2-2" stroke={h.dark} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    ),
+  },
+  // Rising bars with a trend arrow: gain / return credited.
+  return: {
+    label: "Return",
+    hue: HUES.emerald,
+    draw: (h) => (
+      <>
+        <rect x="3.5" y="14.5" width="4" height="6.5" rx="1.2" fill={h.light} />
+        <rect x="10" y="11" width="4" height="10" rx="1.2" fill={h.light} />
+        <rect x="16.5" y="7.5" width="4" height="13.5" rx="1.2" fill={h.main} />
+        <path d="M3.5 11 8.5 6.5l3.5 3L18.5 3.5" stroke={h.dark} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M15 3.3h3.7V7" stroke={h.dark} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    ),
+  },
+  // Coin lifting off the stack: money taken out.
+  withdrawal: {
+    label: "Withdraw",
+    hue: HUES.amber,
+    draw: (h) => (
+      <>
+        {coinStack(h)}
+        <path d="M18.6 15.2v-5m-2 2 2-2 2 2" stroke={h.dark} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="18.6" cy="5.4" r="3" fill={h.main} />
+        <circle cx="18.6" cy="5.4" r="1.4" fill={h.light} />
+      </>
+    ),
+  },
+  // Ledger page with a pencil: entry logged by hand.
+  manual: {
+    label: "Manual entry",
+    hue: HUES.slate,
+    draw: (h) => (
+      <>
+        <rect x="3.5" y="3" width="13" height="18" rx="2.4" fill={h.light} />
+        <path d="M6.5 7.5h7M6.5 11h7M6.5 14.5h4" stroke={h.main} strokeWidth="1.6" strokeLinecap="round" />
+        <path d="m14.2 19.6.6-3.2 6-6a1.6 1.6 0 0 1 2.3 2.3l-6 6z" fill={h.main} />
+        <path d="m14.2 19.6.6-3.2 2.6 2.6z" fill={h.dark} />
+      </>
+    ),
+  },
+};
+
+/** Illustration tile for an investment activity row (same tile style as CategoryIllustration). */
+export const InvestmentActivityIllustration = ({
+  kind,
+  size = 30,
+  className = "",
+}: {
+  kind: InvestmentActivityKind;
+  size?: number;
+  className?: string;
+}) => {
+  const { draw, hue, label } = INVESTMENT_ACTIVITY[kind];
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center justify-center ${className}`}
+      style={{ width: size, height: size, borderRadius: Math.round(size / 4), backgroundColor: `${hue.main}1F` }}
+      title={label}
+      aria-hidden="true"
+    >
+      <svg viewBox="0 0 24 24" width={Math.round(size * 0.66)} height={Math.round(size * 0.66)} fill="none">
+        {draw(hue)}
+      </svg>
+    </span>
+  );
+};

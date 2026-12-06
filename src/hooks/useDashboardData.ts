@@ -99,12 +99,12 @@ export const useDashboardData = (selectedMonth?: string) => {
         .reduce((sum, i) => sum + i.amount, 0),
     [incomes, currentMonth],
   );
-  // All unallocated side income (a backlog, regardless of month) — used by the attention strip.
+  // All unallocated side income (a backlog, regardless of month), used by the attention strip.
   const pendingFreelanceIncomes = useMemo(
     () => incomes.filter((i) => i.status === "pending"),
     [incomes],
   );
-  // Only the selected month's unallocated side income — used next to that month's total.
+  // Only the selected month's unallocated side income, used next to that month's total.
   const monthPendingFreelanceCount = useMemo(
     () => pendingFreelanceIncomes.filter((i) => i.date.startsWith(currentMonth)).length,
     [pendingFreelanceIncomes, currentMonth],

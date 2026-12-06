@@ -38,7 +38,7 @@ interface BankLogoProps {
   name: string; // bank / wallet / card name as stored, e.g. "BCA CC", "Mandiri Family"
   size?: number; // px
   className?: string;
-  /** White single-colour mark with no tile — for use on dark surfaces (e.g. the card visual). */
+  /** White single-colour mark with no tile, for use on dark surfaces (e.g. the card visual). */
   mono?: boolean;
 }
 

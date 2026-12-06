@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2, FileText, Plus } from "lucide-react";
 import { useAccountsStore } from "../stores/useAccountsStore";
 import { useStatementStore } from "../stores/useStatementStore";
 import { useSimpleTransactionStore } from "../stores/useSimpleTransactionStore";
+import { useUIStore } from "../stores/useUIStore";
 import { useSimpleModeConfig } from "../hooks/useSimpleModeConfig";
 import type { Account } from "../types/account";
 import type { StatementBank } from "../services/import/statementTypes";
@@ -32,7 +33,7 @@ const statementBankOf = (account: Account) =>
 
 const typeLabel = (t: string) => ACCOUNT_TYPE_OPTIONS.find((o) => o.value === t)?.label ?? t;
 const monthLabel = (m: string) => format(parseISO(`${m}-01`), "MMMM yyyy");
-const money = (n: number | null) => (n === null ? "—" : formatCurrency(Math.round(n)));
+const money = (n: number | null) => (n === null ? "-" : formatCurrency(Math.round(n)));
 
 const STATUS: Record<AccountMonth["status"], { tone: "success" | "danger" | "neutral" | "warning"; label: string }> = {
   reconciled: { tone: "success", label: "Reconciled" },
@@ -47,7 +48,8 @@ export const SimpleAccountsPage = () => {
   const transactions = useSimpleTransactionStore((s) => s.transactions);
   const { config } = useSimpleModeConfig();
 
-  const [month, setMonth] = useState(format(new Date(), "yyyy-MM"));
+  const month = useUIStore((s) => s.simpleMonth);
+  const setMonth = useUIStore((s) => s.setSimpleMonth);
   const [drawer, setDrawer] = useState<{
     account: Account | null;
     mode?: "view" | "edit";
@@ -213,7 +215,7 @@ export const SimpleAccountsPage = () => {
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {known.length === rows.length
                   ? `Across ${plural(rows.length, "account")}`
-                  : `${known.length} of ${rows.length} accounts — the rest need a statement or a starting balance`}
+                  : `${known.length} of ${rows.length} accounts. The rest need a statement or a starting balance`}
               </p>
             </div>
           </div>
@@ -355,7 +357,7 @@ export const SimpleAccountsPage = () => {
                     <p className="text-sm text-gray-500 dark:text-gray-400">
                       {canImport
                         ? `Import a ${account.bank} e-statement to start this account's balance, or set a starting balance.`
-                        : "No e-statement import for this provider yet — set a starting balance to track it."}
+                        : "No e-statement import for this provider yet. Set a starting balance to track it."}
                       {m.inCount + m.outCount > 0 &&
                         ` ${plural(m.inCount + m.outCount, "transaction")} this month (+${formatCurrency(m.moneyIn)} / −${formatCurrency(m.moneyOut)}).`}
                     </p>
@@ -389,7 +391,7 @@ export const SimpleAccountsPage = () => {
                       <div>
                         <dt className="text-xs text-gray-500 dark:text-gray-400">Closing (statement)</dt>
                         <dd className="font-semibold tabular-nums text-gray-900 dark:text-white">
-                          {m.statement ? money(m.statement.closingBalance) : "—"}
+                          {m.statement ? money(m.statement.closingBalance) : "-"}
                         </dd>
                         {m.status === "off" && m.difference !== null && (
                           <dd className="text-[11px] font-medium text-rose-600 dark:text-rose-400">

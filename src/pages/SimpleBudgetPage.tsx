@@ -262,7 +262,7 @@ export const SimpleBudgetPage = () => {
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
               <span>
                 Pure income this month:{" "}
-                <strong className="font-semibold text-emerald-600 dark:text-emerald-400">{rp(monthlyPureIncome)}</strong> —
+                <strong className="font-semibold text-emerald-600 dark:text-emerald-400">{rp(monthlyPureIncome)}</strong>.
                 "% of income" below is relative to this figure.
               </span>
             </div>

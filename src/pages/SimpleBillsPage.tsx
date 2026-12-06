@@ -3,6 +3,7 @@ import { format, parseISO } from "date-fns";
 import { AlertCircle, CheckCircle2, Plus, Undo2 } from "lucide-react";
 import { useBillStore } from "../stores/useBillStore";
 import { useSimpleTransactionStore } from "../stores/useSimpleTransactionStore";
+import { useUIStore } from "../stores/useUIStore";
 import type { Bill } from "../types/bill";
 import { billsForMonth, type BillMonth, type BillStatus } from "../utils/billMatch";
 import { billForMonth } from "../utils/recurring";
@@ -51,7 +52,8 @@ const RANK: Record<BillStatus, number> = {
 export const SimpleBillsPage = () => {
   const { bills, addBill, updateBill, deleteBill, setManuallyPaid } = useBillStore();
   const transactions = useSimpleTransactionStore((s) => s.transactions);
-  const [month, setMonth] = useState(format(new Date(), "yyyy-MM"));
+  const month = useUIStore((s) => s.simpleMonth);
+  const setMonth = useUIStore((s) => s.setSimpleMonth);
   const [drawer, setDrawer] = useState<{ bill: Bill | null; mode?: "view" | "edit" } | null>(null);
   const today = format(new Date(), "yyyy-MM-dd");
 
@@ -131,7 +133,7 @@ export const SimpleBillsPage = () => {
             <EmptyState
               illustration="calendar"
               title="No bills yet"
-              description="Add the bills you pay every month, week or year. Each month they're ticked off when a matching transaction comes in from your statements — nothing is posted twice."
+              description="Add the bills you pay every month, week or year. Each month they're ticked off when a matching transaction comes in from your statements, so nothing is posted twice."
               className="py-16"
               action={
                 <button type="button" onClick={() => setDrawer({ bill: null })} className={emptyPrimaryBtn}>
@@ -268,7 +270,7 @@ export const SimpleBillsPage = () => {
         {missing > 0 && (
           <p className="text-xs text-gray-500 dark:text-gray-400">
             "Not found" means no transaction this month matches the bill's keyword or category and amount. Import the
-            statement it was paid from, or check the bill's keyword — or mark it paid if it was paid outside any statement.
+            statement it was paid from, or check the bill's keyword, or mark it paid if it was paid outside any statement.
           </p>
         )}
 
@@ -334,7 +336,7 @@ export const SimpleBillsPage = () => {
                               <span>·</span>
                               <span className="truncate">
                                 {t.fromCC ? t.creditCardName || "Credit card" : t.fromBank}
-                                {t.description ? ` — ${t.description}` : ""}
+                                {t.description ? ` · ${t.description}` : ""}
                               </span>
                             </li>
                           );

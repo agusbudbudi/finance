@@ -172,7 +172,7 @@ export const IncomeOverview = ({ month, onMonthChange, onAddClick, onImportClick
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
           <span>
             <strong className="font-semibold text-gray-900 dark:text-white">{rp(stats.switchingTotal)}</strong> came back
-            from transfers, reimbursements or loans ({plural(stats.switchingCount, "record")}, "Switching In", Account Transfer &amp; Loan) — not counted as income.
+            from transfers, reimbursements or loans ({plural(stats.switchingCount, "record")}, "Switching In", Account Transfer &amp; Loan), not counted as income.
           </span>
         </div>
       </section>

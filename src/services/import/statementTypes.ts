@@ -47,6 +47,6 @@ export interface ParsedStatement {
   openingBalance: number;
   closingBalance: number;
   checks: StatementCheck[];
-  /** Structure-only summary for bug reports — no amounts, names or notes. */
+  /** Structure-only summary for bug reports, no amounts, names or notes. */
   debug: Record<string, unknown>;
 }

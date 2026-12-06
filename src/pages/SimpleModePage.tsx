@@ -3,21 +3,14 @@ import { useSearchParams } from "react-router-dom";
 import { ExpenseOverview } from "../components/simple-mode/ExpenseOverview";
 import { TransactionList } from "../components/simple-mode/TransactionList";
 import { TransactionModal } from "../components/simple-mode/TransactionModal";
-import { BulkUploadModal } from "../components/simple-mode/BulkUploadModal";
-import { ImportChooserModal } from "../components/simple-mode/ImportChooserModal";
-import { StatementImportModal } from "../components/simple-mode/StatementImportModal";
-import type { StatementBank } from "../services/import/statementTypes";
 import { SimpleTransaction } from "../types/simpleTransaction";
 import { useUIStore } from "../stores/useUIStore";
 
 export const SimpleModePage = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
-  const [isChooserOpen, setIsChooserOpen] = useState(false);
-  const [isStatementOpen, setIsStatementOpen] = useState(false);
-  const [statementBank, setStatementBank] = useState<StatementBank | undefined>(undefined);
   const selectedMonth = useUIStore((s) => s.simpleMonth);
   const setSelectedMonth = useUIStore((s) => s.setSimpleMonth);
+  const openImport = useUIStore((s) => s.openImport);
   const [searchParams] = useSearchParams();
   const urlMonth = searchParams.get("month");
 
@@ -54,7 +47,7 @@ export const SimpleModePage = () => {
         month={selectedMonth}
         onMonthChange={setSelectedMonth}
         onAddClick={handleAddClick}
-        onBulkUploadClick={() => setIsChooserOpen(true)}
+        onBulkUploadClick={openImport}
       />
 
       <TransactionList type="expense" month={selectedMonth} onEditClick={handleEditClick} onViewClick={handleViewClick} />
@@ -72,20 +65,6 @@ export const SimpleModePage = () => {
         mode={drawerMode}
       />
 
-      <ImportChooserModal
-        isOpen={isChooserOpen}
-        onClose={() => setIsChooserOpen(false)}
-        onPickStatement={(bank) => {
-          setStatementBank(bank);
-          setIsStatementOpen(true);
-        }}
-        onPickExcel={() => setIsBulkModalOpen(true)}
-      />
-      <StatementImportModal isOpen={isStatementOpen} bank={statementBank} onClose={() => setIsStatementOpen(false)} />
-      <BulkUploadModal
-        isOpen={isBulkModalOpen}
-        onClose={() => setIsBulkModalOpen(false)}
-      />
     </div>
   );
 };

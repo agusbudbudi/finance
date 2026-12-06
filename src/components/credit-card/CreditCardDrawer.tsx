@@ -257,7 +257,7 @@ export const CreditCardDrawer = ({
               </span>
             </span>
           ) : (
-            "—"
+            "-"
           ),
         ],
         ["Cycle", "Current statement cycle"],

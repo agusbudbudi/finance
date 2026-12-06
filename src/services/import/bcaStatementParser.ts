@@ -302,7 +302,7 @@ export const parseBcaStatement = (segs: TextSegment[]): ParsedStatement => {
         ? `Closing ${fmt(closing)} matches`
         : bad > 0
           ? `${bad} printed balance${bad === 1 ? "" : "s"} didn't match the running total: ${where}`
-          : `Expected closing ${fmt(expected)}, statement says ${fmt(closing)} — some rows were not read`,
+          : `Expected closing ${fmt(expected)}, statement says ${fmt(closing)}. Some rows were not read`,
     });
 
     const cr = blockMoney(sec.block, "MUTASI CR");
@@ -323,7 +323,7 @@ export const parseBcaStatement = (segs: TextSegment[]): ParsedStatement => {
   });
 
   const rows = sections.flatMap((s) => s.rows);
-  if (rows.length === 0) checks.push({ ok: false, label: "No transactions found — is this a BCA e-statement?" });
+  if (rows.length === 0) checks.push({ ok: false, label: "No transactions found. Is this a BCA e-statement?" });
 
   return {
     bank: "BCA",

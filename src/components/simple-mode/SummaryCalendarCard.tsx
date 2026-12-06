@@ -102,10 +102,10 @@ export const SummaryCalendarCard = ({
   return (
     <section
       aria-label="Daily activity calendar and recent transactions"
-      className="grid grid-cols-1 gap-6 rounded-lg border border-gray-100 bg-white p-5 lg:grid-cols-12 lg:gap-8 dark:border-gray-800 dark:bg-gray-900"
+      className="flex min-w-0 flex-col gap-6 rounded-lg border border-gray-100 bg-white p-5 dark:border-gray-800 dark:bg-gray-900"
     >
-      {/* Left: Month Calendar Grid */}
-      <div className="flex flex-col lg:col-span-5">
+      {/* Top: Month Calendar Grid */}
+      <div className="flex flex-col">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-semibold text-gray-900 dark:text-white">
@@ -190,8 +190,8 @@ export const SummaryCalendarCard = ({
         </div>
       </div>
 
-      {/* Right: Recent Activity */}
-      <div className="flex flex-col border-t border-gray-100 pt-5 lg:col-span-7 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0 dark:border-gray-800">
+      {/* Bottom: Recent Activity */}
+      <div className="flex flex-col border-t border-gray-100 pt-5 dark:border-gray-800">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-semibold text-gray-900 dark:text-white">

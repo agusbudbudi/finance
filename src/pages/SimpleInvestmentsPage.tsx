@@ -2,9 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import {
-  ArrowDownLeft,
   ArrowRight,
-  ArrowUpRight,
   ChevronDown,
   Percent,
   Plus,
@@ -25,6 +23,8 @@ import { useInvestmentStore } from "../stores/useInvestmentStore";
 import { useAccountsStore } from "../stores/useAccountsStore";
 import { useStatementStore } from "../stores/useStatementStore";
 import { useSimpleTransactionStore } from "../stores/useSimpleTransactionStore";
+import { useUIStore } from "../stores/useUIStore";
+import { InvestmentActivityIllustration } from "../components/simple-mode/CategoryIllustration";
 import type { Account } from "../types/account";
 import type { InvestmentContribution, InvestmentProjection } from "../types/investment";
 import type { SimpleTransaction } from "../types/simpleTransaction";
@@ -134,7 +134,8 @@ export const SimpleInvestmentsPage = () => {
   const transactions = useSimpleTransactionStore((s) => s.transactions);
   const { config } = useSimpleModeConfig();
 
-  const [month, setMonth] = useState(format(new Date(), "yyyy-MM"));
+  const month = useUIStore((s) => s.simpleMonth);
+  const setMonth = useUIStore((s) => s.setSimpleMonth);
   const [activityFilter, setActivityFilter] = useState<"all" | "transactions" | "manual">("all");
   const [showAllActivity, setShowAllActivity] = useState(false);
   const [showTable, setShowTable] = useState(false);
@@ -853,21 +854,7 @@ export const SimpleInvestmentsPage = () => {
                             className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-md px-2 py-2.5 text-left transition-colors hover:bg-gray-50/70 dark:hover:bg-gray-800/40"
                           >
                             <div className="flex min-w-0 items-center gap-2.5">
-                              <span
-                                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${
-                                  isReturn
-                                    ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400"
-                                    : isWithdrawal
-                                      ? "bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400"
-                                      : "bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400"
-                                }`}
-                              >
-                                {isWithdrawal ? (
-                                  <ArrowUpRight className="h-4 w-4" />
-                                ) : (
-                                  <ArrowDownLeft className="h-4 w-4" />
-                                )}
-                              </span>
+                              <InvestmentActivityIllustration kind={isReturn ? "return" : isWithdrawal ? "withdrawal" : "topup"} />
                               <div className="min-w-0">
                                 <p className="truncate text-sm font-medium text-gray-900 dark:text-white">
                                   {act.title}
@@ -906,9 +893,7 @@ export const SimpleInvestmentsPage = () => {
                         className="flex items-center justify-between gap-3 py-2.5"
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300">
-                            <TrendingUp className="h-4 w-4" />
-                          </span>
+                          <InvestmentActivityIllustration kind="manual" />
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium text-gray-900 dark:text-white">
                               {c.product}

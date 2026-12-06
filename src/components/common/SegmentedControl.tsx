@@ -13,8 +13,8 @@ interface SegmentedControlProps<T extends string> {
   onChange: (value: T) => void;
   "aria-label": string;
   /**
-   * "toggle" (default): a form choice — role=group + aria-pressed, segments share the full width.
-   * "tabs": switches a view — role=tablist + aria-selected, full width on mobile, fit from `sm`.
+   * "toggle" (default): a form choice, role=group + aria-pressed, segments share the full width.
+   * "tabs": switches a view, role=tablist + aria-selected, full width on mobile, fit from `sm`.
    */
   mode?: "toggle" | "tabs";
   /** md = h-9 text-sm (pages, forms) · sm = h-8 text-xs (compact cards). */

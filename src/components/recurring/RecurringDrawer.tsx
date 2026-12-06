@@ -344,7 +344,7 @@ export const RecurringDrawer = ({
           ) : (
             <span className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
               <AlertCircle className="h-3.5 w-3.5" />
-              Not set — required to post
+              Not set, required to post
             </span>
           ),
         ],
@@ -356,14 +356,14 @@ export const RecurringDrawer = ({
               Posted for {format(parseISO(`${selectedMonth}-01`), "MMMM yyyy")}
             </span>
           ) : !sub.isActive ? (
-            <span className="text-gray-500 dark:text-gray-400">Paused — edit to resume</span>
+            <span className="text-gray-500 dark:text-gray-400">Paused. Edit to resume</span>
           ) : !bill.isDue ? (
             <span className="text-gray-500 dark:text-gray-400">Not due this month</span>
           ) : (
             <span className="text-gray-600 dark:text-gray-300">Pending</span>
           ),
         ],
-        ["Note", sub.note || <span className="text-gray-400">—</span>],
+        ["Note", sub.note || <span className="text-gray-400">-</span>],
       ];
       return (
         <div className="flex flex-col gap-6">
@@ -393,7 +393,7 @@ export const RecurringDrawer = ({
               <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" />
               <span>
                 Posted bills are locked so they always match the expense that was recorded. To change or remove it,
-                delete the "Recurring: {sub.name}" expense in Spending first — the bill becomes editable again.
+                delete the "Recurring: {sub.name}" expense in Spending first. The bill becomes editable again.
               </span>
             </div>
           )}

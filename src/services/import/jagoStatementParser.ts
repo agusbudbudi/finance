@@ -188,10 +188,10 @@ export const parseJagoStatement = (segs: TextSegment[]): JagoStatement => {
     checks.push({
       ok,
       label: `${p.name}: ${p.rows.length} ${p.rows.length === 1 ? "transaction" : "transactions"}`,
-      detail: ok ? `Closing ${fmt(p.closing)} matches` : `Expected closing ${fmt(expected)}, statement says ${fmt(p.closing)} — some rows were not read`,
+      detail: ok ? `Closing ${fmt(p.closing)} matches` : `Expected closing ${fmt(expected)}, statement says ${fmt(p.closing)}. Some rows were not read`,
     });
   }
-  if (pockets.length === 0) checks.push({ ok: false, label: "No pockets found — is this a Jago monthly statement?" });
+  if (pockets.length === 0) checks.push({ ok: false, label: "No pockets found. Is this a Jago monthly statement?" });
   if (badDates > 0) checks.push({ ok: false, label: `${badDates} rows skipped`, detail: "their date couldn't be read" });
 
   const openingBalance = pockets.reduce((s, p) => s + (p.previous ?? 0), 0);
