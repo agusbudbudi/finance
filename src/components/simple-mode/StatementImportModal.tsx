@@ -61,6 +61,9 @@ interface Draft {
 const rp = (n: number) => `Rp ${Math.abs(n).toLocaleString("id-ID")}`;
 
 const OWN_TRANSFER = "Account Transfer";
+/** A row whose money is already counted through the other side's record: importing it always double-counts. */
+const isLocked = (d: Draft) => d.duplicate === "transfer";
+
 const shiftDay = (date: string, days: number) => format(addDays(parseISO(date), days), "yyyy-MM-dd");
 
 export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Props) => {
@@ -237,14 +240,15 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
   };
 
   const update = (key: string, patch: Partial<Draft>) =>
-    setDrafts((ds) => ds.map((d) => (d.key === key ? { ...d, ...patch } : d)));
+    setDrafts((ds) => ds.map((d) => (d.key === key && !(isLocked(d) && patch.include) ? { ...d, ...patch } : d)));
 
   const included = drafts.filter((d) => d.include);
   const missing = included.filter((d) => !d.category || !d.subCategory).length;
-  const allSelected = drafts.length > 0 && drafts.every((d) => d.include);
+  const selectable = drafts.filter((d) => !isLocked(d));
+  const allSelected = selectable.length > 0 && selectable.every((d) => d.include);
   const toggleSelectAll = () => {
     const next = !allSelected;
-    setDrafts((ds) => ds.map((d) => ({ ...d, include: next })));
+    setDrafts((ds) => ds.map((d) => (isLocked(d) ? d : { ...d, include: next })));
   };
   const internalRows = statement?.rows.filter((r) => r.kind === "internal") ?? [];
   const failedChecks = statement?.checks.filter((c) => !c.ok) ?? [];
@@ -653,7 +657,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
                   {plural(transferCount, "transfer")} between your own accounts already recorded
                 </p>
                 <p className="mt-0.5 text-emerald-800/80 dark:text-emerald-200/80">
-                  Already in your records as an Account Transfer into {statement.bank} (same amount, same or previous day). Left unchecked so it isn't counted twice.
+                  Already in your records as an Account Transfer into {statement.bank} (same amount, same or previous day). It can't be selected, so it isn't counted twice.
                 </p>
               </div>
             </div>
@@ -762,7 +766,7 @@ const DraftRow = ({
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <Checkbox
           checked={d.include}
-          disabled={disabled}
+          disabled={disabled || isLocked(d)}
           onChange={(checked) => onChange({ include: checked })}
           ariaLabel={`Include ${d.description}`}
           className="shrink-0"
