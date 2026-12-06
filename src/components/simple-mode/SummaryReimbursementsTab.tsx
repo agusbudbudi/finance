@@ -210,18 +210,24 @@ export const SummaryReimbursementsTab = ({
                   <div className="lg:col-span-5 min-w-0">
                     <div className="flex items-start gap-3">
                       <CategoryIllustration category={p.out.category} type="expense" size={30} />
-                      <div className="min-w-0">
+                      <div className="flex-1">
                         <button type="button" onClick={() => onSelectTx(p.out)} className="flex flex-col gap-1.5 text-left w-full">
                           <div className="flex items-center justify-between w-full">
-                            <div className="flex-1 min-w-0 flex items-center gap-1.5">
-                              <p className="truncate text-sm font-medium text-gray-900 dark:text-white">{p.out.description || p.out.subCategory || p.out.category}</p>
-                              <StatusBadge tone="success" size="sm">Pair #{p.pairNum}</StatusBadge>
+                            <div>
+                              <div className="flex-1 min-w-0 flex items-center gap-1.5">
+                                <p className="truncate text-sm font-medium text-gray-900 dark:text-white">{p.out.description || p.out.subCategory || p.out.category}</p>
+                                <StatusBadge tone="success" size="sm">Pair #{p.pairNum}</StatusBadge>
+                              </div>
+
+                              <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-gray-500 dark:text-gray-400">
+                                <span>{format(parseISO(p.out.date), "d MMM")}</span> <span>·</span> <span>{p.out.category} › {p.out.subCategory}</span>
+                              </p>
                             </div>
-                            <span className="text-sm font-semibold text-gray-900 dark:text-white tabular-nums shrink-0">−{formatCurrency(p.out.amount)}</span>
+                            <div>
+                              <span className="text-sm font-semibold text-gray-900 dark:text-white tabular-nums shrink-0">−{formatCurrency(p.out.amount)}</span>
+                            </div>
                           </div>
-                          <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-gray-500 dark:text-gray-400">
-                            <span>{format(parseISO(p.out.date), "d MMM")}</span> <span>·</span> <span>{p.out.category} › {p.out.subCategory}</span>
-                          </p>
+
                         </button>
                       </div>
                     </div>
