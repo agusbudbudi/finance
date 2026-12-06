@@ -232,7 +232,6 @@ export const SummaryReimbursementsTab = ({
                     </button>
                     <span className="mt-1 block text-right text-sm font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">+{formatCurrency(p.in.amount)}</span>
                   </div>
-                  <div className="lg:col-span-2 flex flex-col lg:items-end"><span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400">Net</span> <span className="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">Rp 0</span></div>
                 </div>
               </li>
             ))}
@@ -247,7 +246,7 @@ export const SummaryReimbursementsTab = ({
         <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3.5 dark:border-gray-800">
           <div>
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
-              Switching out — unpaired
+              Switching out - unpaired
             </h3>
             <p className="text-xs text-gray-500 dark:text-gray-400">
               {plural(unpairedOut.length, "item")} shown · paid out / transferred
@@ -315,7 +314,7 @@ export const SummaryReimbursementsTab = ({
         <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3.5 dark:border-gray-800">
           <div>
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
-              Switching in — unpaired
+              Switching in - unpaired
             </h3>
             <p className="text-xs text-gray-500 dark:text-gray-400">
               {plural(unpairedIn.length, "item")} shown · reimbursed / received
