@@ -650,8 +650,6 @@ export const SimpleSummaryPage = () => {
         <SummaryReimbursementsTab
           switchingOut={s.switchingOut}
           switchingIn={s.switchingIn}
-          totalOut={s.totalSwitchingOut}
-          totalIn={s.totalSwitchingIn}
           net={s.netSwitching}
           onSelectTx={(tx) => {
             setOpenDay(null);
