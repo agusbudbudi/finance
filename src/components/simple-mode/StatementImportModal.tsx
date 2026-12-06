@@ -44,8 +44,17 @@ interface Draft {
   description: string;
   /** Matched existing transaction id (same externalId), checking it updates instead of duplicating. */
   existingId?: string;
-  /** exact: already imported · possible: entered by hand · transfer: other side of an own-account transfer already recorded */
+  /**
+   * exact: already imported · possible: entered by hand · transfer: an own-account transfer already
+   * recorded that already moves money into this bank, so this row would count it twice.
+   */
   duplicate: "exact" | "possible" | "transfer" | null;
+  /**
+   * The other leg of this own-account transfer is recorded, but it doesn't move money for this bank.
+   * The row is imported for this bank's side only, without a counterparty, so the other account
+   * isn't credited a second time.
+   */
+  otherLegRecorded?: boolean;
   guessed: boolean;
 }
 
@@ -119,24 +128,24 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
               t.amount === amount &&
               (type === "expense" ? t.fromBank === st.bank : t.toBank === st.bank),
           );
-        // Other side of a transfer between own accounts that's already recorded: money left one bank
-        // on day D and arrived at the other on D or D+1, same amount, filed under Account Transfer.
-        const transferSide =
-          !exact &&
-          !possible &&
-          transactions.some((t) => {
-            if (t.category !== OWN_TRANSFER || t.amount !== amount) return false;
-            const tIsIncome = t.type === "income";
-            if (type === "income" && !tIsIncome) {
-              // Arriving here; the recorded outgoing leg went to this bank (or didn't say where).
-              return (!t.toBank || t.toBank === st.bank) && t.fromBank !== st.bank && (t.date === r.date || t.date === shiftDay(r.date, -1));
-            }
-            if (type === "expense" && tIsIncome) {
-              // Leaving here; the recorded incoming leg landed in another bank on D or D+1.
-              return t.toBank !== st.bank && (t.date === r.date || t.date === shiftDay(r.date, 1));
-            }
-            return false;
-          });
+        // Own-account transfer already recorded from the other bank's side: money left one bank on
+        // day D and arrived at the other on D or D+1, same amount, filed under Account Transfer.
+        // Only an expense leg naming this bank as destination already moves money here (an income
+        // leg credits its own bank only, see transactionFlows), so only that one makes this row a
+        // duplicate. Any other match means this bank's side is still missing.
+        const legs = exact || possible
+          ? []
+          : transactions.filter((t) => {
+              if (t.category !== OWN_TRANSFER || t.amount !== amount) return false;
+              const tIsIncome = t.type === "income";
+              if (type === "income" && !tIsIncome)
+                return t.fromBank !== st.bank && (t.date === r.date || t.date === shiftDay(r.date, -1));
+              if (type === "expense" && tIsIncome)
+                return t.toBank !== st.bank && (t.date === r.date || t.date === shiftDay(r.date, 1));
+              return false;
+            });
+        const transferSide = type === "income" && legs.some((t) => t.toBank === st.bank);
+        const otherLegRecorded = !transferSide && legs.length > 0;
         const guess = existing
           ? null
           : suggestCategory(
@@ -152,12 +161,13 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
           row: r,
           include: !exact && !possible && !transferSide,
           type,
-          category: existing ? existing.category : transferSide ? OWN_TRANSFER : (r.kind === "internal" ? OWN_TRANSFER : (guess?.category ?? "")),
-          subCategory: existing ? existing.subCategory : transferSide ? "Antar Rekening" : (guess?.subCategory ?? ""),
+          category: existing ? existing.category : transferSide || otherLegRecorded ? OWN_TRANSFER : (r.kind === "internal" ? OWN_TRANSFER : (guess?.category ?? "")),
+          subCategory: existing ? existing.subCategory : transferSide || otherLegRecorded ? "Antar Rekening" : (guess?.subCategory ?? ""),
           description: existing?.description || defaultDescription,
           existingId: existing?.id,
           duplicate: exact ? "exact" : possible ? "possible" : transferSide ? "transfer" : null,
-          guessed: !existing && (transferSide || !!guess),
+          otherLegRecorded,
+          guessed: !existing && (transferSide || otherLegRecorded || !!guess),
         };
       });
   };
@@ -319,7 +329,9 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
         mark(d.key, "saving");
         const amount = Math.abs(d.row.amount);
         const existing = d.existingId ? transactions.find((t) => t.id === d.existingId) : undefined;
-        const detectedOther = d.category === OWN_TRANSFER ? otherBank(d) : undefined;
+        // When the other leg is already recorded it credits/debits the other bank itself; naming it
+        // here too would move that money twice.
+        const detectedOther = d.category === OWN_TRANSFER && !d.otherLegRecorded ? otherBank(d) : undefined;
         const fields = {
           type: d.type,
           date: d.row.date,
@@ -333,7 +345,9 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
             d.type === "income"
               ? statement.bank
               : d.category === OWN_TRANSFER
-                ? (detectedOther ?? existing?.toBank)
+                ? d.otherLegRecorded
+                  ? undefined
+                  : (detectedOther ?? existing?.toBank)
                 : undefined,
           amount,
           category: d.category,
@@ -370,32 +384,6 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
         setProgress(count);
       }
 
-      // When the other side of an own-account transfer was already recorded on a previous
-      // import but is missing its counterparty bank (otherBank() couldn't read it from the
-      // PDF text), back-fill it from this statement's bank so transactionFlows() allocates
-      // the money to both accounts instead of letting it disappear from one.
-      for (const d of drafts) {
-        if (d.duplicate !== "transfer") continue;
-        const existing = transactions.find(
-          (t) =>
-            t.category === OWN_TRANSFER &&
-            t.amount === Math.abs(d.row.amount) &&
-            t.date === d.row.date &&
-            t.type !== d.type
-        );
-        if (!existing) continue;
-        const updates: Partial<SimpleTransaction> = {};
-        if (d.type === "expense" && !existing.toBank && statement.bank !== existing.fromBank) {
-          updates.toBank = statement.bank;
-        }
-        if (d.type === "income" && !existing.fromBank && statement.bank !== existing.toBank) {
-          updates.fromBank = statement.bank;
-        }
-        if (Object.keys(updates).length > 0) {
-          await updateTransaction(existing.id, { ...existing, ...updates });
-          updated++;
-        }
-      }
       if (statement.month) {
         await saveStatement({
           bank: statement.bank,
@@ -665,7 +653,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
                   {plural(transferCount, "transfer")} between your own accounts already recorded
                 </p>
                 <p className="mt-0.5 text-emerald-800/80 dark:text-emerald-200/80">
-                  The other side is already in your records as Account Transfer (same amount, same or next day). Left unchecked so it isn't counted twice.
+                  Already in your records as an Account Transfer into {statement.bank} (same amount, same or previous day). Left unchecked so it isn't counted twice.
                 </p>
               </div>
             </div>
@@ -791,6 +779,7 @@ const DraftRow = ({
             )}
             {d.duplicate === "possible" && <StatusBadge size="sm" tone="warning">Possible duplicate</StatusBadge>}
             {d.duplicate === "transfer" && <StatusBadge size="sm" tone="success">Own transfer recorded</StatusBadge>}
+            {d.otherLegRecorded && <StatusBadge size="sm" tone="info">Other side recorded</StatusBadge>}
           </p>
           <p className="truncate text-xs text-gray-500">
             {format(parseISO(d.row.date), "EEE, d MMM")}

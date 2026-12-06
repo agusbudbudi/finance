@@ -24,7 +24,7 @@ export const Checkbox = ({
   ariaLabel,
 }: CheckboxProps) => (
   <label
-    className={`inline-flex items-center gap-2 cursor-pointer select-none ${disabled ? "opacity-50 cursor-not-allowed" : ""} ${className}`}
+    className={`relative inline-flex items-center gap-2 cursor-pointer select-none ${disabled ? "opacity-50 cursor-not-allowed" : ""} ${className}`}
   >
     <input
       type="checkbox"
