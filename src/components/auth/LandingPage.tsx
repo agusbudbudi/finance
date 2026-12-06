@@ -1,7 +1,9 @@
-import { ArrowRight, CheckCircle2, FileText, Lock } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronRight, FileText, Lock, Upload } from "lucide-react";
 import { DashboardIllustration } from "./AuthIllustrations";
 import { BankLogo } from "../common/BankLogo";
 import { buttonClass } from "../common/Button";
+import { StatusBadge } from "../common/StatusBadge";
+import { formatCurrency } from "../../utils/formatters";
 import { BillsArt, InvestmentsArt, LiquidAssetsArt, SpendingArt } from "../dashboard/HeroArt";
 
 interface LandingPageProps {
@@ -37,10 +39,95 @@ const FEATURES = [
   },
 ];
 
+/** Tiny static previews of each step, drawn with the real app components so they match the product. */
+const previewRow =
+  "flex min-w-0 items-center gap-2 overflow-hidden rounded-lg border border-gray-100 bg-white px-2.5 py-2 text-xs dark:border-gray-800 dark:bg-gray-900";
+
+const UploadPreview = () => (
+  <div className="space-y-2">
+    <div className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-primary-300 bg-white/70 py-3 text-xs font-medium text-primary-600 dark:border-primary-700 dark:bg-gray-900/50 dark:text-primary-300">
+      <Upload className="h-3.5 w-3.5" />
+      Drop your PDF here
+    </div>
+    <div className={previewRow}>
+      <BankLogo name="BCA" size={22} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-semibold">BCA_December.pdf</p>
+        <p className="text-[11px] text-gray-400">Read on this device</p>
+      </div>
+      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+    </div>
+  </div>
+);
+
+const ReviewPreview = () => (
+  <div className="space-y-2">
+    {[
+      { name: "Lunch", tag: "Food", amount: 48000 },
+      { name: "Monthly salary", tag: "Income", amount: 12000000, income: true },
+    ].map((r) => (
+      <div key={r.name} className={previewRow}>
+        <p className="min-w-0 flex-1 truncate font-semibold">{r.name}</p>
+        <StatusBadge tone="neutral" size="sm">{r.tag}</StatusBadge>
+        <span
+          className={`shrink-0 font-semibold tabular-nums ${r.income ? "text-emerald-600 dark:text-emerald-400" : ""}`}
+        >
+          {r.income ? "+" : "−"}
+          {formatCurrency(r.amount)}
+        </span>
+      </div>
+    ))}
+    <div className={`${previewRow} opacity-60`}>
+      <p className="min-w-0 flex-1 truncate font-semibold line-through">Lunch</p>
+      <StatusBadge tone="warning" size="sm">Duplicate, skipped</StatusBadge>
+    </div>
+  </div>
+);
+
+const MonthPreview = () => (
+  <div className="space-y-2">
+    <div className={`${previewRow} flex-col items-stretch gap-2`}>
+      <div className="flex items-baseline justify-between">
+        <span className="font-semibold">December reconciliation</span>
+        <span className="text-gray-500 dark:text-gray-400">
+          <strong className="tabular-nums text-gray-900 dark:text-white">3</strong> of 3
+        </span>
+      </div>
+      <div className="flex gap-1">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="h-1.5 flex-1 rounded-full bg-emerald-500" />
+        ))}
+      </div>
+    </div>
+    {["BCA", "Jago"].map((b) => (
+      <div key={b} className={previewRow}>
+        <BankLogo name={b} size={22} />
+        <p className="min-w-0 flex-1 truncate font-semibold">{b}</p>
+        <StatusBadge tone="success" size="sm">
+          <CheckCircle2 className="h-3 w-3" />
+          Reconciled
+        </StatusBadge>
+      </div>
+    ))}
+  </div>
+);
+
 const STEPS = [
-  { title: "Upload your e-statement", body: "Drop the PDF from your bank app. It is read on this device only." },
-  { title: "Review in one list", body: "Check categories, skip duplicates, and confirm what gets saved." },
-  { title: "See your month", body: "Summary, budgets, bills and accounts update together." },
+  {
+    preview: UploadPreview,
+    title: "Upload your e-statement",
+    body: "Drop the PDF from your bank app. It is read on this device only.",
+  },
+  {
+    preview: ReviewPreview,
+    title: "Review in one list",
+    body: "Check categories, skip duplicates, and confirm what gets saved.",
+  },
+  {
+    preview: MonthPreview,
+    title: "See your month",
+    body: "Summary, budgets, bills and accounts update together.",
+  },
 ];
 
 const PRIVACY_POINTS = [
@@ -191,7 +278,7 @@ const Ctas = ({
 
 /** Public front door at "/". Leads to sign-in / sign-up, or straight to the dashboard when signed in. */
 export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted }: LandingPageProps) => (
-  <div className="fixed inset-0 z-[9999] overflow-y-auto bg-white text-gray-900 dark:bg-gray-950 dark:text-white">
+  <div className="scrollbar-hide fixed inset-0 z-[9999] overflow-y-auto overflow-x-hidden bg-white text-gray-900 dark:bg-gray-950 dark:text-white">
     {/* Nav: brand blue, continuous with the hero */}
     <header className="sticky top-0 z-10 border-b border-white/10 bg-primary-500 text-white">
       <div className="mx-auto flex h-20 max-w-6xl items-center justify-between px-4 sm:px-6">
@@ -289,15 +376,18 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
               One system from statement to summary. No spreadsheets to keep in sync.
             </p>
           </div>
-          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Phone: swipeable row with the next card peeking in. From sm: grid. */}
+          <ul className="scrollbar-hide -mx-4 mt-10 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4">
             {FEATURES.map(({ art: Art, title, body }) => (
               <li
                 key={title}
-                className="rounded-2xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
+                className="w-[78%] shrink-0 snap-start rounded-2xl border border-gray-100 bg-white p-4 sm:w-auto sm:shrink dark:border-gray-800 dark:bg-gray-900"
               >
                 {/* Inset panel: blue fading to transparent, framed by the white card */}
-                <div className="flex h-full flex-col gap-4 rounded-lg bg-linear-to-b from-primary-100/80 to-transparent p-4 dark:from-primary-900/30">
-                  <Art size={48} />
+                <div className="flex h-full flex-col gap-5 rounded-lg bg-linear-to-b from-primary-100/80 to-transparent p-4 dark:from-primary-900/30">
+                  <div className="flex justify-center pt-2">
+                    <Art size={88} bare />
+                  </div>
                   <div className="space-y-1.5">
                     <h3 className="text-sm font-semibold">{title}</h3>
                     <p className="text-sm leading-relaxed text-gray-500 dark:text-gray-400">{body}</p>
@@ -311,19 +401,41 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
 
       {/* How it works */}
       <section aria-labelledby="steps-title" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <h2 id="steps-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
-          Three steps, once a month
-        </h2>
-        <ol className="mt-10 grid gap-6 md:grid-cols-3">
-          {STEPS.map((step, i) => (
-            <li key={step.title} className="flex gap-4">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-500 text-sm font-bold text-white">
-                {i + 1}
-              </span>
-              <div className="space-y-1">
-                <h3 className="text-sm font-semibold">{step.title}</h3>
-                <p className="text-sm leading-relaxed text-gray-500 dark:text-gray-400">{step.body}</p>
+        <div className="max-w-xl space-y-2">
+          <h2 id="steps-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
+            Three steps, once a month
+          </h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Import, check, done. The rest of your month follows from one statement.
+          </p>
+        </div>
+        <ol className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">
+          {STEPS.map(({ preview: Preview, title, body }, i) => (
+            <li
+              key={title}
+              className="relative flex min-w-0 flex-col rounded-2xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
+            >
+              {/* Inset panel, same as the feature cards */}
+              <div className="rounded-lg bg-linear-to-b from-primary-100/80 to-transparent p-4 dark:from-primary-900/30">
+                <Preview />
               </div>
+              <div className="flex gap-3 px-1 pb-1 pt-4">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-500 text-sm font-bold text-white">
+                  {i + 1}
+                </span>
+                <div className="space-y-1">
+                  <h3 className="text-sm font-semibold">{title}</h3>
+                  <p className="text-sm leading-relaxed text-gray-500 dark:text-gray-400">{body}</p>
+                </div>
+              </div>
+              {i < STEPS.length - 1 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-[18px] top-1/2 z-10 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-gray-100 bg-white text-gray-400 md:flex dark:border-gray-800 dark:bg-gray-900"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </span>
+              )}
             </li>
           ))}
         </ol>
@@ -333,7 +445,7 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
       <section aria-labelledby="privacy-title" className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
         {/* Double card like the feature cards: white frame, inset blue-to-transparent panel */}
         <div className="rounded-3xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-        <div className="grid items-center gap-6 overflow-hidden rounded-2xl bg-linear-to-b from-primary-100/80 to-transparent p-6 sm:p-8 lg:grid-cols-2 lg:gap-10 dark:from-primary-900/30">
+        <div className="grid grid-cols-1 items-center gap-6 overflow-hidden rounded-2xl bg-linear-to-b from-primary-100/80 to-transparent p-6 sm:p-8 lg:grid-cols-2 lg:gap-10 dark:from-primary-900/30">
           <div className="space-y-4">
             <PrivacyIllustration />
             <div className="space-y-2">
@@ -368,16 +480,44 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
         </div>
       </section>
 
-      {/* Final CTA */}
-      <section className="mx-auto max-w-6xl px-4 pb-20 text-center sm:px-6">
-        <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Ready to close this month?</h2>
-        <p className="mx-auto mt-2 max-w-md text-sm text-gray-500 dark:text-gray-400">
-          {signedIn
-            ? "Pick up where you left off."
-            : "Create an account in a minute, or sign in to pick up where you left off."}
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Ctas signedIn={signedIn} onOpenDashboard={onOpenDashboard} onSignIn={onSignIn} onGetStarted={onGetStarted} />
+      {/* Final CTA: brand-blue block, same language as the hero */}
+      <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
+        <div className="relative overflow-hidden rounded-3xl bg-primary-500 px-6 py-10 text-white sm:px-10 sm:py-12">
+          <img
+            src="/finance-logo.png"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-24 -right-16 h-72 w-72 opacity-[0.1] brightness-0 invert"
+          />
+          <div className="relative grid items-center gap-8 lg:grid-cols-[1fr_auto] lg:gap-12">
+            <div className="space-y-3">
+              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Ready to close this month?</h2>
+              <p className="max-w-lg text-sm leading-relaxed text-primary-100 sm:text-base">
+                {signedIn
+                  ? "Pick up where you left off."
+                  : "Upload one e-statement and see every balance reconciled. Create an account in a minute, or sign in to pick up where you left off."}
+              </p>
+              <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-primary-100">
+                <span>Reads e-statements from</span>
+                <span className="flex items-center gap-1.5">
+                  {STATEMENT_BANKS.map((b) => (
+                    <span key={b} title={b}>
+                      <BankLogo name={b} size={24} />
+                    </span>
+                  ))}
+                </span>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Ctas
+                onBrand
+                signedIn={signedIn}
+                onOpenDashboard={onOpenDashboard}
+                onSignIn={onSignIn}
+                onGetStarted={onGetStarted}
+              />
+            </div>
+          </div>
         </div>
       </section>
     </main>

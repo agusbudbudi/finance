@@ -13,16 +13,17 @@ const coin = "fill-amber-400 dark:fill-amber-300";
 const coinEdge = "fill-amber-500 dark:fill-amber-400";
 const knock = "stroke-white dark:stroke-gray-900";
 
-const Frame = ({ size, children }: { size: number; children: ReactNode }) => (
+/** `bare` drops the rounded tile, for placing the art on a tinted panel. */
+const Frame = ({ size, bare, children }: { size: number; bare?: boolean; children: ReactNode }) => (
   <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="shrink-0">
-    <rect className={disc} x="0" y="0" width="64" height="64" rx="16" />
+    {!bare && <rect className={disc} x="0" y="0" width="64" height="64" rx="16" />}
     {children}
   </svg>
 );
 
 /** Wallet with a banknote peeking out and a coin stack: "money you have". */
-export const LiquidAssetsArt = ({ size = 56 }: { size?: number }) => (
-  <Frame size={size}>
+export const LiquidAssetsArt = ({ size = 56, bare }: { size?: number; bare?: boolean }) => (
+  <Frame size={size} bare={bare}>
     <rect className={soft} x="15" y="15" width="28" height="15" rx="3" transform="rotate(-10 29 22)" />
     <rect className={main} x="10" y="22" width="36" height="27" rx="6" />
     <rect className={paper} strokeWidth="1.2" x="34" y="30" width="14" height="10" rx="5" />
@@ -39,8 +40,8 @@ export const LiquidAssetsArt = ({ size = 56 }: { size?: number }) => (
 );
 
 /** Shopping bag with a receipt and a coin heading out: "money going out". */
-export const SpendingArt = ({ size = 56 }: { size?: number }) => (
-  <Frame size={size}>
+export const SpendingArt = ({ size = 56, bare }: { size?: number; bare?: boolean }) => (
+  <Frame size={size} bare={bare}>
     <path className={paper} strokeWidth="1.2" d="M33 12h14a2 2 0 0 1 2 2v20l-3-1.8-3 1.8-3-1.8-3 1.8-3-1.8-3 1.8V14a2 2 0 0 1 2-2z" />
     <path className={`${soft.replace("fill", "stroke")} fill-none`} strokeWidth="2" strokeLinecap="round" d="M36 19h8M36 24h6" />
     <path className={`fill-none stroke-primary-700 dark:stroke-primary-300`} strokeWidth="2.2" strokeLinecap="round" d="M19 27v-3a6 6 0 0 1 12 0v3" />
@@ -54,8 +55,8 @@ export const SpendingArt = ({ size = 56 }: { size?: number }) => (
 );
 
 /** Coins dropping into an open tray: "money coming in". */
-export const IncomeArt = ({ size = 56 }: { size?: number }) => (
-  <Frame size={size}>
+export const IncomeArt = ({ size = 56, bare }: { size?: number; bare?: boolean }) => (
+  <Frame size={size} bare={bare}>
     <path className={`${soft.replace("fill", "stroke")} fill-none`} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" d="M32 10v14m-6-6 6 6 6-6" />
     <circle className={coinEdge} cx="24.5" cy="30.5" r="5.5" />
     <circle className={coin} cx="24" cy="30" r="5" />
@@ -67,8 +68,8 @@ export const IncomeArt = ({ size = 56 }: { size?: number }) => (
 );
 
 /** Piggy bank with a coin going in: "money kept". */
-export const SavingsArt = ({ size = 56 }: { size?: number }) => (
-  <Frame size={size}>
+export const SavingsArt = ({ size = 56, bare }: { size?: number; bare?: boolean }) => (
+  <Frame size={size} bare={bare}>
     <circle className={coinEdge} cx="30.5" cy="12.5" r="5.5" />
     <circle className={coin} cx="30" cy="12" r="5" />
     <path className={`${soft.replace("fill", "stroke")} fill-none`} strokeWidth="2" strokeLinecap="round" d="M13 33c-3.5 0-4.5-3-2-4.5" />
@@ -85,8 +86,8 @@ export const SavingsArt = ({ size = 56 }: { size?: number }) => (
 );
 
 /** Two stacked cards: "spending on credit". */
-export const CreditCardArt = ({ size = 56 }: { size?: number }) => (
-  <Frame size={size}>
+export const CreditCardArt = ({ size = 56, bare }: { size?: number; bare?: boolean }) => (
+  <Frame size={size} bare={bare}>
     <rect className={soft} x="18" y="13" width="34" height="23" rx="4" transform="rotate(8 35 24)" />
     <rect className={main} x="10" y="22" width="36" height="25" rx="4" />
     <rect className="fill-gray-900/25 dark:fill-black/30" x="10" y="28" width="36" height="5" />
@@ -96,8 +97,8 @@ export const CreditCardArt = ({ size = 56 }: { size?: number }) => (
 );
 
 /** Bill / calendar sheet with a check mark and coin badge: "scheduled bills". */
-export const BillsArt = ({ size = 56 }: { size?: number }) => (
-  <Frame size={size}>
+export const BillsArt = ({ size = 56, bare }: { size?: number; bare?: boolean }) => (
+  <Frame size={size} bare={bare}>
     <rect className={soft} x="16" y="13" width="32" height="36" rx="5" />
     <rect className={main} x="12" y="17" width="34" height="34" rx="5" />
     <path className={paper} strokeWidth="1.2" d="M16 26h26v19a2 2 0 0 1-2 2H18a2 2 0 0 1-2-2z" />
@@ -117,8 +118,8 @@ export const BillsArt = ({ size = 56 }: { size?: number }) => (
 );
 
 /** Rising bars with an upward growth arrow and coin: "projected wealth". */
-export const InvestmentsArt = ({ size = 56 }: { size?: number }) => (
-  <Frame size={size}>
+export const InvestmentsArt = ({ size = 56, bare }: { size?: number; bare?: boolean }) => (
+  <Frame size={size} bare={bare}>
     <rect className={soft} x="13" y="37" width="8" height="13" rx="2.5" />
     <rect className={soft} x="25" y="30" width="8" height="20" rx="2.5" />
     <rect className={main} x="37" y="22" width="8" height="28" rx="2.5" />
