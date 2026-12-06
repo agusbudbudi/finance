@@ -33,10 +33,11 @@ export const resolveAccount = (accounts: Account[], name?: string): Account | un
 export const transactionFlows = (t: SimpleTransaction): { name: string; delta: number }[] => {
   if (t.type === "income") {
     const flows: { name: string; delta: number }[] = t.toBank ? [{ name: t.toBank, delta: t.amount }] : [];
-    // Incoming own-account transfer imported from a statement names the source account in fromBank.
-    if (t.category === "Account Transfer" && !NOT_AN_ACCOUNT.has(norm(t.fromBank ?? ""))) {
-      flows.push({ name: t.fromBank, delta: -t.amount });
-    }
+    // Incoming own-account transfer: credit the destination account only.
+    // The source account is already debited by the corresponding expense side
+    // (same amount, same day, category Account Transfer). Subtracting fromBank
+    // here too would double-count the money out when both transfer sides exist,
+    // making the source account balance unreconciled.
     return flows;
   }
   if (t.fromCC) return []; // a card charge leaves the bank accounts alone until the bill is paid
