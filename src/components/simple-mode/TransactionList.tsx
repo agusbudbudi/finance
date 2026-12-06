@@ -125,6 +125,13 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
     return () => resetFilters();
   }, [resetFilters]);
 
+  // `?bank=` (from the Accounts page) pre-selects the bank filter. It stays in the URL so the
+  // effect above can't wipe it (React strict mode re-runs the reset); clearAll removes it.
+  const urlBank = searchParams.get("bank");
+  useEffect(() => {
+    if (urlBank) setFilters(isIncome ? { toSource: urlBank } : { fromSource: urlBank });
+  }, [urlBank, isIncome, setFilters]);
+
   // A date range only makes sense inside the month it was picked for; clear it when the month changes.
   const prevMonth = useRef(month);
   useEffect(() => {
@@ -160,10 +167,11 @@ export const TransactionList = ({ type = "expense", month, onEditClick, onViewCl
   const clearAll = () => {
     resetFilters();
     setSearch("");
-    if (searchParams.has("q") || searchParams.has("month")) {
+    if (searchParams.has("q") || searchParams.has("month") || searchParams.has("bank")) {
       const next = new URLSearchParams(searchParams);
       next.delete("q");
       next.delete("month");
+      next.delete("bank");
       setSearchParams(next, { replace: true });
     }
   };
