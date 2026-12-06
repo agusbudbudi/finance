@@ -28,7 +28,7 @@ import { plural } from "../utils/plural";
 import { CreditCardArt, IncomeArt, SavingsArt, SpendingArt } from "../components/dashboard/HeroArt";
 import { useUIStore } from "../stores/useUIStore";
 import { isNotCounted } from "../utils/simpleFlows";
-import { currentBalance } from "../utils/accountBalance";
+import { accountMonth, currentBalance } from "../utils/accountBalance";
 import { spentAcrossBudgets } from "../utils/simpleBudget";
 import { summarizeSimpleInvestments } from "../utils/simpleInvestment";
 import { formatCurrency } from "../utils/formatters";
@@ -48,6 +48,7 @@ import {
 } from "../components/simple-mode/SummaryCalendarCard";
 import { OverTimePositionCard } from "../components/simple-mode/OverTimePositionCard";
 import { OverTimeSavingsChart } from "../components/simple-mode/OverTimeSavingsChart";
+import { OverTimeLiquidAssets } from "../components/simple-mode/OverTimeLiquidAssets";
 import { OverTimeAccountsAndCards } from "../components/simple-mode/OverTimeAccountsAndCards";
 import { OverTimeTopCategories } from "../components/simple-mode/OverTimeTopCategories";
 import { SimpleAccountDrawer, type AccountPayload } from "../components/simple-mode/SimpleAccountDrawer";
@@ -216,6 +217,22 @@ export const SimpleSummaryPage = () => {
     const known = accountBalances.filter((r) => r.balance !== null);
     const totalBalance = known.reduce((sum, r) => sum + (r.balance ?? 0), 0);
 
+    // Change since last month end, over accounts with a balance in both months (like for like).
+    const lastMonthStr = format(subMonths(now, 1), "yyyy-MM");
+    let liquidNow = 0;
+    let liquidLastMonth = 0;
+    let comparedCount = 0;
+    for (const r of known) {
+      const prev = accountMonth(r.account, lastMonthStr, accounts, transactions, statements).closing;
+      if (prev === null) continue;
+      liquidNow += r.balance ?? 0;
+      liquidLastMonth += prev;
+      comparedCount++;
+    }
+    const liquidChange = comparedCount > 0 ? liquidNow - liquidLastMonth : null;
+    const liquidChangePct =
+      liquidChange !== null && liquidLastMonth > 0 ? (liquidChange / liquidLastMonth) * 100 : null;
+
     const totalCardDebt = cards.reduce(
       (sum, c) =>
         sum +
@@ -298,6 +315,9 @@ export const SimpleSummaryPage = () => {
 
     return {
       totalBalance,
+      liquidChange,
+      liquidChangePct,
+      liquidLastMonth,
       knownAccountsCount: known.length,
       totalAccountsCount: accounts.length,
       totalCardDebt,
@@ -387,6 +407,9 @@ export const SimpleSummaryPage = () => {
           <>
             <OverTimePositionCard
               totalBalance={overTimeMetrics.totalBalance}
+              liquidChange={overTimeMetrics.liquidChange}
+              liquidChangePct={overTimeMetrics.liquidChangePct}
+              liquidLastMonth={overTimeMetrics.liquidLastMonth}
               knownAccountsCount={overTimeMetrics.knownAccountsCount}
               totalAccountsCount={overTimeMetrics.totalAccountsCount}
               totalCardDebt={overTimeMetrics.totalCardDebt}
@@ -407,6 +430,20 @@ export const SimpleSummaryPage = () => {
               estimatedAnnualReturn={overTimeMetrics.estimatedAnnualReturn}
               horizonMonths={overTimeMetrics.horizonMonths}
               hasTrackedPortfolio={overTimeMetrics.hasTrackedPortfolio}
+            />
+
+            <OverTimeLiquidAssets
+              month={currentMonthStr}
+              monthsCount={monthsCount}
+              accounts={accounts}
+              transactions={transactions}
+              statements={statements}
+              onSelectAccount={(account) => {
+                setOpenDay(null);
+                setBillDrawer(null);
+                setTxDrawer(null);
+                setAccountDrawer({ account, mode: "view" });
+              }}
             />
 
             <SummaryTrendChart
