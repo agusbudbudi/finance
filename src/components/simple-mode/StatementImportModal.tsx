@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, Copy, FileText, History, Loader2, Lock, Search, Upload } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, FileText, History, Info, Loader2, Lock, Search, Upload } from "lucide-react";
 import { addDays, format, parseISO } from "date-fns";
 import { Modal } from "../common/Modal";
 import { Select } from "../common/Select";
@@ -70,7 +70,6 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
   const [statement, setStatement] = useState<ParsedStatement | null>(null);
   const bank = statement?.bank ?? expectedBank ?? "Jago";
   const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [showInternal, setShowInternal] = useState(false);
   const [progress, setProgress] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   // Bumped on every reset so a PDF read that finishes after the modal was closed/reset is ignored.
@@ -87,7 +86,6 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
     setError("");
     setStatement(null);
     setDrafts([]);
-    setShowInternal(false);
     setProgress(0);
     setRowStatus({});
   };
@@ -714,38 +712,19 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
             </div>
           )}
 
-          {/* Internal moves */}
+          {/* Internal moves: imported as Account Transfer, so they balance the account but aren't counted */}
           {internalRows.length > 0 && (
-            <div className="rounded-lg border border-gray-100 dark:border-gray-800">
-              <button
-                type="button"
-                onClick={() => setShowInternal((s) => !s)}
-                aria-expanded={showInternal}
-                className="flex w-full items-center justify-between px-4 py-3 text-left text-sm text-gray-600 dark:text-gray-300"
-              >
-                <span>
-                  {bank !== "Jago" ? (
-                    <>
-                      <strong className="font-semibold text-gray-900 dark:text-white">{plural(internalRows.length, "transfer")} between your own accounts and pockets</strong> skipped. Moving your own money isn't income or spending. Transfer fees and pocket interest are still imported.
-                    </>
-                  ) : (
-                    <>
-                      <strong className="font-semibold text-gray-900 dark:text-white">{plural(internalRows.length, "pocket movement")}</strong> skipped. Moving money between your own pockets isn't income or spending.
-                    </>
-                  )}
-                </span>
-                <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${showInternal ? "rotate-180" : ""}`} />
-              </button>
-              {showInternal && (
-                <ul className="divide-y divide-gray-50 border-t border-gray-100 text-xs text-gray-500 dark:divide-gray-800 dark:border-gray-800">
-                  {internalRows.map((r, i) => (
-                    <li key={r.externalId ?? i} className="flex justify-between gap-3 px-4 py-2">
-                      <span>{format(parseISO(r.date), "d MMM")} · {r.pocket} · {r.type} ({r.counterparty})</span>
-                      <span>{r.amount > 0 ? "+" : "−"} {rp(r.amount)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+            <div className="flex items-start gap-2.5 rounded-lg bg-gray-50 px-4 py-3 text-xs text-gray-600 dark:bg-gray-800/60 dark:text-gray-300">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
+              <span>
+                <strong className="font-semibold text-gray-900 dark:text-white">
+                  {bank === "Jago"
+                    ? plural(internalRows.length, "pocket movement")
+                    : `${plural(internalRows.length, "transfer")} between your own accounts and pockets`}
+                </strong>{" "}
+                {internalRows.length === 1 ? "is" : "are"} imported as Account Transfer. They keep the account balance right but
+                aren't counted as income or spending.
+              </span>
             </div>
           )}
         </div>
