@@ -13,6 +13,7 @@ import {
   TrendingUp,
   CheckCircle2,
   ShieldCheck,
+  ArrowLeft,
 } from "lucide-react";
 import { buttonClass } from "../common/Button";
 
@@ -22,8 +23,15 @@ const FEATURES = [
   { icon: CheckCircle2, label: "Supabase Cloud Sync" },
 ];
 
-export const AuthScreen: React.FC = () => {
-  const [isLogin, setIsLogin] = useState(true);
+interface AuthScreenProps {
+  /** Which form to open with (landing page "Get started" opens sign-up). */
+  initialMode?: "signin" | "signup";
+  /** Shows a "Back" link to the landing page when provided. */
+  onBack?: () => void;
+}
+
+export const AuthScreen = ({ initialMode = "signin", onBack }: AuthScreenProps) => {
+  const [isLogin, setIsLogin] = useState(initialMode === "signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -46,14 +54,14 @@ export const AuthScreen: React.FC = () => {
           email,
           password,
           options: {
-            emailRedirectTo: window.location.origin,
+            emailRedirectTo: `${window.location.origin}/auth`,
           },
         });
         if (error) throw error;
         setMessage("Check your email for the confirmation link!");
       }
-    } catch (err: any) {
-      setError(err.message || "An error occurred during authentication");
+    } catch (err) {
+      setError((err instanceof Error && err.message) || "An error occurred during authentication");
     } finally {
       setLoading(false);
     }
@@ -74,6 +82,16 @@ export const AuthScreen: React.FC = () => {
       {/* Right panel: form */}
       <div className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
         <div className="w-full max-w-sm space-y-7">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back
+            </button>
+          )}
           <AuthMobileBrand />
 
           <div className="space-y-1.5">
