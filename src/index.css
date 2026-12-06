@@ -25,6 +25,47 @@
   --radius-4xl: 1rem;
 }
 
+/*
+ * Dark mode palette: near-black greys sampled from the reference dashboard.
+ * Overrides Tailwind's gray scale only inside .dark, so every existing
+ * dark:*-gray-* utility picks it up and light mode is unchanged.
+ *   950 #090909 sidebar and app shell
+ *   900 #101211 content area, cards, header, drawers, modals (cards read by border)
+ *   800 #1C1E20 hovers, nested fills, inactive chart bars
+ *   700 #262828 stronger borders
+ *   600-300 muted to secondary text
+ */
+.dark {
+  --color-gray-950: #090909;
+  --color-gray-900: #101211;
+  --color-gray-800: #1c1e20;
+  --color-gray-700: #262828;
+  --color-gray-600: #45484b;
+  --color-gray-500: #7c8085;
+  --color-gray-400: #9ea2a7;
+  --color-gray-300: #c6c8cb;
+  --color-gray-200: #e2e3e5;
+  --color-gray-100: #f0f1f2;
+  --color-gray-50: #f8f9f9;
+  color-scheme: dark;
+  /* Hairlines: cards share the content colour, so the border is what outlines them. */
+  --dark-border: #1d1f20;
+  --dark-border-strong: #262828;
+}
+
+/* Borders and dividers only; gray-800 fills (hover, active nav) keep their colour. */
+.dark .dark\:border-gray-800,
+.dark .dark\:divide-gray-800 > :not(:last-child) {
+  border-color: var(--dark-border);
+}
+.dark .dark\:border-gray-700,
+.dark .dark\:divide-gray-700\/60 > :not(:last-child) {
+  border-color: var(--dark-border-strong);
+}
+.dark .dark\:ring-gray-700 {
+  --tw-ring-color: var(--dark-border-strong);
+}
+
 :root {
   font-size: 15px;
   @media (max-width: 768px) {

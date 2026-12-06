@@ -105,15 +105,15 @@ export const Sidebar = () => {
       collapsed ? "h-10 w-10 justify-center mx-auto" : "h-10 gap-3 px-3"
     } ${
       active
-        ? "bg-primary-50 font-semibold text-primary-600 dark:bg-primary-900/30 dark:text-primary-300"
+        ? "bg-primary-50 font-semibold text-primary-600 dark:bg-gray-900 dark:text-white"
         : tone === "danger"
           ? "font-medium text-gray-500 hover:bg-rose-50 hover:text-rose-600 dark:text-gray-400 dark:hover:bg-rose-900/20"
-          : "font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
+          : "font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-900/60 dark:hover:text-white"
     }`;
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-[60] flex w-full flex-col border-r border-gray-100 bg-white transition-all duration-300 ease-in-out lg:static lg:z-auto dark:border-gray-800 dark:bg-gray-900
+      className={`fixed inset-y-0 left-0 z-[60] flex w-full flex-col border-r border-gray-100 bg-white transition-all duration-300 ease-in-out lg:static lg:z-auto dark:border-gray-800 dark:bg-gray-950
       ${isSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
       ${collapsed ? "lg:w-[72px]" : "lg:w-60"}`}
     >
@@ -184,7 +184,7 @@ export const Sidebar = () => {
                   >
                     {({ isActive }) => (
                       <>
-                        <item.icon active={isActive} className="h-5 w-5" />
+                        <item.icon active={isActive} className={`h-5 w-5 ${isActive ? "dark:text-primary-400" : ""}`} />
                         {!collapsed && <span className="truncate">{item.name}</span>}
                       </>
                     )}

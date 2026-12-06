@@ -29,7 +29,7 @@ export const AppLayout = () => {
         />
       )}
 
-      <div className="flex-1 flex flex-col overflow-hidden relative">
+      <div className="flex-1 flex flex-col overflow-hidden relative dark:bg-gray-900">
         <Header />
         <main className="flex-1 overflow-y-auto p-4 md:p-5">
           <Outlet />
