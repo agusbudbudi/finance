@@ -1,0 +1,395 @@
+import { ArrowRight, CheckCircle2, FileText, Lock } from "lucide-react";
+import { DashboardIllustration } from "./AuthIllustrations";
+import { BankLogo } from "../common/BankLogo";
+import { buttonClass } from "../common/Button";
+import { BillsArt, InvestmentsArt, LiquidAssetsArt, SpendingArt } from "../dashboard/HeroArt";
+
+interface LandingPageProps {
+  /** Signed in already: every CTA becomes "Open dashboard". */
+  signedIn: boolean;
+  onOpenDashboard: () => void;
+  onSignIn: () => void;
+  onGetStarted: () => void;
+}
+
+const STATEMENT_BANKS = ["BCA", "Jago", "blu", "SeaBank"];
+
+const FEATURES = [
+  {
+    art: LiquidAssetsArt,
+    title: "Accounts that reconcile",
+    body: "Every balance is checked against your e-statement, so you know the numbers are right.",
+  },
+  {
+    art: SpendingArt,
+    title: "Spending, sorted for you",
+    body: "Transactions are categorized on import. Transfers and reimbursements stay out of your totals.",
+  },
+  {
+    art: BillsArt,
+    title: "Bills ticked off",
+    body: "Recurring bills are matched to the payments in your statements. Nothing is posted twice.",
+  },
+  {
+    art: InvestmentsArt,
+    title: "Investments on plan",
+    body: "Track contributions and returns against a monthly plan and see where it leads.",
+  },
+];
+
+const STEPS = [
+  { title: "Upload your e-statement", body: "Drop the PDF from your bank app. It is read on this device only." },
+  { title: "Review in one list", body: "Check categories, skip duplicates, and confirm what gets saved." },
+  { title: "See your month", body: "Summary, budgets, bills and accounts update together." },
+];
+
+const PRIVACY_POINTS = [
+  {
+    icon: FileText,
+    tone: "bg-primary-50 text-primary-500 dark:bg-primary-900/30 dark:text-primary-300",
+    title: "Statements stay on your device",
+    body: "PDFs are parsed in the browser. Only the rows you confirm are saved.",
+  },
+  {
+    icon: Lock,
+    tone: "bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400",
+    title: "Your key, your vault",
+    body: "Data is encrypted with a master password only you know.",
+  },
+  {
+    icon: CheckCircle2,
+    tone: "bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400",
+    title: "Always yours to take",
+    body: "Export a full snapshot of your data whenever you like.",
+  },
+];
+
+/* Same palette and language as the HeroArt feature illustrations. */
+const ART = {
+  main: "fill-primary-500 dark:fill-primary-400",
+  soft: "fill-primary-200 dark:fill-primary-800",
+  softStroke: "stroke-primary-200 dark:stroke-primary-800",
+  paper: "fill-white stroke-primary-100 dark:fill-gray-800 dark:stroke-gray-700",
+  knock: "fill-white dark:fill-gray-900",
+  knockStroke: "stroke-white dark:stroke-gray-900",
+};
+
+/**
+ * Privacy illustration in the HeroArt style: a statement being read (scan line) and locked by a
+ * shield, syncing to the cloud only as masked data. Animations live in index.css (lp-*).
+ */
+const PrivacyIllustration = () => (
+  <svg viewBox="6 2 118 96" aria-hidden="true" className="auth-illustration mx-auto w-full max-w-[200px]">
+    {/* sheet behind */}
+    <rect className={ART.soft} x="22" y="12" width="46" height="60" rx="6" transform="rotate(-8 45 42)" />
+
+    {/* statement */}
+    <path
+      className={ART.paper}
+      strokeWidth="1.2"
+      d="M33 16h30l13 13v46a5 5 0 0 1-5 5H33a5 5 0 0 1-5-5V21a5 5 0 0 1 5-5z"
+    />
+    <path className={ART.soft} d="M63 16v9a4 4 0 0 0 4 4h9z" />
+    <rect className={ART.main} x="35" y="25" width="18" height="5" rx="2.5" />
+    <path
+      className={`${ART.softStroke} fill-none`}
+      strokeWidth="3"
+      strokeLinecap="round"
+      d="M36 40h28M36 48h28M36 56h18M36 64h22"
+    />
+    {/* scan line: read here, on the device */}
+    <rect className="lp-scan fill-primary-400" x="31" y="35" width="42" height="2" rx="1" />
+
+    {/* cloud with masked payload */}
+    <path className={ART.soft} d="M91 36a7 7 0 0 1-.8-14 10.5 10.5 0 0 1 20-2.8A8.5 8.5 0 0 1 108.5 36z" />
+    {[93, 99, 105].map((x, i) => (
+      <rect
+        key={x}
+        className={`auth-blink ${ART.knock}`}
+        x={x}
+        y="27"
+        width="4"
+        height="2.6"
+        rx="1.3"
+        style={{ animationDelay: `${i * 0.2}s` }}
+      />
+    ))}
+    {/* encrypted sync: shield to cloud */}
+    <path
+      className={`lp-flow ${ART.softStroke} fill-none`}
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeDasharray="3 4"
+      d="M86 50c3-5 6-8 10-12"
+    />
+
+    {/* shield + lock */}
+    <g>
+      <path className={ART.main} d="M82 48l18 6v13c0 12-8 21-18 25-10-4-18-13-18-25V54z" />
+      <path className="fill-primary-700 dark:fill-primary-600" fillOpacity=".35" d="M82 48v44c10-4 18-13 18-25V54z" />
+      <path
+        className={`${ART.knockStroke} fill-none`}
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        d="M77 69v-4a5 5 0 0 1 10 0v4"
+      />
+      <rect className={ART.knock} x="74" y="68" width="16" height="12" rx="3" />
+      <rect className={ART.main} x="81" y="71.5" width="2" height="5" rx="1" />
+    </g>
+
+    {/* amber check badge */}
+    <g>
+      <rect className="fill-amber-500 dark:fill-amber-400" x="14.5" y="61" width="17" height="17" rx="4.5" />
+      <rect className="fill-amber-400 dark:fill-amber-300" x="14" y="60" width="17" height="17" rx="4.5" />
+      <path
+        className="fill-none stroke-amber-900/75 dark:stroke-amber-950/80"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="m18.5 68.5 3 3 5-5.5"
+      />
+    </g>
+  </svg>
+);
+
+/** On the blue hero: white primary button, outlined white secondary. */
+const ON_BRAND_PRIMARY =
+  "inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-primary-600 transition-colors hover:bg-primary-50";
+const ON_BRAND_SECONDARY =
+  "inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-white/40 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10";
+
+const ON_BRAND_PRIMARY_SM =
+  "inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-primary-600 transition-colors hover:bg-primary-50";
+
+/** Primary + secondary call to action; one "Open dashboard" button once signed in. */
+const Ctas = ({
+  signedIn,
+  onOpenDashboard,
+  onSignIn,
+  onGetStarted,
+  onBrand = false,
+}: LandingPageProps & { onBrand?: boolean }) => {
+  const primary = onBrand ? ON_BRAND_PRIMARY : buttonClass("primary", "lg", "px-5");
+  const secondary = onBrand ? ON_BRAND_SECONDARY : buttonClass("secondary", "lg", "px-5");
+  return signedIn ? (
+    <button type="button" onClick={onOpenDashboard} className={primary}>
+      Open dashboard
+      <ArrowRight className="h-4 w-4" />
+    </button>
+  ) : (
+    <>
+      <button type="button" onClick={onGetStarted} className={primary}>
+        Get started
+        <ArrowRight className="h-4 w-4" />
+      </button>
+      <button type="button" onClick={onSignIn} className={secondary}>
+        Sign in
+      </button>
+    </>
+  );
+};
+
+/** Public front door at "/". Leads to sign-in / sign-up, or straight to the dashboard when signed in. */
+export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted }: LandingPageProps) => (
+  <div className="fixed inset-0 z-[9999] overflow-y-auto bg-white text-gray-900 dark:bg-gray-950 dark:text-white">
+    {/* Nav: brand blue, continuous with the hero */}
+    <header className="sticky top-0 z-10 border-b border-white/10 bg-primary-500 text-white">
+      <div className="mx-auto flex h-20 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <div className="flex items-center gap-3">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white">
+            <img src="/finance-logo.png" alt="" className="h-7 w-7 object-contain" />
+          </span>
+          <div className="flex flex-col leading-none">
+            <span className="text-xl font-bold tracking-tight">Fidom</span>
+            <span className="mt-1 text-xs text-primary-100">Personal Finance</span>
+          </div>
+        </div>
+        <nav className="flex items-center gap-2">
+          {signedIn ? (
+            <button type="button" onClick={onOpenDashboard} className={ON_BRAND_PRIMARY_SM}>
+              Open dashboard
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onSignIn}
+                className="inline-flex h-10 items-center rounded-lg px-4 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+              >
+                Sign in
+              </button>
+              <button type="button" onClick={onGetStarted} className={`${ON_BRAND_PRIMARY_SM} hidden sm:inline-flex`}>
+                Get started
+              </button>
+            </>
+          )}
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      {/* Hero: full-bleed brand blue */}
+      <section className="relative overflow-hidden bg-primary-500 text-white">
+        <img
+          src="/finance-logo.png"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-32 -right-32 h-[30rem] w-[30rem] opacity-[0.1] brightness-0 invert"
+        />
+        <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:py-12">
+          <div className="space-y-6">
+            <div className="space-y-4">
+              <h1 className="text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl">
+                Your money,
+                <br />
+                reconciled every month.
+              </h1>
+              <p className="max-w-md text-base leading-relaxed text-primary-100">
+                Import your bank e-statements, check every balance, and see spending, bills, budgets and
+                investments in one calm place. Encrypted and synced across your devices.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Ctas
+                onBrand
+                signedIn={signedIn}
+                onOpenDashboard={onOpenDashboard}
+                onSignIn={onSignIn}
+                onGetStarted={onGetStarted}
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-primary-100">
+              <span>Reads e-statements from</span>
+              <span className="flex items-center gap-1.5">
+                {STATEMENT_BANKS.map((b) => (
+                  <span key={b} title={b}>
+                    <BankLogo name={b} size={24} />
+                  </span>
+                ))}
+              </span>
+            </div>
+          </div>
+
+          {/* Illustration has a fixed 364px stage; scale it down and pull the margins in to match */}
+          <div className="-my-7 hidden scale-[0.85] sm:block">
+            <DashboardIllustration />
+          </div>
+        </div>
+      </section>
+
+      {/* Features */}
+      <section aria-labelledby="features-title" className="border-t border-gray-100 bg-gray-50 dark:border-gray-900 dark:bg-gray-900/40">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+          <div className="max-w-xl space-y-2">
+            <h2 id="features-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
+              Everything your month needs
+            </h2>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              One system from statement to summary. No spreadsheets to keep in sync.
+            </p>
+          </div>
+          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {FEATURES.map(({ art: Art, title, body }) => (
+              <li
+                key={title}
+                className="rounded-2xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
+              >
+                {/* Inset panel: blue fading to transparent, framed by the white card */}
+                <div className="flex h-full flex-col gap-4 rounded-lg bg-linear-to-b from-primary-100/80 to-transparent p-4 dark:from-primary-900/30">
+                  <Art size={48} />
+                  <div className="space-y-1.5">
+                    <h3 className="text-sm font-semibold">{title}</h3>
+                    <p className="text-sm leading-relaxed text-gray-500 dark:text-gray-400">{body}</p>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* How it works */}
+      <section aria-labelledby="steps-title" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <h2 id="steps-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
+          Three steps, once a month
+        </h2>
+        <ol className="mt-10 grid gap-6 md:grid-cols-3">
+          {STEPS.map((step, i) => (
+            <li key={step.title} className="flex gap-4">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-500 text-sm font-bold text-white">
+                {i + 1}
+              </span>
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold">{step.title}</h3>
+                <p className="text-sm leading-relaxed text-gray-500 dark:text-gray-400">{step.body}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* Privacy */}
+      <section aria-labelledby="privacy-title" className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+        {/* Double card like the feature cards: white frame, inset blue-to-transparent panel */}
+        <div className="rounded-3xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+        <div className="grid items-center gap-6 overflow-hidden rounded-2xl bg-linear-to-b from-primary-100/80 to-transparent p-6 sm:p-8 lg:grid-cols-2 lg:gap-10 dark:from-primary-900/30">
+          <div className="space-y-4">
+            <PrivacyIllustration />
+            <div className="space-y-2">
+              <h2 id="privacy-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
+                Private by design
+              </h2>
+              <p className="max-w-md text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+                Your finances are yours. Statements are read in your browser, and your data is encrypted
+                with your own master password before it ever syncs.
+              </p>
+            </div>
+          </div>
+          <div>
+            <ul className="grid gap-2.5">
+              {PRIVACY_POINTS.map(({ icon: Icon, tone, title, body }) => (
+                <li
+                  key={title}
+                  className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white px-4 py-3 shadow-[0_8px_24px_-12px_rgba(9,21,51,0.12)] dark:border-gray-800 dark:bg-gray-800/60 dark:shadow-none"
+                >
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tone}`}>
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <div className="space-y-0.5">
+                    <h3 className="text-sm font-semibold">{title}</h3>
+                    <p className="text-sm leading-relaxed text-gray-500 dark:text-gray-400">{body}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+        </div>
+      </section>
+
+      {/* Final CTA */}
+      <section className="mx-auto max-w-6xl px-4 pb-20 text-center sm:px-6">
+        <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Ready to close this month?</h2>
+        <p className="mx-auto mt-2 max-w-md text-sm text-gray-500 dark:text-gray-400">
+          {signedIn
+            ? "Pick up where you left off."
+            : "Create an account in a minute, or sign in to pick up where you left off."}
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Ctas signedIn={signedIn} onOpenDashboard={onOpenDashboard} onSignIn={onSignIn} onGetStarted={onGetStarted} />
+        </div>
+      </section>
+    </main>
+
+    <footer className="border-t border-gray-100 dark:border-gray-900">
+      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-6 text-xs text-gray-400 sm:flex-row sm:px-6">
+        <span className="flex items-center gap-2">
+          <img src="/finance-logo.png" alt="" className="h-5 w-5 object-contain" />
+          Fidom · Personal Finance
+        </span>
+        <span>Secure · Private · Always yours</span>
+      </div>
+    </footer>
+  </div>
+);

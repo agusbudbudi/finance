@@ -18,6 +18,7 @@ import { SimpleBillsPage } from "./pages/SimpleBillsPage";
 import { SimpleInvestmentsPage } from "./pages/SimpleInvestmentsPage";
 import { MasterPasswordGuard } from "./components/auth/MasterPasswordGuard";
 import { AuthScreen } from "./components/auth/AuthScreen";
+import { LandingPage } from "./components/auth/LandingPage";
 import { useAuthStore } from "./stores/useAuthStore";
 import { useUIStore } from "./stores/useUIStore";
 import { useEffect } from "react";
@@ -44,20 +45,43 @@ function SimpleModeRedirect() {
   return null;
 }
 
-function App() {
+/** Where "Open dashboard" and a finished sign-in lead, per mode. */
+const dashboardPath = (isSimpleMode: boolean) => (isSimpleMode ? "/simple/summary" : "/home");
+
+/**
+ * "/" is the public landing page for everyone (signed in or not). "/auth" holds sign-in and
+ * sign-up. Every other path is the app, behind auth and the vault lock.
+ */
+function AppRoutes() {
   const { user } = useAuthStore();
+  const isSimpleMode = useUIStore((s) => s.isSimpleMode);
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  if (location.pathname === "/") {
+    return (
+      <LandingPage
+        signedIn={!!user}
+        onOpenDashboard={() => navigate(dashboardPath(isSimpleMode))}
+        onSignIn={() => navigate("/auth")}
+        onGetStarted={() => navigate("/auth?mode=signup")}
+      />
+    );
+  }
 
   if (!user) {
-    return <AuthScreen />;
+    const mode = new URLSearchParams(location.search).get("mode") === "signup" ? "signup" : "signin";
+    return <AuthScreen key={mode} initialMode={mode} onBack={() => navigate("/")} />;
   }
 
   return (
-    <BrowserRouter>
+    <>
       <SimpleModeRedirect />
       <MasterPasswordGuard>
         <Routes>
+          {/* Signed in while on the auth page: continue to the dashboard */}
+          <Route path="auth" element={<Navigate to={dashboardPath(isSimpleMode)} replace />} />
           <Route path="/" element={<AppLayout />}>
-          <Route index element={<Navigate to="home" replace />} />
           <Route path="home" element={<Dashboard />} />
           <Route path="accounts" element={<BucketPortfolioPage />} />
           <Route path="credit-card" element={<CreditCardPage />} />
@@ -89,6 +113,14 @@ function App() {
         </Route>
         </Routes>
       </MasterPasswordGuard>
+    </>
+  );
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <AppRoutes />
     </BrowserRouter>
   );
 }

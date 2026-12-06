@@ -125,7 +125,7 @@ export const Sidebar = () => {
               <span className="whitespace-nowrap text-[15px] font-bold tracking-tight text-gray-900 dark:text-white">
                 Fidom
               </span>
-              <span className="mt-0.5 whitespace-nowrap text-[11px] text-gray-400">Personal system</span>
+              <span className="mt-0.5 whitespace-nowrap text-[11px] text-gray-400">Personal Finance</span>
             </div>
           )}
         </div>

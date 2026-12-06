@@ -170,6 +170,19 @@ body {
 .auth-shackle { animation: auth-shackle 4s ease-in-out infinite; }
 .auth-blink { animation: auth-blink 1.6s ease-in-out infinite; }
 
+/* Landing privacy illustration (same rules: base = final state) */
+@keyframes lp-flow {
+  to { stroke-dashoffset: -14; }
+}
+@keyframes lp-scan {
+  0% { transform: translateY(0); opacity: 0; }
+  10%, 80% { opacity: 0.7; }
+  90%, 100% { transform: translateY(30px); opacity: 0; }
+}
+
+.lp-flow { animation: lp-flow 1.2s linear infinite; }
+.lp-scan { animation: lp-scan 3s ease-in-out infinite; opacity: 0; }
+
 @media (prefers-reduced-motion: reduce) {
   .auth-illustration,
   .auth-illustration * {
