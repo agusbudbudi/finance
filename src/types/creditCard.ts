@@ -14,7 +14,7 @@ export interface CreditCardStatement {
   totalSpent: number;
   isPaid: boolean;
   paidAt: string | null;
-  /** Id of the Simple mode "Bayar Kartu Kredit" transaction that paid it (absent = marked paid by hand). */
+  /** Id of the "Bayar Kartu Kredit" transaction that paid it (absent = marked paid by hand). */
   paidByTxId?: string;
   transactions: CreditCardTransaction[];
 }

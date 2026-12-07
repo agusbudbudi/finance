@@ -33,7 +33,7 @@ import { formatCurrency } from "../utils/formatters";
 import { plural } from "../utils/plural";
 import { useSubmitting } from "../hooks/useSubmitting";
 import { useSimpleModeConfig } from "../hooks/useSimpleModeConfig";
-import { InvestmentsArt } from "../components/dashboard/HeroArt";
+import { InvestmentsArt } from "../components/common/HeroArt";
 import { BankLogo } from "../components/common/BankLogo";
 import { Button, buttonClass, headerActionClass } from "../components/common/Button";
 import { confirmDialog } from "../components/common/ConfirmDialog";

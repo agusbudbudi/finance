@@ -77,7 +77,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
   const accounts = useAccountsStore((s) => s.accounts);
   const { config } = useSimpleModeConfig();
   const fileRef = useRef<HTMLInputElement>(null);
-  // Simple Mode card the statement's charges are filed under (e.g. "BCA CC").
+  // Card the statement's charges are filed under (e.g. "BCA CC").
   const cardName = (config?.creditCards ?? []).find((c) => /\bbca\b/i.test(c)) ?? config?.creditCards?.[0] ?? "BCA CC";
 
   const [step, setStep] = useState<Step>("pick");

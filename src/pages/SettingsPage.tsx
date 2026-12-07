@@ -1,5 +1,4 @@
-import { ReactNode, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { ReactNode, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -14,14 +13,11 @@ import {
   Trash2,
   Upload,
   UserRound,
-  Zap,
 } from "lucide-react";
 import { StorageService } from "../services/storage/storageService";
 import { ExcelExportService } from "../services/export/excelExportService";
-import { ExcelImportModal } from "../components/settings/ExcelImportModal";
 import { Modal } from "../components/common/Modal";
 import { ProfileModal } from "../components/layout/ProfileModal";
-import { useUIStore } from "../stores/useUIStore";
 import { useProfileStore } from "../stores/useProfileStore";
 import { useAuthStore } from "../stores/useAuthStore";
 import { buttonClass } from "../components/common/Button";
@@ -30,9 +26,6 @@ import { toast } from "../components/common/Toast";
 const RESET_WORD = "RESET";
 
 export const SettingsPage = () => {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const { isSimpleMode, toggleSimpleMode } = useUIStore();
   const profile = useProfileStore((s) => s.profile);
   const user = useAuthStore((s) => s.user);
   const displayName = profile?.name || user?.email?.split("@")[0] || "User";
@@ -40,24 +33,11 @@ export const SettingsPage = () => {
   const [isExporting, setIsExporting] = useState(false);
   const [restoreStatus, setRestoreStatus] = useState<"idle" | "working" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
-  const [isExcelImportOpen, setIsExcelImportOpen] = useState(location.state?.openExcelImport || false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [pendingRestore, setPendingRestore] = useState<{ name: string; data: Record<string, unknown> } | null>(null);
   const [isResetOpen, setIsResetOpen] = useState(false);
   const [resetText, setResetText] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (location.state?.openExcelImport) {
-      setIsExcelImportOpen(true);
-      window.history.replaceState({}, document.title); // don't reopen on reload
-    }
-  }, [location.state]);
-
-  const handleToggleMode = () => {
-    toggleSimpleMode();
-    navigate(isSimpleMode ? "/home" : "/simple/spending");
-  };
 
   const handleExportJson = () => {
     setIsExporting(true);
@@ -142,50 +122,13 @@ export const SettingsPage = () => {
           description={`${displayName}${user?.email ? ` · ${user.email}` : ""}`}
           action={<SecondaryButton onClick={() => setIsProfileOpen(true)}>Edit</SecondaryButton>}
         />
-        <Row
-          icon={<Zap className={`h-[18px] w-[18px] ${isSimpleMode ? "fill-amber-400 text-amber-500" : ""}`} />}
-          title="Simple mode"
-          description="Only Expenses, Income, Summary and Budget. Turn off for the full dashboard."
-          action={
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isSimpleMode}
-              aria-label="Simple mode"
-              onClick={handleToggleMode}
-              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${isSimpleMode ? "bg-primary-500" : "bg-gray-200 dark:bg-gray-700"}`}
-            >
-              <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-all ${isSimpleMode ? "left-[22px]" : "left-0.5"}`}
-              />
-            </button>
-          }
-        />
       </Section>
 
       {/* Backup & restore */}
       <Section
-        title="Import, export & backup"
-        description="Move data in from a spreadsheet, or keep a copy of everything outside this browser."
+        title="Export & backup"
+        description="Keep a copy of everything outside this browser."
       >
-        <Row
-          icon={<FileSpreadsheet className="h-[18px] w-[18px]" />}
-          title={
-            <span className="flex items-center gap-2">
-              Import from Excel
-              <span className="rounded bg-primary-50 px-1.5 py-0.5 text-[11px] font-semibold text-primary-600 dark:bg-primary-900/30 dark:text-primary-300">
-                Recommended
-              </span>
-            </span>
-          }
-          description="Bulk import accounts, transactions, budget strategy, bills and more. You'll see a preview before anything is saved."
-          action={
-            <PrimaryButton onClick={() => setIsExcelImportOpen(true)}>
-              <Upload className="h-4 w-4" />
-              Import
-            </PrimaryButton>
-          }
-        />
         <Row
           icon={<FileSpreadsheet className="h-[18px] w-[18px]" />}
           title="Export to Excel"
@@ -268,7 +211,6 @@ export const SettingsPage = () => {
       <p className="text-center text-xs text-gray-400">Fidom · Local v1.2 · Your data is yours. Export a snapshot anytime.</p>
 
       {/* Dialogs */}
-      <ExcelImportModal isOpen={isExcelImportOpen} onClose={() => setIsExcelImportOpen(false)} onSuccess={() => window.location.reload()} />
       <ProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
 
       <Modal

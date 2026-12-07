@@ -20,15 +20,3 @@ export interface RecurringTransaction {
   postedExpenseId?: string;
   note?: string;
 }
-
-export interface RecurringStore {
-  subscriptions: RecurringTransaction[];
-  addSubscription: (sub: RecurringTransaction) => Promise<void>;
-  updateSubscription: (
-    id: string,
-    updates: Partial<RecurringTransaction>,
-  ) => Promise<void>;
-  deleteSubscription: (id: string) => Promise<void>;
-  postTransaction: (id: string, month: string) => Promise<void>;
-  duplicateFromMonth: (sourceMonth: string, targetMonth: string) => Promise<void>;
-}

@@ -11,7 +11,7 @@ import { plural } from "../../utils/plural";
 import { headerActionClass } from "../common/Button";
 import { isNotCounted } from "../../utils/simpleFlows";
 import { spentAcrossBudgets } from "../../utils/simpleBudget";
-import { SpendingArt } from "../dashboard/HeroArt";
+import { SpendingArt } from "../common/HeroArt";
 import { previousMonth } from "../../utils/monthCompare";
 import { CategoryChange, VsLastMonth } from "./VsLastMonth";
 

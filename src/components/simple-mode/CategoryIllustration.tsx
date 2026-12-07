@@ -289,12 +289,12 @@ const EXPENSE: Record<string, [keyof typeof D, keyof typeof HUES]> = {
   Lifestyle: ["sparkle", "fuchsia"],
   Donation: ["handheart", "rose"],
   Other: ["tag", "gray"],
-  // Recurring bill categories (src/pages/RecurringPage.tsx)
+  // Recurring bill categories
   Subscription: ["phone", "indigo"],
   Rent: ["house", "purple"],
   Insurance: ["shield", "emerald"],
   Loan: ["bills", "red"],
-  // Full-mode expense / allocation categories (src/types/expense.ts)
+  // Categories on older card charges and expense rows (src/types/expense.ts)
   "Food & Drink": ["bowl", "orange"],
   Investment: ["chart", "green"],
   investment: ["chart", "green"],

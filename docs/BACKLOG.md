@@ -6,7 +6,7 @@ _Terakhir diperbarui: 5 Desember 2026_
 
 Aplikasi ini dipakai untuk **rekonsiliasi bulanan**, bukan dibuka setiap hari. Sesi tipikal: di awal bulan, import / catat transaksi bulan lalu, cocokkan dengan saldo bank dan tagihan kartu kredit, cek budget, lalu anggap bulan itu selesai.
 
-Kondisi sekarang: Simple Mode sudah bagus untuk **mencatat dan meninjau** (import Excel + preview, list per hari, filter, Summary, Budget otomatis), tapi belum mendukung **rekonsiliasi** — belum ada cara mencocokkan catatan dengan saldo bank sebenarnya, dan beberapa tampilan masih berorientasi harian.
+Kondisi sekarang: Simple Mode sudah bagus untuk **mencatat dan meninjau** (import e-statement + preview, list per hari, filter, Summary, Budget otomatis), tapi belum mendukung **rekonsiliasi** — belum ada cara mencocokkan catatan dengan saldo bank sebenarnya, dan beberapa tampilan masih berorientasi harian.
 
 ## Ringkasan prioritas
 
@@ -14,7 +14,7 @@ Kondisi sekarang: Simple Mode sudah bagus untuk **mencatat dan meninjau** (impor
 |----|------|-----------|--------|--------|
 | B1 | Halaman rekonsiliasi per bank / wallet | P0 | L | Todo |
 | B2 | Default bulan ke bulan lalu + bulan dibagi antar halaman | P1 | S | Selesai |
-| B3 | Deteksi duplikat saat import | P0 | M | Sebagian (statement Jago sudah; Excel belum) |
+| B3 | Deteksi duplikat saat import | P0 | M | Sebagian (statement Jago sudah) |
 | B4 | Import untuk Income | P2 | S | Todo |
 | B5 | Antrean "Needs review" untuk data yang belum lengkap | P1 | M | Todo |
 | B6 | Ganti info harian dengan perbandingan bulan lalu | P1 | S | Selesai (tren 6 bulan sudah ada di Summary) |
@@ -24,10 +24,9 @@ Kondisi sekarang: Simple Mode sudah bagus untuk **mencatat dan meninjau** (impor
 | B10 | Kelola kategori lewat UI | P3 | M | Todo |
 | B11 | Import e-statement bank (PDF) | P0 | L | Jago + BCA selesai (BCA dites dengan PDF asli) |
 | B12 | Tagihan weekly lama dihitung ×4–5 setelah redesign | P1 | S | Butuh keputusan |
-| B13 | Hapus record alokasi income tidak mengembalikan status di Budget | P2 | S | Todo |
 | B14 | Statement kartu kredit belum dibayar tidak mengurangi limit | P2 | S | Selesai |
 | B15 | Catat setoran investasi | P2 | M | Todo |
-| B16 | Limit di Spending (full mode) belum menghitung data Simple Mode | P2 | S | Butuh keputusan |
+| B16 | Gabungkan `useExpenseStore` ke `useSimpleTransactionStore` (satu sumber data) | P2 | L | Rencana |
 
 Urutan pengerjaan yang disarankan: **B2 + B6** (cepat, langsung terasa) → **B3** → **B1** → **B5** → **B8** → sisanya.
 
@@ -231,17 +230,7 @@ Ukuran: S = setengah hari, M = 1–2 hari, L = 3+ hari.
 
 **Kriteria selesai.** Data production dengan tagihan weekly lama menghasilkan total bulanan yang sama seperti sebelum redesign.
 
-**File terkait.** `utils/recurring.ts` (`billForMonth`), `components/recurring/RecurringDrawer.tsx`.
-
----
-
-## B13 — Hapus record alokasi income tidak mengembalikan status Budget
-
-**Prioritas:** P2 · **Ukuran:** S
-
-**Masalah.** Menghapus record alokasi di Income tidak membuka kembali status "Distributed" pada alokasi Budget terkait, sehingga status Budget tidak sesuai dengan data.
-
-**Kriteria selesai.** Hapus alokasi → alokasi Budget terkait kembali ke status planned dan saldo akun dikembalikan.
+**File terkait.** `utils/recurring.ts` (`billForMonth`), `components/simple-mode/SimpleBillDrawer.tsx`.
 
 ---
 
@@ -253,7 +242,7 @@ Ukuran: S = setengah hari, M = 1–2 hari, L = 3+ hari.
 
 **Kriteria selesai.** Available limit = limit − (current cycle + statement unpaid). ✅ Selesai: `cardUsage()` di `utils/creditCard.ts`, dipakai Credit Card page, drawer, Home dan Summary.
 
-**File terkait.** `stores/useCreditCardStore.ts`, `pages/CreditCardPage.tsx`, `components/dashboard/AccountsAndCardsCard.tsx`.
+**File terkait.** `stores/useCreditCardStore.ts`, `pages/CreditCardPage.tsx`.
 
 ---
 
@@ -267,13 +256,32 @@ Ukuran: S = setengah hari, M = 1–2 hari, L = 3+ hari.
 
 ---
 
-## B16 — Limit Spending tidak menghitung data Simple Mode
+## B16 — Gabungkan store expense ke store transaksi simple
 
-**Prioritas:** P2 · **Ukuran:** S · **Status:** butuh keputusan
+**Prioritas:** P2 · **Ukuran:** L · **Status:** rencana, belum dikerjakan
 
-**Masalah.** Limit kategori di Spending (full mode) hanya menghitung expense full mode. Transaksi yang dicatat/import lewat Simple Mode tidak ikut, padahal kategorinya bisa sama.
+**Masalah.** Setelah full mode dihapus, data pengeluaran ditulis dua kali: `useSimpleTransactionStore` (yang dilihat user) lalu disalin ke `useExpenseStore` (`type Expense`). Salinan itu bukan sekadar cermin, ia yang menjalankan efek sampingnya: potong saldo akun (bank), tambah charge ke siklus kartu kredit, dan refund saat dihapus. Akibatnya ada dua record per transaksi dengan id sama, kategori dipaksa cast (`tx.category as ExpenseCategory`), dan `CreditCardPage` membaca `expenses` untuk tahu charge mana yang terhubung ke transaksi (`expenses.some(e => e.id === tx.id)`).
 
-**Pertanyaan terbuka.** Apakah Simple dan Full mode dimaksudkan sebagai dua buku terpisah, atau satu sumber data?
+**Tujuan.** Satu record per transaksi. Efek saldo/kartu dikelola langsung oleh `useSimpleTransactionStore` (atau service kecil yang ia panggil), tanpa `useExpenseStore`, `types/expense.ts`, dan kunci storage `expenses`.
+
+**Yang perlu dipetakan dulu**
+- Semua pembaca `expenses`: `useSimpleTransactionStore` (baris tambah, edit, hapus, rename kartu), `CreditCardPage` (`expenses`, `updateExpense`, deteksi charge terhubung, pindah "card only" charge), `storeHydration`.
+- Efek samping di `addExpense`, `editExpense`, `deleteExpense`: saldo bank (+/−), `useCreditCardStore.addTransaction` / `removeTransaction`, kasus charge sudah masuk statement ("billed") yang tidak bisa ditarik.
+- Transfer, Switching Out, pembayaran tagihan kartu (`isCardBillPayment`, `applyBillPayment`): pastikan tidak ikut terhitung dua kali.
+- Data lama: record di `expenses` yang tidak punya padanan di `simpleTransactions` (charge kartu lama "card only") dan sebaliknya.
+
+**Langkah usulan**
+1. Tulis test karakterisasi untuk perilaku sekarang: tambah/edit/hapus expense bank, expense kartu, charge billed, bayar tagihan, transfer. Tanpa ini refactor tidak aman.
+2. Pindahkan efek samping ke satu modul (`services/transactionEffects.ts`) dengan fungsi `applyExpense`, `revertExpense`; `useExpenseStore` memanggilnya, hasil test harus tetap hijau.
+3. Pindahkan pemanggil ke modul itu langsung dari `useSimpleTransactionStore`; ganti deteksi "charge terhubung" di `CreditCardPage` dengan lookup ke `simpleTransactions` per id.
+4. Migrasi sekali jalan: untuk tiap `expenses` tanpa padanan di `simpleTransactions`, tentukan: dibuatkan transaksi simple (charge kartu lama) atau dibuang. Ekspor backup sebelum migrasi.
+5. Hapus `useExpenseStore`, `types/expense.ts`, kunci `expenses` (masuk `OBSOLETE_KEYS` di `services/storage/legacyCleanup.ts`), dan pemetaan kategori legacy yang tersisa di `CategoryIllustration` / `utils/constants.ts`.
+
+**Risiko.** Saldo akun dan limit kartu bergeser jika efek samping terhitung ganda atau terlewat. Tidak ada test sekarang. Kerjakan di branch terpisah dan bandingkan saldo akun + limit kartu sebelum dan sesudah pada salinan data nyata.
+
+**Kriteria selesai.** Tidak ada import `useExpenseStore`; saldo akun, limit kartu, dan Summary identik dengan sebelum refactor pada data yang sama; hapus transaksi mengembalikan saldo/limit seperti biasa.
+
+**File terkait.** `stores/useExpenseStore.ts`, `stores/useSimpleTransactionStore.ts`, `pages/CreditCardPage.tsx`, `stores/useCreditCardStore.ts`, `utils/accountBalance.ts`, `services/storage/storeHydration.ts`.
 
 ---
 
@@ -282,12 +290,18 @@ Ukuran: S = setengah hari, M = 1–2 hari, L = 3+ hari.
 - Layout baru Expenses, Income, Summary, Budget, Settings; sidebar & header.
 - Drawer kanan untuk tambah / lihat / edit transaksi dan budget (konten utama menyempit).
 - Komponen custom: `Select`, `DatePicker`, `Popover`, `MonthSelector`, `Toast`.
-- Import Excel: drag & drop, ringkasan, tanda baris tidak lengkap, parsing tanggal Excel.
 - Ikon per kategori di list transaksi.
 - Konfirmasi sebelum restore backup; ketik `RESET` sebelum hapus semua data.
 - Notifikasi toast untuk simpan / hapus.
 
-## Sudah selesai (brand redesign full mode, Des 2026)
+## Sudah selesai (full mode dihapus, Des 2026)
+
+- Home, Accounts, Credit Card, Income, Budget, Spending, Bills, Investments versi full mode dihapus; Simple Mode jadi satu-satunya mode (URL lama `/home` dan `/dashboard` diarahkan ke Summary).
+- Import Excel dihapus; import lewat e-statement bank. Ekspor Excel dan backup JSON tetap ada.
+- Data sisa fitur full mode (`monthlyBudgets`, `freelanceIncome`, `recurring_tx`, dll.) dibersihkan sekali jalan setelah login + sync (`services/storage/legacyCleanup.ts`); restore backup lama melewati kunci itu.
+- Quick log global di header (tambah expense / income dari halaman mana pun).
+
+## Sudah selesai (brand redesign, Des 2026)
 
 - Halaman Home, Accounts, Credit Card, Income, Budget, Spending, Bills, Investments ke brand baru; nama menu & URL disederhanakan (URL lama di-redirect).
 - Satu komponen `Drawer` untuk semua form/detail; `ConfirmDialog` menggantikan `alert/confirm`.

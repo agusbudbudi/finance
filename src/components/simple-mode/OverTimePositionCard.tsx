@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Calendar, ShieldCheck, TrendingUp } from "lucide-react";
-import { LiquidAssetsArt } from "../dashboard/HeroArt";
+import { LiquidAssetsArt } from "../common/HeroArt";
 import { formatCurrency } from "../../utils/formatters";
 import { plural } from "../../utils/plural";
 

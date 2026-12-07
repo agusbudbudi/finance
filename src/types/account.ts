@@ -23,7 +23,7 @@ export interface Account {
   isSalaryAccount?: boolean;
   targetAmount?: number;
   /**
-   * Simple mode, for accounts without e-statements (cash, e-wallets): the balance at the start of
+   * For accounts without e-statements (cash, e-wallets): the balance at the start of
    * `startingMonth` (YYYY-MM). Later months roll forward from it with transactions.
    */
   startingBalance?: number;

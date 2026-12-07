@@ -6,10 +6,11 @@ import { useEffect } from "react";
 import { Toaster } from "../common/Toast";
 import { ConfirmDialogHost } from "../common/ConfirmDialog";
 import { ImportHost } from "../simple-mode/ImportHost";
+import { QuickLogHost } from "../simple-mode/QuickLogHost";
 
 export const AppLayout = () => {
   const location = useLocation();
-  const { isSidebarOpen, setSidebarOpen, isSimpleMode } = useUIStore();
+  const { isSidebarOpen, setSidebarOpen } = useUIStore();
 
   // Close sidebar on route change
   useEffect(() => {
@@ -36,7 +37,8 @@ export const AppLayout = () => {
         </main>
         <Toaster />
         <ConfirmDialogHost />
-        {isSimpleMode && <ImportHost />}
+        <ImportHost />
+        <QuickLogHost />
       </div>
     </div>
   );

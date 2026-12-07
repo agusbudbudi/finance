@@ -134,14 +134,14 @@ interface Props {
   month?: string;
   /** New account only: start from this bank name (e.g. one found in transactions). */
   prefillBank?: string;
-  /** Bank names to offer: the Simple mode config's banks plus names found in transactions. */
+  /** Bank names to offer: the config's banks plus names found in transactions. */
   bankSuggestions?: string[];
   onSave?: (payload: AccountPayload, id?: string) => Promise<void>;
   onDelete?: (account: Account) => void;
 }
 
 /**
- * View / add / edit an account for Simple mode. No balance field: balances come from e-statements
+ * View / add / edit an account. No balance field: balances come from e-statements
  * and transactions. Only accounts without statements (cash, e-wallets) need a starting balance.
  */
 export const SimpleAccountDrawer = ({
