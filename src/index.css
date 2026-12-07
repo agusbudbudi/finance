@@ -221,6 +221,34 @@ body {
   90%, 100% { transform: translateY(30px); opacity: 0; }
 }
 
+/* Landing hero cards. One 7s loop; base styles are the final state, so reduced motion shows it still. */
+@keyframes lp-file-in-a { 0% { opacity: 0; transform: translateX(-14px); } 6%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(-14px); } }
+@keyframes lp-file-in-b { 0%, 30% { opacity: 0; transform: translateX(-14px); } 36%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(-14px); } }
+@keyframes lp-bar-a { 0%, 6% { transform: scaleX(0); } 28%, 100% { transform: scaleX(1); } }
+@keyframes lp-bar-b { 0%, 36% { transform: scaleX(0); } 58%, 100% { transform: scaleX(1); } }
+@keyframes lp-check-a { 0%, 28% { opacity: 0; transform: scale(0.4); } 33%, 94% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
+@keyframes lp-check-b { 0%, 58% { opacity: 0; transform: scale(0.4); } 63%, 94% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
+@keyframes lp-seg-1 { 0%, 8% { transform: scaleX(0); } 24%, 100% { transform: scaleX(1); } }
+@keyframes lp-seg-2 { 0%, 28% { transform: scaleX(0); } 44%, 100% { transform: scaleX(1); } }
+@keyframes lp-seg-3 { 0%, 48% { transform: scaleX(0); } 64%, 100% { transform: scaleX(1); } }
+@keyframes lp-pop { 0%, 64% { opacity: 0; transform: scale(0.8); } 72%, 94% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
+
+.lp-file-a { animation: lp-file-in-a 7s ease-out infinite; }
+.lp-file-b { animation: lp-file-in-b 7s ease-out infinite; }
+.lp-bar-a { animation: lp-bar-a 7s ease-in-out infinite; }
+.lp-bar-b { animation: lp-bar-b 7s ease-in-out infinite; }
+.lp-check-a { animation: lp-check-a 7s ease-out infinite; }
+.lp-check-b { animation: lp-check-b 7s ease-out infinite; }
+.lp-seg-1 { animation: lp-seg-1 7s ease-in-out infinite; }
+.lp-seg-2 { animation: lp-seg-2 7s ease-in-out infinite; }
+.lp-seg-3 { animation: lp-seg-3 7s ease-in-out infinite; }
+.lp-pop { display: inline-flex; animation: lp-pop 7s ease-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-file-a, .lp-file-b, .lp-bar-a, .lp-bar-b, .lp-check-a, .lp-check-b,
+  .lp-seg-1, .lp-seg-2, .lp-seg-3, .lp-pop { animation: none; }
+}
+
 .lp-flow { animation: lp-flow 1.2s linear infinite; }
 .lp-scan { animation: lp-scan 3s ease-in-out infinite; opacity: 0; }
 
