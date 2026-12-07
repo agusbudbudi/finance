@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { addMonths, differenceInCalendarDays, format, parseISO } from "date-fns";
-import { AlertCircle, CalendarCheck, CalendarDays, CheckCircle2, Edit2, Plus, Trash2 } from "lucide-react";
+import { AlertCircle, CalendarCheck, CalendarDays, CheckCircle2, Edit2, FileText, Plus, Trash2 } from "lucide-react";
 import { useCreditCardStore } from "../stores/useCreditCardStore";
 import { useExpenseStore } from "../stores/useExpenseStore";
 import { useSimpleTransactionStore } from "../stores/useSimpleTransactionStore";
@@ -24,7 +24,7 @@ import { SegmentedControl } from "../components/common/SegmentedControl";
 import { buttonClass, headerActionClass, ButtonSpinner } from "../components/common/Button";
 import { StatusBadge } from "../components/common/StatusBadge";
 import { plural } from "../utils/plural";
-import { currentCycleStart } from "../utils/creditCard";
+import { cardUsage, currentCycleStart, currentPeriod, formatPeriod, periodOfStatement } from "../utils/creditCard";
 import { useUIStore } from "../stores/useUIStore";
 import { TransactionModal } from "../components/simple-mode/TransactionModal";
 import { ExpenseCategory } from "../types/expense";
@@ -73,6 +73,7 @@ export const CreditCardPage = () => {
 
   // Simple mode logs card usage through its own transaction form, so it lands in Simple Spending.
   const isSimpleMode = useUIStore((s) => s.isSimpleMode);
+  const openImport = useUIStore((s) => s.openImport);
   const [simpleUsageOpen, setSimpleUsageOpen] = useState(false);
   const simpleCardName = card?.cardName;
   const openLogUsage = () => (isSimpleMode ? setSimpleUsageOpen(true) : setDrawer("usage"));
@@ -415,8 +416,10 @@ export const CreditCardPage = () => {
     );
   }
 
-  const { spent, availableCredit, utilizationRate } = card.currentMonth;
-  const util = utilizationRate * 100;
+  const usage = cardUsage(card);
+  const spent = usage.cycleSpent;
+  const availableCredit = usage.available;
+  const util = usage.utilization * 100;
   const utilTone = util > 70 ? "rose" : util > 30 ? "amber" : "emerald";
   const { stmt, due } = nextCycle(card.billingCycle.statementDate, card.billingCycle.dueDate);
   const daysToStmt = differenceInCalendarDays(stmt, new Date());
@@ -429,10 +432,18 @@ export const CreditCardPage = () => {
           title="Credit Card"
           description={<>{card.cardName} · assumes full payment every month.</>}
           actions={
-            <button type="button" onClick={openLogUsage} className={headerActionClass()}>
-              <Plus className="h-4 w-4" />
-              Log usage
-            </button>
+            <>
+              {isSimpleMode && (
+                <button type="button" onClick={() => openImport("BCA Card")} className={headerActionClass("secondary")}>
+                  <FileText className="h-4 w-4" />
+                  Import statement
+                </button>
+              )}
+              <button type="button" onClick={openLogUsage} className={headerActionClass()}>
+                <Plus className="h-4 w-4" />
+                Log usage
+              </button>
+            </>
           }
         />
 
@@ -675,6 +686,18 @@ export const CreditCardPage = () => {
                 <p className="text-[11px] text-gray-400">{daysToStmt === 0 ? "today" : `in ${daysToStmt}d`}</p>
               </div>
               <div>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Billing period</p>
+                <p className="text-sm font-bold text-gray-900 md:text-base dark:text-white">{formatPeriod(currentPeriod(card))}</p>
+                <p className="text-[11px] text-gray-400">Statement on day {card.billingCycle.statementDate}</p>
+              </div>
+              {usage.billedUnpaid > 0 && (
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Unpaid statements</p>
+                  <p className="text-sm font-bold text-gray-900 tabular-nums md:text-base dark:text-white">{formatCurrency(usage.billedUnpaid)}</p>
+                  <p className="text-[11px] text-gray-400">Still counts toward the limit</p>
+                </div>
+              )}
+              <div>
                 <p className="text-xs text-gray-500 dark:text-gray-400">Pay by</p>
                 <p className="text-sm font-bold text-gray-900 md:text-base dark:text-white">{format(due, "d MMM")}</p>
               </div>
@@ -774,7 +797,7 @@ export const CreditCardPage = () => {
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-gray-900 dark:text-white">{monthName(s.month)} statement</p>
                       <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                        Due {d ? format(d, "d MMM yyyy") : s.dueDate}
+                        {formatPeriod(periodOfStatement(card, s))} · due {d ? format(d, "d MMM yyyy") : s.dueDate}
                         {s.isPaid && s.paidAt && safeDate(s.paidAt) ? ` · paid ${format(safeDate(s.paidAt)!, "d MMM")}` : ""}
                       </p>
                     </div>
@@ -814,6 +837,17 @@ export const CreditCardPage = () => {
           <Plus className="h-5 w-5" />
           Log usage
         </button>
+        {isSimpleMode && (
+          <button
+            type="button"
+            onClick={() => openImport("BCA Card")}
+            aria-label="Import statement"
+            className="flex h-12 items-center justify-center gap-2 rounded-lg border border-gray-200 px-4 text-sm font-semibold text-gray-700 dark:border-gray-800 dark:text-gray-200"
+          >
+            <FileText className="h-5 w-5" />
+            Import
+          </button>
+        )}
       </MobileActionBar>
     </div>
   );

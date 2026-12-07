@@ -153,7 +153,7 @@ export const Sidebar = () => {
           <div className={`mb-4 ${collapsed ? "flex justify-center" : ""}`}>
             <button
               type="button"
-              onClick={openImport}
+              onClick={() => openImport()}
               title={collapsed ? "Upload statement" : undefined}
               aria-label="Upload statement"
               className={buttonClass("secondary", "md", `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-950 ${

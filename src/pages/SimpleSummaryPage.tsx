@@ -17,6 +17,7 @@ import { useSimpleTransactionStore } from "../stores/useSimpleTransactionStore";
 import { useAccountsStore } from "../stores/useAccountsStore";
 import { useStatementStore } from "../stores/useStatementStore";
 import { useCreditCardStore } from "../stores/useCreditCardStore";
+import { cardUsage, formatPeriod, periodForMonth, resolveCard } from "../utils/creditCard";
 import { useSimpleBudgetStore } from "../stores/useSimpleBudgetStore";
 import { useProfileStore } from "../stores/useProfileStore";
 import { useInvestmentStore } from "../stores/useInvestmentStore";
@@ -36,6 +37,7 @@ import { LoadMore, useLoadMore } from "../components/common/LoadMore";
 import { MonthCloseCard } from "../components/simple-mode/MonthCloseCard";
 import { SimpleAttentionStrip } from "../components/simple-mode/SimpleAttentionStrip";
 import { MonthlyPacingCard } from "../components/simple-mode/MonthlyPacingCard";
+import { SubCategoryCompareChart } from "../components/simple-mode/SubCategoryCompareChart";
 import { MonthlyBudgetAllocationsCard } from "../components/simple-mode/MonthlyBudgetAllocationsCard";
 import { SummaryTrendChart } from "../components/simple-mode/SummaryTrendChart";
 import { SummaryUpcomingBills } from "../components/simple-mode/SummaryUpcomingBills";
@@ -100,6 +102,8 @@ export const SimpleSummaryPage = () => {
   const [scope, setScope] = useState<Scope>("monthly");
   const [rangeMonths, setRangeMonths] = useState<"6" | "12">("6");
   const [activeTab, setActiveTab] = useState<Tab>("overview");
+  // Credit card tab: calendar month, or each card's billing period (so it lines up with the statement).
+  const [ccView, setCcView] = useState<"month" | "period">("month");
   const [openDay, setOpenDay] = useState<SimpleDayData | null>(null);
   const [accountDrawer, setAccountDrawer] = useState<{ account: Account; mode: "view" | "edit" } | null>(null);
   const [billDrawer, setBillDrawer] = useState<{ bill: Bill; mode: "view" | "edit" } | null>(null);
@@ -187,6 +191,29 @@ export const SimpleSummaryPage = () => {
     };
   }, [transactions, selectedMonth, accounts]);
 
+  // Per-card billing periods that end in the selected month. Cards with their own statement day each
+  // get their own window, so the numbers can be matched against that card's statement.
+  const ccPeriod = useMemo(() => {
+    if (cards.length === 0) return null;
+    const periods = cards.map((c) => ({ card: c, period: periodForMonth(c.billingCycle.statementDate, selectedMonth) }));
+    const rows = transactions.filter((t) => {
+      if ((t.type || "expense") !== "expense" || !t.fromCC) return false;
+      const card = resolveCard(cards, t.creditCardName);
+      const p = periods.find((x) => x.card.id === card?.id)?.period;
+      return !!p && t.date >= p.start && t.date <= p.end;
+    });
+    const gross = sumBy(rows);
+    const sub = (t: { category: string; subCategory: string }) => `${t.category} > ${t.subCategory}`;
+    return {
+      periods,
+      gross,
+      pure: gross - sumBy(rows.filter((t) => isNotCounted(t))),
+      cats: groupBy(rows, (t) => t.category),
+      subs: groupBy(rows, sub),
+    };
+  }, [cards, transactions, selectedMonth]);
+  const showPeriod = ccView === "period" && !!ccPeriod;
+
   const savingRate = s.totalPureIncome > 0 ? (s.leftOver / s.totalPureIncome) * 100 : null;
 
   const monthlyMetrics = useMemo(() => {
@@ -267,13 +294,7 @@ export const SimpleSummaryPage = () => {
     const liquidChangePct =
       liquidChange !== null && liquidLastMonth > 0 ? (liquidChange / liquidLastMonth) * 100 : null;
 
-    const totalCardDebt = cards.reduce(
-      (sum, c) =>
-        sum +
-        c.currentMonth.spent +
-        c.statements.filter((st) => !st.isPaid).reduce((u, st) => u + st.totalSpent, 0),
-      0,
-    );
+    const totalCardDebt = cards.reduce((sum, c) => sum + cardUsage(c).outstanding, 0);
     const totalCCLimit = cards.reduce((sum, c) => sum + c.creditLimit, 0);
     const ccUtilization = totalCCLimit > 0 ? (totalCardDebt / totalCCLimit) * 100 : 0;
     const todayStr = format(now, "yyyy-MM-dd");
@@ -518,7 +539,7 @@ export const SimpleSummaryPage = () => {
       {/* Key numbers */}
       <section
         aria-label={`${monthName} key numbers`}
-        className="grid grid-cols-1 divide-y divide-gray-100 rounded-lg border border-gray-100 bg-white sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x dark:divide-gray-800 dark:border-gray-800 dark:bg-gray-900"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
       >
         <Stat
           label={`Income in ${monthName}`}
@@ -568,6 +589,9 @@ export const SimpleSummaryPage = () => {
         prevMonthPureExpense={monthlyMetrics.prevMonthPureExpense}
         prevMonth={prevMonth}
       />
+
+      {/* Sub category spending against last month */}
+      <SubCategoryCompareChart month={selectedMonth} transactions={transactions} />
 
       {/* Month close: accounts, bills, card bills, budgets, categories */}
       <MonthCloseCard month={selectedMonth} />
@@ -702,19 +726,45 @@ export const SimpleSummaryPage = () => {
       )}
 
       {activeTab === "cc" && (
+        <>
+        {ccPeriod && (
+          <div className="flex flex-col gap-2">
+            <SegmentedControl
+              mode="tabs"
+              aria-label="Credit card period"
+              value={ccView}
+              onChange={setCcView}
+              options={[
+                { value: "month", label: "Calendar month" },
+                { value: "period", label: "Statement period" },
+              ]}
+            />
+            {showPeriod && (
+              <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+                {ccPeriod.periods.map(({ card, period }) => (
+                  <li key={card.id}>
+                    <strong className="font-semibold text-gray-700 dark:text-gray-200">{card.cardName}</strong>{" "}
+                    {formatPeriod(period)} (statement on day {card.billingCycle.statementDate})
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         <Breakdown
-          pureLabel={`${monthName} pure credit card spending`}
-          pure={s.totalPureCCExpense}
+          pureLabel={showPeriod ? "Pure credit card spending this period" : `${monthName} pure credit card spending`}
+          pure={showPeriod ? ccPeriod.pure : s.totalPureCCExpense}
           grossLabel="Gross credit card spending"
-          gross={s.totalCCExpense}
+          gross={showPeriod ? ccPeriod.gross : s.totalCCExpense}
           valueClass="text-purple-600 dark:text-purple-400"
           barClass="bg-purple-500"
-          cats={s.ccCats}
-          subs={s.ccSubs}
+          cats={showPeriod ? ccPeriod.cats : s.ccCats}
+          subs={showPeriod ? ccPeriod.subs : s.ccSubs}
           base={s.totalPureIncome}
           baseLabel="% of income"
           icon={<CreditCard className="h-4 w-4 text-purple-500" />}
         />
+        </>
       )}
 
       {activeTab === "reimbursements" && (
@@ -822,16 +872,19 @@ const Stat = ({
   art: ReactNode;
   valueClass?: string;
 }) => (
-  <div className="flex items-start gap-3.5 p-5">
-    {art}
-    <div className="flex min-w-0 flex-1 flex-col gap-1">
-      <span className="text-sm font-medium text-gray-500 dark:text-gray-400">{label}</span>
-      <span className={`truncate text-2xl font-bold tracking-tight tabular-nums ${valueClass}`}>{value}</span>
-      {lines.map((l) => (
-        <span key={l} className="text-xs text-gray-500 dark:text-gray-400">
-          {l}
-        </span>
-      ))}
+  // White frame with an inset blue-to-transparent panel, same as the landing page cards.
+  <div className="rounded-2xl border border-gray-100 bg-white p-2.5 dark:border-gray-800 dark:bg-gray-900">
+    <div className="flex h-full items-start gap-3.5 rounded-lg bg-linear-to-b from-primary-100/80 to-transparent p-4 dark:from-primary-900/30">
+      {art}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-sm font-medium text-gray-500 dark:text-gray-400">{label}</span>
+        <span className={`truncate text-2xl font-bold tracking-tight tabular-nums ${valueClass}`}>{value}</span>
+        {lines.map((l) => (
+          <span key={l} className="text-xs text-gray-500 dark:text-gray-400">
+            {l}
+          </span>
+        ))}
+      </div>
     </div>
   </div>
 );

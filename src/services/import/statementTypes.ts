@@ -3,7 +3,7 @@
  * category suggestions, balance checks) works the same for all banks.
  */
 
-export type StatementBank = "Jago" | "BCA" | "SeaBank" | "Blu";
+export type StatementBank = "Jago" | "BCA" | "BCA Card" | "SeaBank" | "Blu";
 
 export type StatementRowKind = "internal" | "expense" | "income";
 
@@ -24,6 +24,11 @@ export interface StatementRow {
   balance: number | null;
   kind: StatementRowKind;
   knownType: boolean;
+  /**
+   * Credit card statements only: a credit on the card (kind "income"). A payment is recorded from the
+   * bank side, so credits are shown but never imported (importing them would count them twice).
+   */
+  cardCredit?: "payment" | "refund";
 }
 
 export interface StatementPocket {

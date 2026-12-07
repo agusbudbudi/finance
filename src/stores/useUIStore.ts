@@ -1,10 +1,14 @@
 import { create } from "zustand";
-import { format } from "date-fns";
+import { defaultSimpleMonth } from "../utils/monthCompare";
+import type { StatementBank } from "../services/import/statementTypes";
 
 const SIMPLE_MODE_KEY = "finance_simple_mode";
 const SIMPLE_MONTH_KEY = "fidom_simple_month";
 
-/** Month shared by every Simple Mode page; kept for the tab session so a reload stays on it. */
+/**
+ * Month shared by every Simple Mode page; kept for the tab session so a reload stays on it.
+ * A fresh session opens on last month during days 1 to 10 (see defaultSimpleMonth).
+ */
 const initialSimpleMonth = (): string => {
   try {
     const saved = sessionStorage.getItem(SIMPLE_MONTH_KEY);
@@ -12,7 +16,7 @@ const initialSimpleMonth = (): string => {
   } catch {
     // storage unavailable: fall back to the current month
   }
-  return format(new Date(), "yyyy-MM");
+  return defaultSimpleMonth();
 };
 
 interface UIState {
@@ -29,14 +33,18 @@ interface UIState {
   setSimpleMonth: (month: string) => void;
   /** App-wide import chooser (statement / Excel), mounted once in AppLayout. */
   isImportOpen: boolean;
-  openImport: () => void;
+  /** Set when a page opens the import for one bank directly (skips the chooser). */
+  importBank: StatementBank | null;
+  /** Open the import flow; pass a bank to go straight to that bank's e-statement. */
+  openImport: (bank?: StatementBank) => void;
   closeImport: () => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
   isSidebarOpen: false,
   isSidebarCollapsed: false,
-  isSimpleMode: localStorage.getItem(SIMPLE_MODE_KEY) === "true",
+  // No saved choice: default to Simple Mode.
+  isSimpleMode: localStorage.getItem(SIMPLE_MODE_KEY) !== "false",
   setSidebarOpen: (isOpen) => set({ isSidebarOpen: isOpen }),
   toggleSidebar: () => set((state) => ({ isSidebarOpen: !state.isSidebarOpen })),
   toggleSidebarCollapse: () => set((state) => ({ isSidebarCollapsed: !state.isSidebarCollapsed })),
@@ -60,6 +68,7 @@ export const useUIStore = create<UIState>((set) => ({
     set({ simpleMonth: month });
   },
   isImportOpen: false,
-  openImport: () => set({ isImportOpen: true, isSidebarOpen: false }),
-  closeImport: () => set({ isImportOpen: false }),
+  importBank: null,
+  openImport: (bank) => set({ isImportOpen: true, importBank: bank ?? null, isSidebarOpen: false }),
+  closeImport: () => set({ isImportOpen: false, importBank: null }),
 }));
