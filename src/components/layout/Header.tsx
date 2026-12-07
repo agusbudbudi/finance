@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Moon, Sun, Menu, Zap, ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
+import { Moon, Sun, Menu, ChevronDown, LogOut, Settings, UserRound, Plus, ArrowDownCircle, ArrowUpCircle } from "lucide-react";
 import { Popover } from "../common/Popover";
 import { useProfileStore } from "../../stores/useProfileStore";
 import { useAuthStore } from "../../stores/useAuthStore";
@@ -10,12 +10,14 @@ import { ProfileModal } from "./ProfileModal";
 
 export const Header = () => {
   const { isDarkMode, toggleTheme } = useTheme();
-  const { toggleSidebar, isSimpleMode } = useUIStore();
+  const { toggleSidebar, openQuickLog } = useUIStore();
   const profile = useProfileStore((state) => state.profile);
   const user = useAuthStore((state) => state.user);
 
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isQuickOpen, setIsQuickOpen] = useState(false);
+  const quickButtonRef = useRef<HTMLButtonElement>(null);
   const profileButtonRef = useRef<HTMLButtonElement>(null);
   const navigate = useNavigate();
 
@@ -36,16 +38,53 @@ export const Header = () => {
           <button type="button" onClick={toggleSidebar} className={`${iconButton} lg:hidden`} aria-label="Open sidebar">
             <Menu className="h-5 w-5" />
           </button>
-
-          {isSimpleMode && (
-            <span className="flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-900/20 dark:text-amber-300">
-              <Zap className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
-              Simple mode
-            </span>
-          )}
         </div>
 
         <div className="flex items-center gap-1.5">
+            <>
+              <button
+                ref={quickButtonRef}
+                type="button"
+                onClick={() => setIsQuickOpen((o) => !o)}
+                aria-label="Quick log"
+                aria-haspopup="menu"
+                aria-expanded={isQuickOpen}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary-500 px-3 text-sm font-semibold text-white transition-colors hover:bg-primary-600"
+              >
+                <Plus className="h-4 w-4" />
+                <span className="hidden sm:inline">Quick log</span>
+              </button>
+              <Popover anchorRef={quickButtonRef} open={isQuickOpen} onClose={() => setIsQuickOpen(false)} matchWidth={false} align="end" estimatedHeight={110}>
+                <div role="menu" aria-label="Quick log" className="w-48 p-1.5">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    autoFocus
+                    onClick={() => {
+                      setIsQuickOpen(false);
+                      openQuickLog("expense");
+                    }}
+                    className={`${menuItem} text-gray-700 hover:bg-gray-100 focus-visible:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800 dark:focus-visible:bg-gray-800`}
+                  >
+                    <ArrowDownCircle className="h-4 w-4 text-rose-500" />
+                    Log expense
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsQuickOpen(false);
+                      openQuickLog("income");
+                    }}
+                    className={`${menuItem} text-gray-700 hover:bg-gray-100 focus-visible:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800 dark:focus-visible:bg-gray-800`}
+                  >
+                    <ArrowUpCircle className="h-4 w-4 text-emerald-500" />
+                    Log income
+                  </button>
+                </div>
+              </Popover>
+              <div className="mx-1 hidden h-6 w-px bg-gray-200 md:block dark:bg-gray-800" />
+            </>
           <button type="button" onClick={toggleTheme} className={iconButton} aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}>
             {isDarkMode ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
           </button>

@@ -4,10 +4,10 @@ import type { SimpleTransaction } from "../types/simpleTransaction";
 import type { StatementBalance } from "../stores/useStatementStore";
 
 /**
- * Account balances for Simple mode, derived instead of stored.
+ * Account balances, derived instead of stored.
  *
  * A balance is never typed in and then nudged up and down. It starts from an anchor and rolls
- * forward with the Simple mode transactions after it:
+ * forward with the transactions after it:
  * 1. the bank e-statement for that month (its opening balance), else
  * 2. the latest earlier statement's closing balance, else
  * 3. a starting balance set on the account (for cash and e-wallets, which have no statements).

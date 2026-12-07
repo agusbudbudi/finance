@@ -1,7 +1,5 @@
 import { useState, useEffect } from "react";
-import { format } from "date-fns";
 import { useProfileStore } from "../../stores/useProfileStore";
-import { useBudgetStore } from "../../stores/useBudgetStore";
 import { useAuthStore } from "../../stores/useAuthStore";
 import { Modal } from "../common/Modal";
 import { Select } from "../common/Select";
@@ -29,7 +27,6 @@ const DAY_OPTIONS = Array.from({ length: 31 }, (_, i) => ({
 
 export const ProfileModal = ({ isOpen, onClose }: ProfileModalProps) => {
   const { profile, updateProfile } = useProfileStore();
-  const { currentBudget, updateBudget, getBudgetByMonth } = useBudgetStore();
   const user = useAuthStore((s) => s.user);
 
   const [formData, setFormData] = useState({ name: "", monthlySalary: "", salaryDay: "1" });
@@ -61,19 +58,6 @@ export const ProfileModal = ({ isOpen, onClose }: ProfileModalProps) => {
       monthlySalary: salaryNum,
       salaryDay: Math.min(Math.max(dayNum, 1), 31),
     });
-
-    // Also update the current budget's salary if it exists
-    const currentMonthStr = format(new Date(), "yyyy-MM");
-    const targetBudget = currentBudget || getBudgetByMonth(currentMonthStr);
-    if (targetBudget) {
-      await updateBudget(targetBudget.id, {
-        income: {
-          ...targetBudget.income,
-          salary: salaryNum,
-          total: salaryNum + targetBudget.income.freelance + targetBudget.income.other,
-        },
-      });
-    }
 
     toast.success("Profile saved", "Your name, salary and payday are updated.");
     onClose();
@@ -151,7 +135,7 @@ export const ProfileModal = ({ isOpen, onClose }: ProfileModalProps) => {
           </div>
         </div>
         <p className="-mt-2 text-xs text-gray-400">
-          Salary and payday update your dashboard's runway estimate and this month's budget income right away.
+          Salary and payday feed the runway and payday figures on Summary.
         </p>
       </form>
     </Modal>

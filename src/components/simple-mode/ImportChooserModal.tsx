@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import { ChevronRight, FileSpreadsheet } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Modal } from "../common/Modal";
 import { BankLogo } from "../common/BankLogo";
 import type { StatementBank } from "../../services/import/statementTypes";
@@ -8,7 +8,6 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   onPickStatement: (bank: StatementBank) => void;
-  onPickExcel?: () => void;
 }
 
 const BANKS: { bank: StatementBank; title: string; desc: string }[] = [
@@ -20,7 +19,7 @@ const BANKS: { bank: StatementBank; title: string; desc: string }[] = [
 ];
 
 /** First step of "Import": a bank e-statement (recommended) or the Excel template. */
-export const ImportChooserModal = ({ isOpen, onClose, onPickStatement, onPickExcel }: Props) => {
+export const ImportChooserModal = ({ isOpen, onClose, onPickStatement }: Props) => {
   const option = (icon: ReactNode, title: ReactNode, desc: string, onClick: () => void) => (
     <button
       type="button"
@@ -58,20 +57,6 @@ export const ImportChooserModal = ({ isOpen, onClose, onPickStatement, onPickExc
             Reads every transaction for the month and checks it against the statement balance.
           </p>
         </section>
-
-        {onPickExcel && (
-          <section className="flex flex-col gap-2">
-            <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400">Other banks or cash</h3>
-            {option(
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400">
-                <FileSpreadsheet className="h-5 w-5" />
-              </div>,
-              "Excel template",
-              "Fill in the template and upload it.",
-              onPickExcel,
-            )}
-          </section>
-        )}
       </div>
     </Modal>
   );

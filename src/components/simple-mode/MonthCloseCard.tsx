@@ -50,7 +50,7 @@ const Row = ({ state, title, detail, chips, to }: { state: State; title: string;
 );
 
 /**
- * Closing a month: everything Simple mode needs after the month's statements are imported, each
+ * Closing a month: everything the app needs after the month's statements are imported, each
  * row linking to where it's fixed. Accounts reconciled, bills found, card bills paid, and every
  * transaction categorised.
  */

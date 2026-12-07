@@ -1,3 +1,5 @@
+import type { AccountType } from "../types/account";
+
 export const BANKS = [
   "BCA",
   "Mandiri",
@@ -11,31 +13,8 @@ export const BANKS = [
   "Dana",
 ] as const;
 
-export const EXPENSE_CATEGORIES = [
-  "food",
-  "transport",
-  "utilities",
-  "entertainment",
-  "shopping",
-  "health",
-  "education",
-  "other",
-] as const;
-
-export const ALLOCATION_CATEGORIES = [
-  "family_support",
-  "daily_spending",
-  "savings",
-  "investment",
-  "emergency_fund",
-  "ovo_topup",
-  "credit_card_buffer",
-  "deposito",
-  "lifestyle_buffer",
-  "other",
-] as const;
-
-export const CATEGORY_LABELS: Record<string, string> = {
+/** Labels for categories on older card charges (before card usage went through Spending). */
+const CATEGORY_LABELS: Record<string, string> = {
   family_support: "Family Support",
   daily_spending: "Daily Spending",
   savings: "Savings",
@@ -55,13 +34,8 @@ export const CATEGORY_LABELS: Record<string, string> = {
   education: "Education",
 };
 
-export const COLORS = {
-  primary: "#0ea5e9",
-  success: "#10b981",
-  warning: "#f59e0b",
-  danger: "#ef4444",
-  info: "#3b82f6",
-};
+export const categoryLabel = (c: string) => CATEGORY_LABELS[c] || c;
+
 export const MONTHS = [
   "2026-01",
   "2026-02",
@@ -75,4 +49,12 @@ export const MONTHS = [
   "2026-10",
   "2026-11",
   "2026-12",
+];
+
+export const ACCOUNT_TYPE_OPTIONS: { value: AccountType; label: string }[] = [
+  { value: "savings", label: "Savings account" },
+  { value: "checking", label: "Checking account" },
+  { value: "ewallet", label: "E-Wallet" },
+  { value: "deposit", label: "Time deposit" },
+  { value: "investment", label: "Investment account" },
 ];

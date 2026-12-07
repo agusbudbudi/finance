@@ -8,6 +8,7 @@ import { CloudSyncService } from "../../services/supabase/cloudSyncService";
 import { SupabaseStorageService } from "../../services/supabase/supabaseStorageService";
 import { StorageService } from "../../services/storage/storageService";
 import { rehydrateStores } from "../../services/storage/storeHydration";
+import { purgeObsoleteData } from "../../services/storage/legacyCleanup";
 import { buttonClass } from "../common/Button";
 
 const VAULT_FEATURES = [
@@ -45,6 +46,8 @@ export const MasterPasswordGuard: React.FC<{ children: React.ReactNode }> = ({ c
       if (syncResult.migrated.length > 0) {
         rehydrateStores();
       }
+      // After the sync, so the cloud can't hand the removed keys back.
+      purgeObsoleteData();
     } catch (err) {
       console.error("Initial sync/verification failed:", err);
       setError(true);

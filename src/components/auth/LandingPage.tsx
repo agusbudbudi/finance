@@ -4,7 +4,7 @@ import { BankLogo } from "../common/BankLogo";
 import { buttonClass } from "../common/Button";
 import { StatusBadge } from "../common/StatusBadge";
 import { formatCurrency } from "../../utils/formatters";
-import { BillsArt, InvestmentsArt, LiquidAssetsArt, SpendingArt } from "../dashboard/HeroArt";
+import { BillsArt, InvestmentsArt, LiquidAssetsArt, SpendingArt } from "../common/HeroArt";
 
 interface LandingPageProps {
   /** Signed in already: every CTA becomes "Open dashboard". */
@@ -127,6 +127,33 @@ const STEPS = [
     preview: MonthPreview,
     title: "See your month",
     body: "Summary, budgets, bills and accounts update together.",
+  },
+];
+
+const FAQS = [
+  {
+    q: "Which banks are supported?",
+    a: "BCA (including credit card statements), Jago, blu and SeaBank. More banks are added over time.",
+  },
+  {
+    q: "What file can I import?",
+    a: "The PDF e-statement you download from your bank app. Other formats are not supported yet.",
+  },
+  {
+    q: "Does Fidom connect to my bank?",
+    a: "No. There is no bank login or account linking. You upload a statement yourself, once a month.",
+  },
+  {
+    q: "Where does my data go?",
+    a: "The PDF is read in your browser and is not uploaded. Only the rows you confirm are saved, encrypted with your master password, and synced across your devices.",
+  },
+  {
+    q: "What if I import the same transactions twice?",
+    a: "Duplicates are detected and skipped, and you review everything before it is saved.",
+  },
+  {
+    q: "Can I export my data?",
+    a: "Yes. You can export a full snapshot of your data whenever you like.",
   },
 ];
 
@@ -328,13 +355,13 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
           <div className="space-y-6">
             <div className="space-y-4">
               <h1 className="text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl">
-                Your money,
+                Know where
                 <br />
-                reconciled every month.
+                every rupiah goes.
               </h1>
               <p className="max-w-md text-base leading-relaxed text-primary-100">
-                Import your bank e-statements, check every balance, and see spending, bills, budgets and
-                investments in one calm place. Encrypted and synced across your devices.
+                Personal finance built from your bank e-statements. Import a PDF, check that every balance
+                matches, and see spending, bills, budgets and investments in one calm place.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -347,7 +374,7 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
               />
             </div>
             <div className="flex flex-wrap items-center gap-3 text-xs text-primary-100">
-              <span>Reads e-statements from</span>
+              <span>Reads PDF e-statements from</span>
               <span className="flex items-center gap-1.5">
                 {STATEMENT_BANKS.map((b) => (
                   <span key={b} title={b}>
@@ -442,7 +469,7 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
       </section>
 
       {/* Privacy */}
-      <section aria-labelledby="privacy-title" className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+      <section id="privacy" aria-labelledby="privacy-title" className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
         {/* Double card like the feature cards: white frame, inset blue-to-transparent panel */}
         <div className="rounded-3xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
         <div className="grid grid-cols-1 items-center gap-6 overflow-hidden rounded-2xl bg-linear-to-b from-primary-100/80 to-transparent p-6 sm:p-8 lg:grid-cols-2 lg:gap-10 dark:from-primary-900/30">
@@ -453,8 +480,9 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
                 Private by design
               </h2>
               <p className="max-w-md text-sm leading-relaxed text-gray-600 dark:text-gray-400">
-                Your finances are yours. Statements are read in your browser, and your data is encrypted
-                with your own master password before it ever syncs.
+                Your finances are yours. Statements are read in your browser and never uploaded. Only the
+                rows you confirm are saved, encrypted with your own master password, and synced across your
+                devices.
               </p>
             </div>
           </div>
@@ -480,6 +508,24 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
         </div>
       </section>
 
+      {/* FAQ */}
+      <section id="faq" aria-labelledby="faq-title" className="mx-auto max-w-3xl px-4 pb-16 sm:px-6">
+        <h2 id="faq-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
+          Questions, answered
+        </h2>
+        <div className="mt-8 divide-y divide-gray-100 rounded-2xl border border-gray-100 bg-white dark:divide-gray-800 dark:border-gray-800 dark:bg-gray-900">
+          {FAQS.map(({ q, a }) => (
+            <details key={q} className="group px-5 py-4">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                {q}
+                <ChevronRight className="h-4 w-4 shrink-0 text-gray-400 transition-transform group-open:rotate-90" />
+              </summary>
+              <p className="mt-2 text-sm leading-relaxed text-gray-500 dark:text-gray-400">{a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
       {/* Final CTA: brand-blue block, same language as the hero */}
       <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
         <div className="relative overflow-hidden rounded-3xl bg-primary-500 px-6 py-10 text-white sm:px-10 sm:py-12">
@@ -498,7 +544,7 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
                   : "Upload one e-statement and see every balance reconciled. Create an account in a minute, or sign in to pick up where you left off."}
               </p>
               <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-primary-100">
-                <span>Reads e-statements from</span>
+                <span>Reads PDF e-statements from</span>
                 <span className="flex items-center gap-1.5">
                   {STATEMENT_BANKS.map((b) => (
                     <span key={b} title={b}>
@@ -528,7 +574,11 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
           <img src="/finance-logo.png" alt="" className="h-5 w-5 object-contain" />
           Fidom · Personal Finance
         </span>
-        <span>Secure · Private · Always yours</span>
+        <nav aria-label="Footer" className="flex items-center gap-4">
+          <a href="#steps-title" className="hover:text-gray-600 dark:hover:text-gray-200">How it works</a>
+          <a href="#privacy" className="hover:text-gray-600 dark:hover:text-gray-200">Privacy</a>
+          <a href="#faq" className="hover:text-gray-600 dark:hover:text-gray-200">FAQ</a>
+        </nav>
       </div>
     </footer>
   </div>

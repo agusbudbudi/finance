@@ -62,15 +62,6 @@ const R = (props: any) => <rect {...props} />;
 const P = (props: any) => <path {...props} />;
 const C = (props: any) => <circle {...props} />;
 
-export const OverviewIcon = make((p, s) => (
-  <>
-    <R {...p} x="3" y="3" width="8" height="10" rx="2.2" />
-    <R {...s} x="13" y="3" width="8" height="6" rx="2.2" />
-    <R {...s} x="3" y="15" width="8" height="6" rx="2.2" />
-    <R {...p} x="13" y="11" width="8" height="10" rx="2.2" />
-  </>
-));
-
 export const WalletIcon = make((p, s, _f, d, active) => (
   <>
     {active ? (
@@ -96,31 +87,6 @@ export const CardIcon = make((p, s, _f, d, active) => (
     )}
     <R {...p} x="2.5" y="8" width="16" height="12.5" rx="2.5" />
     <P {...d} d="M2.5 12.2h16M6 16.6h3" />
-  </>
-));
-
-export const BriefcaseIcon = make((p, s, f, d, active) => (
-  <>
-    <P {...f} d="M8.5 7V5.6a2.1 2.1 0 0 1 2.1-2.1h2.8a2.1 2.1 0 0 1 2.1 2.1V7" />
-    {active ? (
-      <P {...s} d="M3 12.5h18V17a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" />
-    ) : (
-      <P {...s} d="M21 12.5V17a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-4.5" />
-    )}
-    <P {...p} d="M6 7h12a3 3 0 0 1 3 3v2.5H3V10a3 3 0 0 1 3-3z" />
-    <P {...d} d="M12 11.2v2.6" />
-  </>
-));
-
-export const ChecklistIcon = make((p, s, _f, d, active) => (
-  <>
-    <R {...p} x="4" y="4.5" width="16" height="16.5" rx="3" />
-    {active ? (
-      <R {...s} x="8.5" y="2.5" width="7" height="4" rx="1.6" />
-    ) : (
-      <P {...s} d="M9 4.5V3.6A1.1 1.1 0 0 1 10.1 2.5h3.8A1.1 1.1 0 0 1 15 3.6v.9" />
-    )}
-    <P {...d} d="m7.8 11.2 1.5 1.5 2.8-2.9M14.3 11.5h2.2M7.8 16.4l1.5 1.5 2.8-2.9M14.3 16.7h2.2" />
   </>
 ));
 

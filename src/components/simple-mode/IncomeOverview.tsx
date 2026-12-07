@@ -10,7 +10,7 @@ import { MobileActionBar, PageHeader } from "../common/layout";
 import { headerActionClass } from "../common/Button";
 import { isNotCounted } from "../../utils/simpleFlows";
 import { plural } from "../../utils/plural";
-import { IncomeArt } from "../dashboard/HeroArt";
+import { IncomeArt } from "../common/HeroArt";
 import { previousMonth } from "../../utils/monthCompare";
 import { CategoryChange, VsLastMonth } from "./VsLastMonth";
 

@@ -1,14 +1,11 @@
-import { NavLink, useNavigate } from "react-router-dom";
-import { ChevronLeft, X, ShieldCheck, Zap } from "lucide-react";
+import { NavLink } from "react-router-dom";
+import { ChevronLeft, X, ShieldCheck } from "lucide-react";
 import {
-  BriefcaseIcon,
   CalendarBoltIcon,
   CardIcon,
-  ChecklistIcon,
   GrowthIcon,
   IncomeIcon,
   NavIconProps,
-  OverviewIcon,
   PieIcon,
   ReceiptIcon,
   StatementUploadIcon,
@@ -33,32 +30,6 @@ const useIsDesktop = () => {
 
 type NavItem = { name: string; to: string; icon: ComponentType<NavIconProps> };
 type NavGroup = { label: string; items: NavItem[] };
-
-const fullNavigation: NavGroup[] = [
-  {
-    label: "Overview & cashflow",
-    items: [
-      { name: "Home", to: "/home", icon: OverviewIcon },
-      { name: "Spending", to: "/spending", icon: ReceiptIcon },
-      { name: "Income", to: "/income", icon: BriefcaseIcon },
-    ],
-  },
-  {
-    label: "Planning",
-    items: [
-      { name: "Budget", to: "/budget", icon: ChecklistIcon },
-      { name: "Bills", to: "/bills", icon: CalendarBoltIcon },
-    ],
-  },
-  {
-    label: "Accounts & wealth",
-    items: [
-      { name: "Accounts", to: "/accounts", icon: WalletIcon },
-      { name: "Credit Card", to: "/credit-card", icon: CardIcon },
-      { name: "Investments", to: "/investments", icon: GrowthIcon },
-    ],
-  },
-];
 
 const simpleNavigation: NavGroup[] = [
   {
@@ -87,19 +58,11 @@ const simpleNavigation: NavGroup[] = [
 ];
 
 export const Sidebar = () => {
-  const navigate = useNavigate();
-  const { isSidebarOpen, isSidebarCollapsed, toggleSidebarCollapse, setSidebarOpen, isSimpleMode, toggleSimpleMode, openImport } =
+  const { isSidebarOpen, isSidebarCollapsed, toggleSidebarCollapse, setSidebarOpen, openImport } =
     useUIStore();
   // "Collapsed" is a desktop preference; the mobile drawer always shows full labels.
   const isDesktop = useIsDesktop();
   const collapsed = isSidebarCollapsed && isDesktop;
-
-  const handleToggleMode = () => {
-    toggleSimpleMode();
-    navigate(isSimpleMode ? "/home" : "/simple/spending");
-  };
-
-  const groups = isSimpleMode ? simpleNavigation : fullNavigation;
 
   const rowClass = (active: boolean, tone: "default" | "danger" = "default") =>
     `group flex w-full items-center rounded-lg text-sm transition-colors ${collapsed ? "h-10 w-10 justify-center mx-auto" : "h-10 gap-3 px-3"
@@ -149,8 +112,7 @@ export const Sidebar = () => {
 
       {/* Main navigation */}
       <nav aria-label="Main" className={`flex-1 overflow-y-auto pt-3 pb-3 ${collapsed ? "px-2" : "px-3"}`}>
-        {isSimpleMode && (
-          <div className={`mb-4 ${collapsed ? "flex justify-center" : ""}`}>
+        <div className={`mb-4 ${collapsed ? "flex justify-center" : ""}`}>
             <button
               type="button"
               onClick={() => openImport()}
@@ -164,8 +126,7 @@ export const Sidebar = () => {
               {!collapsed && <span>Upload statement</span>}
             </button>
           </div>
-        )}
-        {groups.map((group, groupIdx) => (
+        {simpleNavigation.map((group, groupIdx) => (
           <div key={group.label} className={groupIdx > 0 ? (collapsed ? "mt-2 border-t border-gray-100 pt-2 dark:border-gray-800" : "mt-4") : ""}>
             {!collapsed && (
               <p className="mb-1.5 px-3 text-[11px] font-medium text-gray-400">
@@ -177,7 +138,7 @@ export const Sidebar = () => {
                 <li key={item.to}>
                   <NavLink
                     to={item.to}
-                    end={item.to === "/simple/spending" || item.to === "/home"}
+                    end={item.to === "/simple/spending"}
                     title={collapsed ? item.name : undefined}
                     className={({ isActive }) => rowClass(isActive)}
                   >
@@ -212,34 +173,6 @@ export const Sidebar = () => {
             <ShieldCheck className="h-[18px] w-[18px] text-emerald-500" />
           </div>
         )}
-
-        <div className="flex flex-col gap-0.5">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isSimpleMode}
-            onClick={handleToggleMode}
-            title={collapsed ? `Simple mode: ${isSimpleMode ? "on" : "off"}` : undefined}
-            className={rowClass(false)}
-          >
-            <Zap className={`h-[18px] w-[18px] shrink-0 ${isSimpleMode ? "fill-amber-400 text-amber-500" : ""}`} />
-            {!collapsed && (
-              <>
-                <span className="flex-1 text-left">Simple mode</span>
-                <span
-                  className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${isSimpleMode ? "bg-primary-500" : "bg-gray-200 dark:bg-gray-700"
-                    }`}
-                  aria-hidden="true"
-                >
-                  <span
-                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${isSimpleMode ? "left-[18px]" : "left-0.5"
-                      }`}
-                  />
-                </span>
-              </>
-            )}
-          </button>
-        </div>
       </div>
     </aside>
   );

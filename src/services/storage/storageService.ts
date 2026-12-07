@@ -2,6 +2,7 @@ import { SCHEMA_VERSIONS, StorageSchema } from "./schemas";
 import { SupabaseStorageService } from "../supabase/supabaseStorageService";
 import { useAuthStore } from "../../stores/useAuthStore";
 import { EncryptionService } from "./encryptionService";
+import { withoutObsoleteKeys } from "./legacyCleanup";
 
 export class StorageService {
   private static STORAGE_PREFIX = "finance_";
@@ -167,7 +168,7 @@ export class StorageService {
    */
   static async importAll(data: Record<string, unknown>): Promise<boolean> {
     try {
-      for (const [key, value] of Object.entries(data)) {
+      for (const [key, value] of Object.entries(withoutObsoleteKeys(data))) {
         await this.set(key, value);
       }
       return true;

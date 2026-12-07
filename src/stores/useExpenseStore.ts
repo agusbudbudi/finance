@@ -3,9 +3,7 @@ import { Expense, ExpenseStore } from "../types/expense";
 import { StorageService } from "../services/storage/storageService";
 import { useAccountsStore } from "./useAccountsStore";
 import { useCreditCardStore } from "./useCreditCardStore";
-import { useBudgetStore } from "./useBudgetStore";
 import { localMonth } from "../utils/dates";
-import { useRecurringStore } from "./useRecurringStore";
 
 export const useExpenseStore = create<ExpenseStore>((set, get) => ({
   expenses: StorageService.get<Expense[]>("expenses") || [],
@@ -14,11 +12,6 @@ export const useExpenseStore = create<ExpenseStore>((set, get) => ({
     const updated = [expense, ...get().expenses];
     await StorageService.set("expenses", updated);
     set({ expenses: updated });
-
-    // Sync with budget
-    const month = localMonth(expense.date);
-    const monthExpenses = updated.filter(e => localMonth(e.date) === month);
-    useBudgetStore.getState().syncExpenses(month, monthExpenses);
 
     // Auto-deduct balance logic
     if (expense.accountType === "bank") {
@@ -47,14 +40,6 @@ export const useExpenseStore = create<ExpenseStore>((set, get) => ({
     );
     await StorageService.set("expenses", updated);
     set({ expenses: updated });
-
-    // Sync with budget
-    const expense = updated.find(e => e.id === id);
-    if (expense) {
-      const month = localMonth(expense.date);
-      const monthExpenses = updated.filter(e => localMonth(e.date) === month);
-      useBudgetStore.getState().syncExpenses(month, monthExpenses);
-    }
   },
 
   editExpense: async (id, next) => {
@@ -89,11 +74,6 @@ export const useExpenseStore = create<ExpenseStore>((set, get) => ({
       const acc = useAccountsStore.getState().getAccountById(merged.accountId);
       if (acc) await useAccountsStore.getState().updateAccount(acc.id, { balance: acc.balance - merged.amount });
     }
-
-    // 4. Re-sync budget spend for both the old and the new month.
-    for (const month of new Set([localMonth(old.date), localMonth(merged.date)])) {
-      useBudgetStore.getState().syncExpenses(month, updated.filter((e) => localMonth(e.date) === month));
-    }
   },
 
   deleteExpense: async (id: string) => {
@@ -103,11 +83,6 @@ export const useExpenseStore = create<ExpenseStore>((set, get) => ({
     const updated = get().expenses.filter((e) => e.id !== id);
     await StorageService.set("expenses", updated);
     set({ expenses: updated });
-
-    // Sync with budget
-    const month = localMonth(expense.date);
-    const monthExpenses = updated.filter(e => localMonth(e.date) === month);
-    useBudgetStore.getState().syncExpenses(month, monthExpenses);
 
     // Revert balance deduction (Refund)
     if (expense.accountType === "bank") {
@@ -122,24 +97,6 @@ export const useExpenseStore = create<ExpenseStore>((set, get) => ({
       // addExpense mirrors the expense into the card's current cycle with the same id.
       // If that cycle was already billed into a statement, the charge stays on the statement.
       await useCreditCardStore.getState().removeTransaction(expense.accountId, expense.id);
-    }
-
-    // If this expense came from posting a recurring bill, mark that bill as not posted again.
-    const recurring = useRecurringStore.getState();
-    const postedMonth = localMonth(expense.date);
-    const source = recurring.subscriptions.find(
-      (sub) =>
-        sub.postedExpenseId === expense.id ||
-        // Posts made before postedExpenseId existed: match on what postTransaction wrote.
-        (!sub.postedExpenseId &&
-          sub.lastPosted === postedMonth &&
-          sub.month === postedMonth &&
-          expense.note === `Recurring: ${sub.name}` &&
-          sub.accountId === expense.accountId &&
-          sub.amount === expense.amount),
-    );
-    if (source) {
-      await recurring.updateSubscription(source.id, { lastPosted: undefined, postedExpenseId: undefined });
     }
   },
 
