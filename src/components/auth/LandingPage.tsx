@@ -1,5 +1,4 @@
 import { ArrowRight, CheckCircle2, ChevronRight, FileText, Lock, Upload } from "lucide-react";
-import { DashboardIllustration } from "./AuthIllustrations";
 import { BankLogo } from "../common/BankLogo";
 import { buttonClass } from "../common/Button";
 import { StatusBadge } from "../common/StatusBadge";
@@ -53,7 +52,7 @@ const UploadPreview = () => (
       <BankLogo name="BCA" size={22} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">BCA_December.pdf</p>
-        <p className="text-[11px] text-gray-400">Read on this device</p>
+        <p className="text-xs text-gray-400">Read on this device</p>
       </div>
       <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
     </div>
@@ -112,6 +111,106 @@ const MonthPreview = () => (
   </div>
 );
 
+/** "See Fidom in action": dummy-data mini versions of real screens. No personal data. */
+const SummaryPreview = () => (
+  <div className="space-y-2">
+    <div className="grid grid-cols-2 gap-2">
+      {[
+        { label: "Income", value: 18500000, tone: "text-emerald-600 dark:text-emerald-400" },
+        { label: "Spending", value: 11240000, tone: "" },
+      ].map((k) => (
+        <div key={k.label} className={`${previewRow} flex-col items-start gap-0.5`}>
+          <span className="text-xs text-gray-400">{k.label}</span>
+          <span className={`font-bold tabular-nums ${k.tone}`}>{formatCurrency(k.value)}</span>
+        </div>
+      ))}
+    </div>
+    <div className={`${previewRow} flex-col items-stretch gap-1.5`}>
+      <div className="flex items-baseline justify-between">
+        <span className="font-semibold">Budget used</span>
+        <span className="tabular-nums text-gray-500 dark:text-gray-400">68%</span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+        <span className="block h-full w-[68%] rounded-full bg-primary-500" />
+      </div>
+    </div>
+    <div className={previewRow}>
+      <p className="min-w-0 flex-1 truncate font-semibold">Left over</p>
+      <span className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+        {formatCurrency(7260000)}
+      </span>
+    </div>
+  </div>
+);
+
+const BudgetPreview = () => (
+  <div className="space-y-2">
+    {[
+      { name: "Food & Beverage", pct: 44, bar: "bg-primary-500", tag: "On track", tone: "success" as const },
+      { name: "Transportation", pct: 92, bar: "bg-amber-500", tag: "Getting close", tone: "warning" as const },
+      { name: "Shopping", pct: 100, bar: "bg-rose-500", tag: "Over limit", tone: "danger" as const },
+    ].map((b) => (
+      <div key={b.name} className={`${previewRow} flex-col items-stretch gap-1.5`}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="min-w-0 truncate font-semibold">{b.name}</span>
+          <StatusBadge tone={b.tone} size="sm">{b.tag}</StatusBadge>
+        </div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+          <span className={`block h-full rounded-full ${b.bar}`} style={{ width: `${b.pct}%` }} />
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
+const ImportPreview = () => (
+  <div className="space-y-2">
+    <div className={previewRow}>
+      <BankLogo name="Jago" size={22} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-semibold">Jago, December</p>
+        <p className="text-xs text-gray-400">6 pockets</p>
+      </div>
+      <StatusBadge tone="success" size="sm">
+        <CheckCircle2 className="h-3 w-3" />
+        Balances match
+      </StatusBadge>
+    </div>
+    {[
+      { name: "Kopi pagi", tag: "Food", amount: 28000 },
+      { name: "Ojek online", tag: "Transport", amount: 16500 },
+    ].map((r) => (
+      <div key={r.name} className={previewRow}>
+        <p className="min-w-0 flex-1 truncate font-semibold">{r.name}</p>
+        <StatusBadge tone="neutral" size="sm">{r.tag}</StatusBadge>
+        <span className="shrink-0 font-semibold tabular-nums">−{formatCurrency(r.amount)}</span>
+      </div>
+    ))}
+    <div className={`${previewRow} opacity-60`}>
+      <p className="min-w-0 flex-1 truncate font-semibold">Ojek online</p>
+      <StatusBadge tone="warning" size="sm">Already imported</StatusBadge>
+    </div>
+  </div>
+);
+
+const SHOWCASE = [
+  {
+    preview: SummaryPreview,
+    title: "Your month at a glance",
+    body: "Income, spending and what is left over, updated as soon as you import.",
+  },
+  {
+    preview: BudgetPreview,
+    title: "Budgets that track themselves",
+    body: "Set a limit per category. Actuals fill in from your statements.",
+  },
+  {
+    preview: ImportPreview,
+    title: "Imports you can trust",
+    body: "Balances are checked against the statement, and repeat rows are never double counted.",
+  },
+];
+
 const STEPS = [
   {
     preview: UploadPreview,
@@ -127,6 +226,33 @@ const STEPS = [
     preview: MonthPreview,
     title: "See your month",
     body: "Summary, budgets, bills and accounts update together.",
+  },
+];
+
+const FAQS = [
+  {
+    q: "Which banks are supported?",
+    a: "BCA (including credit card statements), Jago, blu and SeaBank. More banks are added over time.",
+  },
+  {
+    q: "What file can I import?",
+    a: "The PDF e-statement you download from your bank app. Other formats are not supported yet.",
+  },
+  {
+    q: "Does Fidom connect to my bank?",
+    a: "No. There is no bank login or account linking. You upload a statement yourself, once a month.",
+  },
+  {
+    q: "Where does my data go?",
+    a: "The PDF is read in your browser and is not uploaded. Only the rows you confirm are saved, encrypted with your master password, and synced across your devices.",
+  },
+  {
+    q: "What if I import the same transactions twice?",
+    a: "Duplicates are detected and skipped, and you review everything before it is saved.",
+  },
+  {
+    q: "Can I export my data?",
+    a: "Yes. You can export a full snapshot of your data whenever you like.",
   },
 ];
 
@@ -246,7 +372,7 @@ const ON_BRAND_SECONDARY =
   "inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-white/40 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10";
 
 const ON_BRAND_PRIMARY_SM =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-primary-600 transition-colors hover:bg-primary-50";
+  "inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-primary-600 transition-colors hover:bg-primary-50";
 
 /** Primary + secondary call to action; one "Open dashboard" button once signed in. */
 const Ctas = ({
@@ -281,14 +407,14 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
   <div className="scrollbar-hide fixed inset-0 z-[9999] overflow-y-auto overflow-x-hidden bg-white text-gray-900 dark:bg-gray-950 dark:text-white">
     {/* Nav: brand blue, continuous with the hero */}
     <header className="sticky top-0 z-10 border-b border-white/10 bg-primary-500 text-white">
-      <div className="mx-auto flex h-20 max-w-6xl items-center justify-between px-4 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white">
-            <img src="/finance-logo.png" alt="" className="h-7 w-7 object-contain" />
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white">
+            <img src="/finance-logo.png" alt="" className="h-5 w-5 object-contain" />
           </span>
           <div className="flex flex-col leading-none">
-            <span className="text-xl font-bold tracking-tight">Fidom</span>
-            <span className="mt-1 text-xs text-primary-100">Personal Finance</span>
+            <span className="text-base font-bold tracking-tight">Fidom</span>
+            <span className="mt-0.5 text-xs text-primary-100">Personal Finance</span>
           </div>
         </div>
         <nav className="flex items-center gap-2">
@@ -302,7 +428,7 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
               <button
                 type="button"
                 onClick={onSignIn}
-                className="inline-flex h-10 items-center rounded-lg px-4 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+                className="inline-flex h-9 items-center rounded-lg px-4 text-sm font-semibold text-white transition-colors hover:bg-white/10"
               >
                 Sign in
               </button>
@@ -317,27 +443,33 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
 
     <main>
       {/* Hero: full-bleed brand blue */}
-      <section className="relative overflow-hidden bg-primary-500 text-white">
+      <section>
+        {/* Blue block with a curved bottom edge. Bottom padding reserves room for the top half of the laptop (height is about 0.6 of its width), which is pulled up over it below. */}
+        <div
+          className="relative overflow-hidden bg-primary-500 text-white"
+          style={{
+            borderBottomLeftRadius: "50% min(6rem, 12vw)",
+            borderBottomRightRadius: "50% min(6rem, 12vw)",
+            paddingBottom: "calc(min(100%, 64rem) * 0.3 + 2.5rem)",
+          }}
+        >
         <img
           src="/finance-logo.png"
           alt=""
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-32 -right-32 h-[30rem] w-[30rem] opacity-[0.1] brightness-0 invert"
+          className="pointer-events-none absolute -bottom-8 -right-28 h-[26rem] w-[26rem] opacity-[0.08] brightness-0 invert"
         />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:py-12">
-          <div className="space-y-6">
-            <div className="space-y-4">
-              <h1 className="text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl">
-                Your money,
-                <br />
-                reconciled every month.
-              </h1>
-              <p className="max-w-md text-base leading-relaxed text-primary-100">
-                Import your bank e-statements, check every balance, and see spending, bills, budgets and
-                investments in one calm place. Encrypted and synced across your devices.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-3">
+
+        <div className="relative mx-auto max-w-7xl px-4 pt-14 text-center sm:px-6 sm:pt-20">
+          <div className="mx-auto max-w-5xl space-y-6">
+            <h1 className="text-3xl font-bold leading-[1.1] tracking-tight sm:text-4xl md:text-5xl lg:whitespace-nowrap xl:text-6xl">
+              Know where every rupiah goes.
+            </h1>
+            <p className="mx-auto max-w-4xl text-base leading-relaxed text-primary-100 sm:text-lg">
+              Personal finance built from your bank e-statements. Import a PDF, check every balance, and
+              see spending, bills, budgets and investments in one calm place.
+            </p>
+            <div className="flex flex-wrap justify-center gap-3">
               <Ctas
                 onBrand
                 signedIn={signedIn}
@@ -346,8 +478,8 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
                 onGetStarted={onGetStarted}
               />
             </div>
-            <div className="flex flex-wrap items-center gap-3 text-xs text-primary-100">
-              <span>Reads e-statements from</span>
+            <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-primary-100">
+              <span>Reads PDF e-statements from</span>
               <span className="flex items-center gap-1.5">
                 {STATEMENT_BANKS.map((b) => (
                   <span key={b} title={b}>
@@ -357,17 +489,90 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
               </span>
             </div>
           </div>
+        </div>
+        </div>
 
-          {/* Illustration has a fixed 364px stage; scale it down and pull the margins in to match */}
-          <div className="-my-7 hidden scale-[0.85] sm:block">
-            <DashboardIllustration />
+        {/* MacBook Pro mockup (sample data), fully visible: top half over the blue, bottom half on white */}
+        <div className="mx-auto max-w-7xl px-4 pb-8 sm:px-6 sm:pb-16">
+          <div className="relative z-10 mx-auto max-w-5xl" style={{ marginTop: "calc(min(100%, 64rem) * -0.3)" }}>
+            <img
+              src="/landing-macbook.webp"
+              alt="Fidom Summary screen on a laptop, showing income, spending, budget and reconciliation for the month, with sample data"
+              width={2000}
+              height={1211}
+              className="block w-full drop-shadow-[0_20px_30px_rgba(9,21,51,0.14)]"
+            />
+
+            {/* Floating process cards (wide screens only, they would cover the screen otherwise) */}
+            {/* Left: two statements being read, one after the other (animations in index.css, lp-*) */}
+            <div
+              aria-hidden="true"
+              className="absolute top-[22%] hidden w-56 rounded-2xl bg-white p-3.5 shadow-[0_12px_32px_-8px_rgba(9,21,51,0.12)] ring-1 ring-gray-100 min-[1440px]:-left-48 min-[1440px]:block dark:bg-gray-900 dark:ring-gray-800"
+            >
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-primary-50 text-primary-500 dark:bg-primary-900/30 dark:text-primary-300">
+                  <Upload className="h-3.5 w-3.5" />
+                </span>
+                Upload e-statements
+              </div>
+              <div className="mt-3 space-y-2">
+                {[
+                  { bank: "BCA", file: "BCA_December.pdf", n: "a" },
+                  { bank: "Jago", file: "Jago_December.pdf", n: "b" },
+                ].map((f) => (
+                  <div key={f.file} className={`${previewRow} lp-file-${f.n} relative flex-col items-stretch gap-1.5`}>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <BankLogo name={f.bank} size={22} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold">{f.file}</p>
+                        <p className="text-xs text-gray-400">Read on this device</p>
+                      </div>
+                      <CheckCircle2 className={`lp-check-${f.n} h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400`} />
+                    </div>
+                    <div className="h-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                      <span className={`lp-bar-${f.n} block h-full origin-left rounded-full bg-primary-500`} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Right: reconciliation filling in segment by segment */}
+            <div
+              aria-hidden="true"
+              className="absolute top-[52%] hidden w-60 rounded-2xl bg-white p-3.5 shadow-[0_12px_32px_-8px_rgba(9,21,51,0.12)] ring-1 ring-gray-100 min-[1440px]:-right-28 min-[1440px]:block dark:bg-gray-900 dark:ring-gray-800"
+            >
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold">December reconciliation</span>
+                <span className="text-gray-500 dark:text-gray-400">
+                  <strong className="tabular-nums text-gray-900 dark:text-white">3</strong> of 3
+                </span>
+              </div>
+              <div className="mt-3 flex gap-1">
+                {[1, 2, 3].map((i) => (
+                  <span key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                    <span className={`lp-seg-${i} block h-full origin-left rounded-full bg-emerald-500`} />
+                  </span>
+                ))}
+              </div>
+              <div className="mt-3 flex items-center gap-2">
+                <BankLogo name="Jago" size={22} />
+                <p className="min-w-0 flex-1 truncate text-xs font-semibold">Jago</p>
+                <span className="lp-pop">
+                  <StatusBadge tone="success" size="sm">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Reconciled
+                  </StatusBadge>
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
       {/* Features */}
       <section aria-labelledby="features-title" className="border-t border-gray-100 bg-gray-50 dark:border-gray-900 dark:bg-gray-900/40">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
           <div className="max-w-xl space-y-2">
             <h2 id="features-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
               Everything your month needs
@@ -399,8 +604,36 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
         </div>
       </section>
 
+      {/* See Fidom in action */}
+      <section aria-labelledby="action-title" className="mx-auto max-w-7xl px-4 pt-16 sm:px-6">
+        <div className="max-w-xl space-y-2">
+          <h2 id="action-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
+            See Fidom in action
+          </h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            A look at the screens you will use every month. Sample data shown.
+          </p>
+        </div>
+        <ul className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">
+          {SHOWCASE.map(({ preview: Preview, title, body }) => (
+            <li
+              key={title}
+              className="flex min-w-0 flex-col rounded-2xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
+            >
+              <div className="rounded-lg bg-linear-to-b from-primary-100/80 to-transparent p-4 dark:from-primary-900/30">
+                <Preview />
+              </div>
+              <div className="space-y-1 px-1 pb-1 pt-4">
+                <h3 className="text-sm font-semibold">{title}</h3>
+                <p className="text-sm leading-relaxed text-gray-500 dark:text-gray-400">{body}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       {/* How it works */}
-      <section aria-labelledby="steps-title" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+      <section aria-labelledby="steps-title" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
         <div className="max-w-xl space-y-2">
           <h2 id="steps-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
             Three steps, once a month
@@ -442,7 +675,7 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
       </section>
 
       {/* Privacy */}
-      <section aria-labelledby="privacy-title" className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+      <section id="privacy" aria-labelledby="privacy-title" className="mx-auto max-w-7xl px-4 pb-16 sm:px-6">
         {/* Double card like the feature cards: white frame, inset blue-to-transparent panel */}
         <div className="rounded-3xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
         <div className="grid grid-cols-1 items-center gap-6 overflow-hidden rounded-2xl bg-linear-to-b from-primary-100/80 to-transparent p-6 sm:p-8 lg:grid-cols-2 lg:gap-10 dark:from-primary-900/30">
@@ -453,8 +686,9 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
                 Private by design
               </h2>
               <p className="max-w-md text-sm leading-relaxed text-gray-600 dark:text-gray-400">
-                Your finances are yours. Statements are read in your browser, and your data is encrypted
-                with your own master password before it ever syncs.
+                Your finances are yours. Statements are read in your browser and never uploaded. Only the
+                rows you confirm are saved, encrypted with your own master password, and synced across your
+                devices.
               </p>
             </div>
           </div>
@@ -480,8 +714,26 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
         </div>
       </section>
 
+      {/* FAQ */}
+      <section id="faq" aria-labelledby="faq-title" className="mx-auto max-w-4xl px-4 pb-16 sm:px-6">
+        <h2 id="faq-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
+          Questions, answered
+        </h2>
+        <div className="mt-8 divide-y divide-gray-100 rounded-2xl border border-gray-100 bg-white dark:divide-gray-800 dark:border-gray-800 dark:bg-gray-900">
+          {FAQS.map(({ q, a }) => (
+            <details key={q} className="group px-5 py-4">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                {q}
+                <ChevronRight className="h-4 w-4 shrink-0 text-gray-400 transition-transform group-open:rotate-90" />
+              </summary>
+              <p className="mt-2 text-sm leading-relaxed text-gray-500 dark:text-gray-400">{a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
       {/* Final CTA: brand-blue block, same language as the hero */}
-      <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
+      <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6">
         <div className="relative overflow-hidden rounded-3xl bg-primary-500 px-6 py-10 text-white sm:px-10 sm:py-12">
           <img
             src="/finance-logo.png"
@@ -498,7 +750,7 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
                   : "Upload one e-statement and see every balance reconciled. Create an account in a minute, or sign in to pick up where you left off."}
               </p>
               <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-primary-100">
-                <span>Reads e-statements from</span>
+                <span>Reads PDF e-statements from</span>
                 <span className="flex items-center gap-1.5">
                   {STATEMENT_BANKS.map((b) => (
                     <span key={b} title={b}>
@@ -523,12 +775,16 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
     </main>
 
     <footer className="border-t border-gray-100 dark:border-gray-900">
-      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-6 text-xs text-gray-400 sm:flex-row sm:px-6">
+      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-6 text-xs text-gray-500 sm:flex-row sm:px-6">
         <span className="flex items-center gap-2">
           <img src="/finance-logo.png" alt="" className="h-5 w-5 object-contain" />
           Fidom · Personal Finance
         </span>
-        <span>Secure · Private · Always yours</span>
+        <nav aria-label="Footer" className="flex items-center gap-4">
+          <a href="#steps-title" className="hover:text-gray-600 dark:hover:text-gray-200">How it works</a>
+          <a href="#privacy" className="hover:text-gray-600 dark:hover:text-gray-200">Privacy</a>
+          <a href="#faq" className="hover:text-gray-600 dark:hover:text-gray-200">FAQ</a>
+        </nav>
       </div>
     </footer>
   </div>
