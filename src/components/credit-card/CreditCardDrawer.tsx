@@ -3,6 +3,7 @@ import { format, parseISO } from "date-fns";
 import { Trash2 } from "lucide-react";
 import { CreditCard, CreditCardTransaction } from "../../types/creditCard";
 import { formatCurrency } from "../../utils/formatters";
+import { cardUsage } from "../../utils/creditCard";
 import { Drawer } from "../common/Drawer";
 import { Select } from "../common/Select";
 import { BankLogo } from "../common/BankLogo";
@@ -153,9 +154,9 @@ export const CreditCardDrawer = ({
         <label htmlFor="cc-amount" className={labelClass}>Amount</label>
         <MoneyInput id="cc-amount" value={amount} onChange={setAmount} size="lg" invalid={!!errors.amount} autoFocus />
         {errors.amount && <p className={errorClass}>{errors.amount}</p>}
-        {card && amount > card.currentMonth.availableCredit && (
+        {card && amount > cardUsage(card).available && (
           <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
-            This is more than the remaining limit of {formatCurrency(card.currentMonth.availableCredit)}.
+            This is more than the remaining limit of {formatCurrency(cardUsage(card).available)}.
           </p>
         )}
       </div>

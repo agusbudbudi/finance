@@ -11,15 +11,19 @@ import { BulkUploadModal } from "./BulkUploadModal";
  */
 export const ImportHost = () => {
   const isChooserOpen = useUIStore((s) => s.isImportOpen);
+  const importBank = useUIStore((s) => s.importBank);
   const closeImport = useUIStore((s) => s.closeImport);
-  const [isStatementOpen, setIsStatementOpen] = useState(false);
+  const [isChosenStatementOpen, setIsStatementOpen] = useState(false);
+  // A page can open one bank's statement directly; otherwise it opens from the chooser.
+  const isDirectOpen = isChooserOpen && !!importBank;
+  const isStatementOpen = isChosenStatementOpen || isDirectOpen;
   const [statementBank, setStatementBank] = useState<StatementBank | undefined>(undefined);
   const [isBulkOpen, setIsBulkOpen] = useState(false);
 
   return (
     <>
       <ImportChooserModal
-        isOpen={isChooserOpen}
+        isOpen={isChooserOpen && !importBank}
         onClose={closeImport}
         onPickStatement={(bank) => {
           setStatementBank(bank);
@@ -27,7 +31,14 @@ export const ImportHost = () => {
         }}
         onPickExcel={() => setIsBulkOpen(true)}
       />
-      <StatementImportModal isOpen={isStatementOpen} bank={statementBank} onClose={() => setIsStatementOpen(false)} />
+      <StatementImportModal
+        isOpen={isStatementOpen}
+        bank={importBank ?? statementBank}
+        onClose={() => {
+          setIsStatementOpen(false);
+          if (isDirectOpen) closeImport();
+        }}
+      />
       <BulkUploadModal isOpen={isBulkOpen} onClose={() => setIsBulkOpen(false)} />
     </>
   );

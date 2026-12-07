@@ -9,12 +9,11 @@ import { EmptyState } from "../common/EmptyState";
 import { MobileActionBar, PageHeader } from "../common/layout";
 import { plural } from "../../utils/plural";
 import { headerActionClass } from "../common/Button";
-import { StatusBadge } from "../common/StatusBadge";
 import { isNotCounted } from "../../utils/simpleFlows";
 import { spentAcrossBudgets } from "../../utils/simpleBudget";
 import { SpendingArt } from "../dashboard/HeroArt";
-
-const DAILY_LIMIT = 500000;
+import { previousMonth } from "../../utils/monthCompare";
+import { CategoryChange, VsLastMonth } from "./VsLastMonth";
 
 const rp = (n: number) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -36,15 +35,13 @@ export const ExpenseOverview = ({
 
   const monthDate = parseISO(`${month}-01`);
   const monthName = format(monthDate, "MMMM");
-  const today = format(new Date(), "yyyy-MM-dd");
+  const prevMonth = previousMonth(month);
+  const prevMonthName = format(parseISO(`${prevMonth}-01`), "MMMM");
 
   const stats = useMemo(() => {
     const isExpense = (t: { type?: string }) => (t.type || "expense") === "expense";
 
     // Transfers, Switching Out and card bill payments aren't spending, same as the month total.
-    const todayTxs = transactions.filter((t) => t.date === today && isExpense(t) && applyFilters(t) && !isNotCounted(t));
-    const todayTotal = todayTxs.reduce((s, t) => s + t.amount, 0);
-
     const monthTxs = transactions.filter((t) => t.date.startsWith(month) && isExpense(t) && applyFilters(t));
     const switchingTxs = monthTxs.filter((t) => isNotCounted(t));
     const switchingTotal = switchingTxs.reduce((s, t) => s + t.amount, 0);
@@ -55,23 +52,34 @@ export const ExpenseOverview = ({
       .filter((t) => t.fromCC && !isNotCounted(t))
       .reduce((s, t) => s + t.amount, 0);
 
+    // Same month-total rule, applied to last month, so the comparison is like for like.
+    const prevTxs = transactions.filter(
+      (t) => t.date.startsWith(prevMonth) && isExpense(t) && applyFilters(t) && !isNotCounted(t),
+    );
+    const prevTotal = prevTxs.reduce((s, t) => s + t.amount, 0);
+    const prevByCat = new Map<string, number>();
+    prevTxs.forEach((t) => prevByCat.set(t.category || "Other", (prevByCat.get(t.category || "Other") || 0) + t.amount));
+
     // Category breakdown of pure spending
     const byCat = new Map<string, number>();
     monthTxs
       .filter((t) => !isNotCounted(t))
       .forEach((t) => byCat.set(t.category || "Other", (byCat.get(t.category || "Other") || 0) + t.amount));
     const sorted = [...byCat.entries()].sort((a, b) => b[1] - a[1]);
-    const top = sorted.slice(0, 4).map(([name, amount]) => ({ name, amount, color: getCategoryColor(name, "expense") }));
+    const top = sorted
+      .slice(0, 4)
+      .map(([name, amount]) => ({ name, amount, prev: prevByCat.get(name) || 0, color: getCategoryColor(name, "expense") }));
+    const topNames = new Set(top.map((c) => c.name));
     const rest = sorted.slice(4).reduce((s, [, a]) => s + a, 0);
-    const categories = rest > 0 ? [...top, { name: "Other", amount: rest, color: "#CBD5E1" }] : top;
+    const restPrev = [...prevByCat.entries()].filter(([n]) => !topNames.has(n)).reduce((s, [, a]) => s + a, 0);
+    const categories = rest > 0 ? [...top, { name: "Other", amount: rest, prev: restPrev, color: "#CBD5E1" }] : top;
 
     // Budget (same matching rule as the Budget page)
     const budgetTotal = budgets.reduce((s, b) => s + b.amount, 0);
     const budgetSpent = spentAcrossBudgets(budgets, transactions, month);
 
     return {
-      todayTotal,
-      todayCount: todayTxs.length,
+      prevTotal,
       pure,
       gross,
       pureCount,
@@ -85,12 +93,10 @@ export const ExpenseOverview = ({
     };
     // `filters` is listed on purpose: applyFilters reads it from the store, so changes must recompute.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [transactions, budgets, applyFilters, filters, month, today]);
+  }, [transactions, budgets, applyFilters, filters, month, prevMonth]);
 
   const budgetPct = stats.budgetTotal > 0 ? Math.min((stats.budgetSpent / stats.budgetTotal) * 100, 100) : 0;
   const budgetLeft = stats.budgetTotal - stats.budgetSpent;
-  const highToday = stats.todayTotal > DAILY_LIMIT;
-  const todayPct = Math.min((stats.todayTotal / DAILY_LIMIT) * 100, 100);
 
   return (
     <div className="flex flex-col gap-5">
@@ -140,23 +146,8 @@ export const ExpenseOverview = ({
             </div>
           </div>
 
-          {/* Today */}
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-sm">
-              <span className="text-gray-500 dark:text-gray-400">
-                Today <strong className="font-semibold text-gray-900 dark:text-white">{rp(stats.todayTotal)}</strong>
-                {" "}· {plural(stats.todayCount, "transaction")}
-              </span>
-              <StatusBadge tone={stats.todayTotal === 0 ? "neutral" : highToday ? "danger" : "success"}>{stats.todayTotal === 0 ? "No activity" : highToday ? "High spending today" : "Normal pacing"}</StatusBadge>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
-              <div
-                className={`h-full rounded-full ${highToday ? "bg-rose-500" : "bg-amber-500"}`}
-                style={{ width: `${todayPct}%` }}
-              />
-            </div>
-            <span className="text-xs text-gray-400">Daily limit Rp 500k</span>
-          </div>
+          {/* Versus last month */}
+          <VsLastMonth current={stats.pure} previous={stats.prevTotal} prevMonthName={prevMonthName} goodWhen="down" />
 
           {/* Budget */}
           {stats.budgetTotal > 0 && (
@@ -200,6 +191,7 @@ export const ExpenseOverview = ({
                   <li key={c.name} className="flex items-center gap-2">
                     <span className="h-2 w-2 shrink-0 rounded-sm" style={{ backgroundColor: c.color }} />
                     <span className="flex-1 truncate text-gray-700 dark:text-gray-300">{c.name}</span>
+                    <CategoryChange current={c.amount} previous={c.prev} goodWhen="down" />
                     <span className="font-semibold text-gray-900 dark:text-white">{rp(c.amount)}</span>
                   </li>
                 ))}

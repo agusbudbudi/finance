@@ -13,6 +13,7 @@ import { resolveAccount } from "../../utils/accountBalance";
 import { useSimpleModeConfig } from "../../hooks/useSimpleModeConfig";
 import { looksLikeJago, parseJagoStatement } from "../../services/import/jagoStatementParser";
 import { looksLikeBca, parseBcaStatement } from "../../services/import/bcaStatementParser";
+import { looksLikeBcaCard, parseBcaCardStatement } from "../../services/import/bcaCardStatementParser";
 import { looksLikeSeabank, parseSeabankStatement } from "../../services/import/seabankStatementParser";
 import { looksLikeBlu, parseBluStatement } from "../../services/import/bluStatementParser";
 import type { ParsedStatement, StatementBank, StatementRow } from "../../services/import/statementTypes";
@@ -64,6 +65,9 @@ const OWN_TRANSFER = "Account Transfer";
 /** A row whose money is already counted through the other side's record: importing it always double-counts. */
 const isLocked = (d: Draft) => d.duplicate === "transfer";
 
+/** Credit card e-statements: charges become card expenses (fromCC), not bank spending. */
+const isCardStatement = (bank: StatementBank) => bank === "BCA Card";
+
 const shiftDay = (date: string, days: number) => format(addDays(parseISO(date), days), "yyyy-MM-dd");
 
 export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Props) => {
@@ -73,6 +77,8 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
   const accounts = useAccountsStore((s) => s.accounts);
   const { config } = useSimpleModeConfig();
   const fileRef = useRef<HTMLInputElement>(null);
+  // Simple Mode card the statement's charges are filed under (e.g. "BCA CC").
+  const cardName = (config?.creditCards ?? []).find((c) => /\bbca\b/i.test(c)) ?? config?.creditCards?.[0] ?? "BCA CC";
 
   const [step, setStep] = useState<Step>("pick");
   const [file, setFile] = useState<File | null>(null);
@@ -113,7 +119,9 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
     for (const t of transactions) {
       if (t.externalId && !existingByExtId.has(t.externalId)) existingByExtId.set(t.externalId, t);
     }
-    return st.rows.map((r, i) => {
+    const isCard = isCardStatement(st.bank);
+    // Card credits (bill payments, refunds) are never imported: the payment is recorded from the bank side.
+    return st.rows.filter((r) => !r.cardCredit).map((r, i) => {
         // Internal rows (own-account transfers between main account & pockets) are kept
         // so they can be reconciled as Account Transfer instead of being silently dropped.
         const type =
@@ -129,14 +137,18 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
               !t.externalId &&
               t.date === r.date &&
               t.amount === amount &&
-              (type === "expense" ? t.fromBank === st.bank : t.toBank === st.bank),
+              (isCard
+                ? t.type === "expense" && !!t.fromCC && (t.creditCardName ?? "") === cardName
+                : type === "expense"
+                  ? t.fromBank === st.bank
+                  : t.toBank === st.bank),
           );
         // Own-account transfer already recorded from the other bank's side: money left one bank on
         // day D and arrived at the other on D or D+1, same amount, filed under Account Transfer.
         // Only an expense leg naming this bank as destination already moves money here (an income
         // leg credits its own bank only, see transactionFlows), so only that one makes this row a
         // duplicate. Any other match means this bank's side is still missing.
-        const legs = exact || possible
+        const legs = exact || possible || isCard
           ? []
           : transactions.filter((t) => {
               if (t.category !== OWN_TRANSFER || t.amount !== amount) return false;
@@ -158,7 +170,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
           );
         // BCA / blu detail lines are mostly codes and refs; the parsed counterparty reads better.
         const defaultDescription =
-          st.bank === "BCA" || st.bank === "Blu" ? r.counterparty || r.type : r.notes || r.counterparty || r.type;
+          st.bank === "BCA" || st.bank === "BCA Card" || st.bank === "Blu" ? r.counterparty || r.type : r.notes || r.counterparty || r.type;
         return {
           key: `${r.externalId ?? "row"}-${i}`, // index keeps keys unique even if a statement repeats an #ID
           row: r,
@@ -191,7 +203,9 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
       }
       const st = looksLikeJago(segs)
         ? parseJagoStatement(segs)
-        : looksLikeBca(segs)
+        : looksLikeBcaCard(segs)
+          ? parseBcaCardStatement(segs)
+          : looksLikeBca(segs)
           ? parseBcaStatement(segs)
           : looksLikeSeabank(segs)
             ? parseSeabankStatement(segs)
@@ -202,7 +216,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
         setError(
           expectedBank
             ? `This doesn't look like a ${expectedBank} e-statement. Use the original PDF from your ${expectedBank} app.`
-            : "This doesn't look like a supported statement. Jago, BCA, SeaBank and blu e-statements are supported.",
+            : "This doesn't look like a supported statement. Jago, BCA (account and credit card), SeaBank and blu e-statements are supported.",
         );
         setStep("pick");
         return;
@@ -251,6 +265,8 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
     setDrafts((ds) => ds.map((d) => (isLocked(d) ? d : { ...d, include: next })));
   };
   const internalRows = statement?.rows.filter((r) => r.kind === "internal") ?? [];
+  const cardCredits = statement?.rows.filter((r) => r.cardCredit) ?? [];
+  const cardCreditTotal = cardCredits.reduce((t, r) => t + r.amount, 0);
   const failedChecks = statement?.checks.filter((c) => !c.ok) ?? [];
   const exactCount = drafts.filter((d) => d.duplicate === "exact").length;
   const possibleCount = drafts.filter((d) => d.duplicate === "possible").length;
@@ -319,7 +335,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
     const sameAsExisting = (t: SimpleTransaction, f: {
       type: string; date: string; fromBank?: string | null; toBank?: string | null;
       amount: number; category: string; subCategory: string; description?: string | null;
-      fromCC?: boolean; externalId?: string | null; importSource?: string | null;
+      fromCC?: boolean; creditCardName?: string; externalId?: string | null; importSource?: string | null;
     }) =>
       t.type === f.type &&
       t.date === f.date &&
@@ -330,6 +346,8 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
       t.subCategory === f.subCategory &&
       (t.description ?? "") === (f.description ?? "") &&
       (t.fromCC ?? false) === (f.fromCC ?? false) &&
+      // Only card statements set a card; a bank row's saved card (e.g. the card a bill payment was for) is left alone.
+      (f.creditCardName === undefined || (t.creditCardName ?? "") === f.creditCardName) &&
       (t.externalId ?? "") === (f.externalId ?? "") &&
       (t.importSource ?? "") === (f.importSource ?? "");
 
@@ -348,17 +366,22 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
           d.row.kind !== "internal" || resolveAccount(accounts, name ?? undefined)?.type === "deposit"
             ? (name ?? undefined)
             : undefined;
+        const isCard = isCardStatement(statement.bank);
         const fields = {
           type: d.type,
           date: d.row.date,
           fromBank:
-            d.type === "expense"
+            isCard
+              ? ""
+              : d.type === "expense"
               ? statement.bank
               : d.category === OWN_TRANSFER
                 ? (detectedOther ?? prior(existing?.fromBank) ?? "Outside")
                 : "Outside",
           toBank:
-            d.type === "income"
+            isCard
+              ? undefined
+              : d.type === "income"
               ? statement.bank
               : d.category === OWN_TRANSFER
                 ? d.otherLegRecorded
@@ -369,9 +392,10 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
           category: d.category,
           subCategory: d.subCategory,
           description: d.description,
-          fromCC: false,
+          fromCC: isCard,
+          ...(isCard ? { creditCardName: cardName } : {}),
           externalId: d.row.externalId,
-          importSource: `${statement.bank.toLowerCase()}-statement`,
+          importSource: `${statement.bank.toLowerCase().replace(/\s+/g, "-")}-statement`,
         };
 
         if (existing) {
@@ -420,7 +444,7 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
               : skipped > 0
                 ? `Semua sudah ada (${skipped} transaksi), tidak ada yang berubah`
                 : "";
-      toast.success(actionSummary, `Closing balance ${rp(statement.closingBalance)} saved for reconciliation.`);
+      toast.success(actionSummary, `${isCardStatement(statement.bank) ? "New bill" : "Closing balance"} ${rp(statement.closingBalance)} saved for reconciliation.`);
       reset();
       onClose();
     } catch (err) {
@@ -518,7 +542,9 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
               <p className="mt-1 text-xs text-gray-500">
                 {expectedBank === "BCA"
                   ? "Rekening Tahapan e-statement from myBCA / KlikBCA"
-                  : expectedBank === "Jago"
+                  : expectedBank === "BCA Card"
+                    ? "Rekening Kartu Kredit e-statement from myBCA / KlikBCA"
+                    : expectedBank === "Jago"
                     ? "Monthly statement from the Jago app"
                     : expectedBank === "SeaBank"
                       ? "Rekening Koran e-statement from the SeaBank app"
@@ -590,8 +616,8 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
               <p className="text-sm font-semibold text-gray-900 dark:text-white">{bank} · {monthLabel}</p>
               <p className="truncate text-xs text-gray-500">{file?.name}</p>
             </div>
-            <Figure label="Opening" value={rp(statement.openingBalance)} />
-            <Figure label="Closing" value={rp(statement.closingBalance)} />
+            <Figure label={isCardStatement(bank) ? "Previous bill" : "Opening"} value={rp(statement.openingBalance)} />
+            <Figure label={isCardStatement(bank) ? "New bill" : "Closing"} value={rp(statement.closingBalance)} />
             <Figure label="To import" value={`− ${rp(totals.out)}`} sub={totals.in > 0 ? `+ ${rp(totals.in)}` : undefined} />
             <button type="button" onClick={reset} disabled={step === "importing"} className="h-9 rounded-lg px-3 text-sm font-semibold text-gray-600 hover:bg-gray-100 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-800">
               Replace file
@@ -713,6 +739,20 @@ export const StatementImportModal = ({ isOpen, onClose, bank: expectedBank }: Pr
                   />
                 ))}
               </ul>
+            </div>
+          )}
+
+          {/* Card credits: payments are recorded from the bank side, so they're never imported here */}
+          {cardCredits.length > 0 && (
+            <div className="flex items-start gap-2.5 rounded-lg bg-gray-50 px-4 py-3 text-xs text-gray-600 dark:bg-gray-800/60 dark:text-gray-300">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
+              <span>
+                <strong className="font-semibold text-gray-900 dark:text-white">
+                  {plural(cardCredits.length, "payment or refund")} ({rp(cardCreditTotal)})
+                </strong>{" "}
+                {cardCredits.length === 1 ? "was" : "were"} left out. Record the bill payment from your bank
+                statement (Bayar Kartu Kredit), so it isn't counted as spending twice. A refund can be added by hand.
+              </span>
             </div>
           )}
 

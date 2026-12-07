@@ -8,9 +8,8 @@ export const useTheme = () => {
     if (savedTheme === "dark" || savedTheme === "light") {
       return savedTheme;
     }
-    return window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
+    // No saved choice: default to light, regardless of OS preference.
+    return "light";
   });
 
   useEffect(() => {

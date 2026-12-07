@@ -47,7 +47,7 @@ export const SimpleModePage = () => {
         month={selectedMonth}
         onMonthChange={setSelectedMonth}
         onAddClick={handleAddClick}
-        onBulkUploadClick={openImport}
+        onBulkUploadClick={() => openImport()}
       />
 
       <TransactionList type="expense" month={selectedMonth} onEditClick={handleEditClick} onViewClick={handleViewClick} />

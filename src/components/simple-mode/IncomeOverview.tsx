@@ -8,10 +8,11 @@ import { BankLogo } from "../common/BankLogo";
 import { EmptyState } from "../common/EmptyState";
 import { MobileActionBar, PageHeader } from "../common/layout";
 import { headerActionClass } from "../common/Button";
-import { StatusBadge } from "../common/StatusBadge";
 import { isNotCounted } from "../../utils/simpleFlows";
 import { plural } from "../../utils/plural";
 import { IncomeArt } from "../dashboard/HeroArt";
+import { previousMonth } from "../../utils/monthCompare";
+import { CategoryChange, VsLastMonth } from "./VsLastMonth";
 
 const rp = (n: number) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
 
@@ -25,15 +26,13 @@ interface IncomeOverviewProps {
 export const IncomeOverview = ({ month, onMonthChange, onAddClick, onImportClick }: IncomeOverviewProps) => {
   const { transactions, filters, applyFilters } = useSimpleTransactionStore();
   const monthName = format(parseISO(`${month}-01`), "MMMM");
-  const today = format(new Date(), "yyyy-MM-dd");
+  const prevMonth = previousMonth(month);
+  const prevMonthName = format(parseISO(`${prevMonth}-01`), "MMMM");
 
   const stats = useMemo(() => {
     const isIncome = (t: { type?: string }) => t.type === "income";
 
     // Transfers, loans and Switching In aren't income, same as the month total.
-    const todayTxs = transactions.filter((t) => t.date === today && isIncome(t) && applyFilters(t) && !isNotCounted(t));
-    const todayTotal = todayTxs.reduce((s, t) => s + t.amount, 0);
-
     const monthTxs = transactions.filter((t) => t.date.startsWith(month) && isIncome(t) && applyFilters(t));
     const switchingTxs = monthTxs.filter((t) => isNotCounted(t));
     const switchingTotal = switchingTxs.reduce((s, t) => s + t.amount, 0);
@@ -41,18 +40,31 @@ export const IncomeOverview = ({ month, onMonthChange, onAddClick, onImportClick
     const pure = gross - switchingTotal;
     const pureTxs = monthTxs.filter((t) => !isNotCounted(t));
 
-    const group = (key: (t: (typeof pureTxs)[number]) => string) => {
+    const prevTxs = transactions.filter(
+      (t) => t.date.startsWith(prevMonth) && isIncome(t) && applyFilters(t) && !isNotCounted(t),
+    );
+    const prevTotal = prevTxs.reduce((s, t) => s + t.amount, 0);
+
+    const sum = (txs: typeof pureTxs, key: (t: (typeof pureTxs)[number]) => string) => {
       const m = new Map<string, number>();
-      pureTxs.forEach((t) => m.set(key(t), (m.get(key(t)) || 0) + t.amount));
+      txs.forEach((t) => m.set(key(t), (m.get(key(t)) || 0) + t.amount));
+      return m;
+    };
+    const group = (key: (t: (typeof pureTxs)[number]) => string) => {
+      const m = sum(pureTxs, key);
+      const prevM = sum(prevTxs, key);
       const sorted = [...m.entries()].sort((a, b) => b[1] - a[1]);
-      const top = sorted.slice(0, 4).map(([name, amount]) => ({ name, amount, color: getCategoryColor(name, "income") }));
+      const top = sorted
+        .slice(0, 4)
+        .map(([name, amount]) => ({ name, amount, prev: prevM.get(name) || 0, color: getCategoryColor(name, "income") }));
+      const topNames = new Set(top.map((c) => c.name));
       const rest = sorted.slice(4).reduce((s, [, a]) => s + a, 0);
-      return rest > 0 ? [...top, { name: "Other", amount: rest, color: "#CBD5E1" }] : top;
+      const restPrev = [...prevM.entries()].filter(([n]) => !topNames.has(n)).reduce((s, [, a]) => s + a, 0);
+      return rest > 0 ? [...top, { name: "Other", amount: rest, prev: restPrev, color: "#CBD5E1" }] : top;
     };
 
     return {
-      todayTotal,
-      todayCount: todayTxs.length,
+      prevTotal,
       pure,
       gross,
       pureCount: pureTxs.length,
@@ -64,7 +76,7 @@ export const IncomeOverview = ({ month, onMonthChange, onAddClick, onImportClick
     };
     // `filters` is listed on purpose: applyFilters reads it from the store, so changes must recompute.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [transactions, applyFilters, filters, month, today]);
+  }, [transactions, applyFilters, filters, month, prevMonth]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -114,13 +126,7 @@ export const IncomeOverview = ({ month, onMonthChange, onAddClick, onImportClick
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-sm">
-            <span className="text-gray-500 dark:text-gray-400">
-              Today <strong className="font-semibold text-gray-900 dark:text-white">{rp(stats.todayTotal)}</strong> ·{" "}
-              {stats.todayCount} records
-            </span>
-            <StatusBadge tone={stats.todayTotal > 0 ? "success" : "neutral"}>{stats.todayTotal > 0 ? "Active" : "No activity"}</StatusBadge>
-          </div>
+          <VsLastMonth current={stats.pure} previous={stats.prevTotal} prevMonthName={prevMonthName} goodWhen="up" />
 
           {stats.banks.length > 0 && (
             <div className="flex flex-col gap-2">
@@ -160,6 +166,7 @@ export const IncomeOverview = ({ month, onMonthChange, onAddClick, onImportClick
                   <li key={c.name} className="flex items-center gap-2">
                     <span className="h-2 w-2 shrink-0 rounded-sm" style={{ backgroundColor: c.color }} />
                     <span className="flex-1 truncate text-gray-700 dark:text-gray-300">{c.name}</span>
+                    <CategoryChange current={c.amount} previous={c.prev} goodWhen="up" />
                     <span className="font-semibold text-gray-900 dark:text-white">{rp(c.amount)}</span>
                   </li>
                 ))}

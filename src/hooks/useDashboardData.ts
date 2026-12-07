@@ -10,6 +10,7 @@ import { useProfileStore } from "../stores/useProfileStore";
 import { CATEGORY_LABELS } from "../utils/constants";
 import { billForMonth, dueDateFor } from "../utils/recurring";
 import { toLimitKey } from "../utils/categories";
+import { cardUsage } from "../utils/creditCard";
 import { format } from "date-fns";
 
 
@@ -278,6 +279,7 @@ export const useDashboardData = (selectedMonth?: string) => {
       now.getDate(),
     );
     return cards.map((c) => {
+      const usage = cardUsage(c);
       // Clamp the due day to the month length (e.g. day 31 in a 30-day month).
       const dueDay = c.billingCycle?.dueDate || 1;
       let due = new Date(dueDateFor(format(now, "yyyy-MM"), dueDay) + "T00:00:00");
@@ -293,12 +295,12 @@ export const useDashboardData = (selectedMonth?: string) => {
         name: c.cardName,
         bank: c.bank,
         lastFourDigits: c.lastFourDigits,
-        spent: c.currentMonth.spent,
-        available: c.currentMonth.availableCredit,
+        // What the card owes (open cycle + unpaid statements), so it matches the limit left.
+        spent: usage.outstanding,
+        available: usage.available,
         limit: c.creditLimit,
         dueDateDay: c.billingCycle?.dueDate || 1,
-        utilization:
-          c.creditLimit > 0 ? (c.currentMonth.spent / c.creditLimit) * 100 : 0,
+        utilization: usage.utilization * 100,
         daysToDue,
       };
     });

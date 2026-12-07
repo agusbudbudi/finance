@@ -13,19 +13,19 @@ Kondisi sekarang: Simple Mode sudah bagus untuk **mencatat dan meninjau** (impor
 | ID | Item | Prioritas | Ukuran | Status |
 |----|------|-----------|--------|--------|
 | B1 | Halaman rekonsiliasi per bank / wallet | P0 | L | Todo |
-| B2 | Default bulan ke bulan lalu + bulan dibagi antar halaman | P1 | S | Sebagian (bulan dibagi antar halaman selesai) |
+| B2 | Default bulan ke bulan lalu + bulan dibagi antar halaman | P1 | S | Selesai |
 | B3 | Deteksi duplikat saat import | P0 | M | Sebagian (statement Jago sudah; Excel belum) |
 | B4 | Import untuk Income | P2 | S | Todo |
 | B5 | Antrean "Needs review" untuk data yang belum lengkap | P1 | M | Todo |
-| B6 | Ganti info harian dengan perbandingan bulan lalu | P1 | S | Todo |
+| B6 | Ganti info harian dengan perbandingan bulan lalu | P1 | S | Selesai (tren 6 bulan sudah ada di Summary) |
 | B7 | Status tutup bulan (checklist + kunci) | P2 | M | Todo |
-| B8 | Kartu kredit: hindari hitung ganda & periode tagihan | P1 | M | Butuh keputusan |
+| B8 | Kartu kredit: hindari hitung ganda & periode tagihan | P1 | M | Selesai (rekonsiliasi kartu menunggu B1) |
 | B9 | Filter tidak lagi bocor antar halaman | P2 | S | Selesai |
 | B10 | Kelola kategori lewat UI | P3 | M | Todo |
 | B11 | Import e-statement bank (PDF) | P0 | L | Jago + BCA selesai (BCA dites dengan PDF asli) |
 | B12 | Tagihan weekly lama dihitung ×4–5 setelah redesign | P1 | S | Butuh keputusan |
 | B13 | Hapus record alokasi income tidak mengembalikan status di Budget | P2 | S | Todo |
-| B14 | Statement kartu kredit belum dibayar tidak mengurangi limit | P2 | S | Todo |
+| B14 | Statement kartu kredit belum dibayar tidak mengurangi limit | P2 | S | Selesai |
 | B15 | Catat setoran investasi | P2 | M | Todo |
 | B16 | Limit di Spending (full mode) belum menghitung data Simple Mode | P2 | S | Butuh keputusan |
 
@@ -72,7 +72,7 @@ Ukuran: S = setengah hari, M = 1–2 hari, L = 3+ hari.
 - Bulan terpilih disimpan di satu store (mis. `useUIStore.selectedMonth`) dan dipakai semua halaman Simple Mode.
 - Opsional: ingat bulan terakhir yang dilihat (localStorage).
 
-**Kriteria selesai.** Pilih November di Expenses → buka Summary → tetap November. ✅ Selesai: `useUIStore.simpleMonth` (disimpan di sessionStorage). Sisa: default ke bulan lalu di tanggal 1–10.
+**Kriteria selesai.** Pilih November di Expenses → buka Summary → tetap November. ✅ Selesai: `useUIStore.simpleMonth` (disimpan di sessionStorage). Default ke bulan lalu di tanggal 1–10 (`defaultSimpleMonth`).
 
 **File terkait.** `SimpleModePage.tsx`, `SimpleIncomePage.tsx`, `SimpleSummaryPage.tsx`, `SimpleBudgetPage.tsx`, `stores/useUIStore.ts`.
 
@@ -157,7 +157,7 @@ Ukuran: S = setengah hari, M = 1–2 hari, L = 3+ hari.
 
 ## B8 — Kartu kredit: hitung ganda & periode tagihan
 
-**Prioritas:** P1 · **Ukuran:** M · **Status:** butuh keputusan
+**Prioritas:** P1 · **Ukuran:** M · **Status:** selesai. Pembayaran tagihan dicatat sebagai Account Transfer "Bayar Kartu Kredit" (tidak dihitung spending). `billingCycle.statementDate` per kartu sudah ada; Credit Card page menampilkan periode tagihan, dan tab Credit card di Summary punya pilihan "Statement period". Rekonsiliasi kartu per periode ikut B1.
 
 **Masalah.**
 1. Belanja CC dicatat sebagai expense. Jika **pembayaran tagihan CC** dari bank juga dicatat sebagai expense (mis. Payment › Tagihan), pengeluaran terhitung dua kali.
@@ -212,6 +212,7 @@ Ukuran: S = setengah hari, M = 1–2 hari, L = 3+ hari.
 **Berikutnya.**
 - Tes dengan PDF Jago asli; perbaiki parser bila cek saldo gagal (gunakan "Copy debug info").
 - ✅ BCA (`services/import/bcaStatementParser.ts`): banyak section (rekening utama + pocket), transfer utama↔pocket dicocokkan sebagai internal, cek saldo berjalan + total ringkasan. Pilihan Jago/BCA terpisah di modal import.
+- ✅ Kartu kredit BCA (`services/import/bcaCardStatementParser.ts`): belanja jadi expense kartu (`fromCC`), pembayaran/refund (CR) tidak diimport karena pembayaran dicatat dari sisi bank. Baru dites dengan data sintetis dari layout statement, belum dengan PDF asli.
 - Bank lain (Mandiri, …): satu parser per format, daftar di `looksLike*`.
 - CSV/Excel mutasi dari internet banking.
 - Opsional: ekstraksi AI untuk format yang belum didukung, dengan persetujuan eksplisit sebelum file dikirim.
@@ -250,7 +251,7 @@ Ukuran: S = setengah hari, M = 1–2 hari, L = 3+ hari.
 
 **Masalah.** Setelah `closeCycle`, transaksi pindah ke statement unpaid dan available limit kembali penuh, padahal tagihan belum dibayar.
 
-**Kriteria selesai.** Available limit = limit − (current cycle + statement unpaid).
+**Kriteria selesai.** Available limit = limit − (current cycle + statement unpaid). ✅ Selesai: `cardUsage()` di `utils/creditCard.ts`, dipakai Credit Card page, drawer, Home dan Summary.
 
 **File terkait.** `stores/useCreditCardStore.ts`, `pages/CreditCardPage.tsx`, `components/dashboard/AccountsAndCardsCard.tsx`.
 

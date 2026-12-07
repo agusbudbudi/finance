@@ -14,6 +14,7 @@ interface Props {
 const BANKS: { bank: StatementBank; title: string; desc: string }[] = [
   { bank: "Jago", title: "Jago e-statement", desc: "Monthly statement PDF from the Jago app. All pockets in one file." },
   { bank: "BCA", title: "BCA e-statement", desc: "Rekening Tahapan e-statement PDF from myBCA / KlikBCA." },
+  { bank: "BCA Card", title: "BCA credit card statement", desc: "Rekening Kartu Kredit PDF from myBCA / KlikBCA. Charges are filed under your card." },
   { bank: "Blu", title: "blu e-statement", desc: "bluAccount e-statement PDF from the blu by BCA Digital app." },
   { bank: "SeaBank", title: "SeaBank e-statement", desc: "Rekening Koran PDF from the SeaBank app. Daily interest merged per month." },
 ];
