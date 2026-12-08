@@ -26,7 +26,7 @@ import { EmptyState } from "../components/common/EmptyState";
 import { PageHeader } from "../components/common/layout";
 import { SegmentedControl } from "../components/common/SegmentedControl";
 import { plural } from "../utils/plural";
-import { CreditCardArt, IncomeArt, SavingsArt, SpendingArt } from "../components/dashboard/HeroArt";
+import { CreditCardArt, IncomeArt, SavingsArt, SpendingArt } from "../components/common/HeroArt";
 import { useUIStore } from "../stores/useUIStore";
 import { isNotCounted } from "../utils/simpleFlows";
 import { accountMonth, currentBalance, resolveAccount } from "../utils/accountBalance";

@@ -4,7 +4,7 @@ import { format, parseISO, subMonths } from "date-fns";
 export const previousMonth = (month: string): string => format(subMonths(parseISO(`${month}-01`), 1), "yyyy-MM");
 
 /**
- * Default month for Simple Mode. Reconciliation happens early in the month for the month just
+ * Default month. Reconciliation happens early in the month for the month just
  * ended, so on days 1 to 10 it opens on last month.
  */
 export const defaultSimpleMonth = (now: Date = new Date()): string =>

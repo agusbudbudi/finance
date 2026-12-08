@@ -5,7 +5,7 @@ import { dueDateFor } from "./recurring";
 const norm = (s: string) => s.trim().toLowerCase();
 
 /**
- * The card a Simple mode card name refers to. Simple mode names come from simple-mode-config.json
+ * The card a transaction's card name refers to. Those names come from simple-mode-config.json
  * (e.g. "BCA CC"), not from the card profile, so match by card name first, then by bank
  * ("BCA CC" → bank "BCA"). With a single card set up, any card name means that card.
  */

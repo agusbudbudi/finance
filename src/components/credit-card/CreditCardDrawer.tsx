@@ -1,21 +1,19 @@
-import { ReactNode, useEffect, useMemo, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { Trash2 } from "lucide-react";
 import { CreditCard, CreditCardTransaction } from "../../types/creditCard";
 import { formatCurrency } from "../../utils/formatters";
-import { cardUsage } from "../../utils/creditCard";
 import { Drawer } from "../common/Drawer";
-import { Select } from "../common/Select";
 import { BankLogo } from "../common/BankLogo";
 import { CategoryIllustration } from "../simple-mode/CategoryIllustration";
-import { categoryLabel, expenseCategoryOptions } from "../expense/expenseMeta";
+import { categoryLabel } from "../../utils/constants";
 import { DetailList } from "../common/layout";
 import { MoneyInput, errorClass, inputClass, labelClass } from "../common/form";
 import { Button, buttonClass } from "../common/Button";
 
 /**
  * Categories card usage was logged under before it went through Spending. Kept only so older charges
- * still show a proper label and drawing; new charges carry the Spending category.
+ * still show a proper label and drawing.
  */
 const LEGACY_USAGE: Record<string, { label: string; illustration: string }> = {
   Food: { label: "Food & Dining", illustration: "Food & Beverage" },
@@ -23,8 +21,6 @@ const LEGACY_USAGE: Record<string, { label: string; illustration: string }> = {
 };
 export const usageIllustration = (category: string) => LEGACY_USAGE[category]?.illustration ?? category;
 export const usageLabel = (category: string) => LEGACY_USAGE[category]?.label ?? categoryLabel(category);
-
-const DEFAULT_USAGE_CATEGORY = "Food & Drink";
 
 export interface ProfilePayload {
   bank: string;
@@ -34,14 +30,9 @@ export interface ProfilePayload {
   statementDate: number;
   dueDate: number;
 }
-export interface UsagePayload {
-  merchant: string;
-  amount: number;
-  category: string;
-}
 
 interface CreditCardDrawerProps {
-  mode: "usage" | "profile" | "view" | null;
+  mode: "profile" | "view" | null;
   /** The usage entry shown in "view" mode. */
   transaction?: CreditCardTransaction | null;
   /** True when the entry was mirrored from an expense in Spending. */
@@ -52,7 +43,6 @@ interface CreditCardDrawerProps {
   card: CreditCard | undefined;
   onClose: () => void;
   onSaveProfile: (p: ProfilePayload) => Promise<void>;
-  onLogUsage: (u: UsagePayload) => Promise<void>;
 }
 
 
@@ -64,17 +54,11 @@ export const CreditCardDrawer = ({
   transactionLinked = false,
   onClose,
   onSaveProfile,
-  onLogUsage,
   onDeleteTransaction,
   onDeleteCard,
 }: CreditCardDrawerProps) => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-
-  // Usage form
-  const [merchant, setMerchant] = useState("");
-  const [amount, setAmount] = useState(0);
-  const [category, setCategory] = useState(DEFAULT_USAGE_CATEGORY);
 
   // Profile form
   const [bank, setBank] = useState("");
@@ -88,22 +72,13 @@ export const CreditCardDrawer = ({
   useEffect(() => {
     if (!mode || mode === "view") return;
     setErrors({});
-    if (mode === "usage") {
-      setMerchant("");
-      setAmount(0);
-      setCategory(DEFAULT_USAGE_CATEGORY);
-    } else {
-      setBank(card?.bank ?? "");
-      setCardName(card?.cardName ?? "");
-      setLastFour(card?.lastFourDigits ?? "");
-      setLimit(card?.creditLimit ?? 0);
-      setStatementDate(String(card?.billingCycle.statementDate ?? 20));
-      setDueDate(String(card?.billingCycle.dueDate ?? 5));
-    }
+    setBank(card?.bank ?? "");
+    setCardName(card?.cardName ?? "");
+    setLastFour(card?.lastFourDigits ?? "");
+    setLimit(card?.creditLimit ?? 0);
+    setStatementDate(String(card?.billingCycle.statementDate ?? 20));
+    setDueDate(String(card?.billingCycle.dueDate ?? 5));
   }, [mode, card?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Same list as the Spending form, since the usage is saved as an expense.
-  const catOptions = useMemo(() => expenseCategoryOptions(), []);
 
   const run = async (fn: () => Promise<void>) => {
     setSaving(true);
@@ -113,15 +88,6 @@ export const CreditCardDrawer = ({
     } finally {
       setSaving(false);
     }
-  };
-
-  const submitUsage = (e: React.FormEvent) => {
-    e.preventDefault();
-    const next: Record<string, string> = {};
-    if (!merchant.trim()) next.merchant = "Merchant is required";
-    if (!amount || amount <= 0) next.amount = "Amount must be greater than 0";
-    if (Object.keys(next).length) return setErrors(next);
-    run(() => onLogUsage({ merchant: merchant.trim(), amount, category })).catch(() => {});
   };
 
   const submitProfile = (e: React.FormEvent) => {
@@ -147,41 +113,6 @@ export const CreditCardDrawer = ({
       }),
     ).catch(() => {});
   };
-
-  const usageForm = (
-    <form id="cc-form" onSubmit={submitUsage} className="flex flex-col gap-4">
-      <div>
-        <label htmlFor="cc-amount" className={labelClass}>Amount</label>
-        <MoneyInput id="cc-amount" value={amount} onChange={setAmount} size="lg" invalid={!!errors.amount} autoFocus />
-        {errors.amount && <p className={errorClass}>{errors.amount}</p>}
-        {card && amount > cardUsage(card).available && (
-          <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
-            This is more than the remaining limit of {formatCurrency(cardUsage(card).available)}.
-          </p>
-        )}
-      </div>
-      <div>
-        <label htmlFor="cc-merchant" className={labelClass}>Merchant</label>
-        <input
-          id="cc-merchant"
-          type="text"
-          value={merchant}
-          onChange={(e) => setMerchant(e.target.value)}
-          placeholder="e.g. Starbucks, Tokopedia"
-          className={inputClass}
-        />
-        {errors.merchant && <p className={errorClass}>{errors.merchant}</p>}
-      </div>
-      <div>
-        <label htmlFor="cc-category" className={labelClass}>Category</label>
-        <Select id="cc-category" value={category} onChange={setCategory} options={catOptions} />
-      </div>
-      <p className="rounded-md bg-gray-50 px-3.5 py-2.5 text-xs text-gray-500 dark:bg-gray-800/60 dark:text-gray-400">
-        Saved as an expense in Spending paid with this card, so it counts toward spending and the current
-        statement cycle.
-      </p>
-    </form>
-  );
 
   const profileForm = (
     <form id="cc-form" onSubmit={submitProfile} className="flex flex-col gap-4">
@@ -230,9 +161,9 @@ export const CreditCardDrawer = ({
     </form>
   );
 
-  const submitLabel = mode === "usage" ? "Log usage" : card ? "Save card" : "Create card";
+  const submitLabel = card ? "Save card" : "Create card";
   const title =
-    mode === "view" ? "Card usage" : mode === "usage" ? "Log card usage" : card ? "Edit card" : "Set up card";
+    mode === "view" ? "Card usage" : card ? "Edit card" : "Set up card";
 
   /* ── Detail view ── */
   const details =
@@ -357,7 +288,7 @@ export const CreditCardDrawer = ({
         )
       }
     >
-      {mode === "view" ? details : mode === "usage" ? usageForm : profileForm}
+      {mode === "view" ? details : profileForm}
     </Drawer>
   );
 };

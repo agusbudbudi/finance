@@ -24,7 +24,7 @@ interface EmptyStateProps {
   description?: ReactNode;
   /** Primary + optional secondary buttons, rendered in a row under the text. */
   action?: ReactNode;
-  /** "md" for page sections, "sm" for compact cards (dashboard widgets). */
+  /** "md" for page sections, "sm" for compact cards (compact cards). */
   size?: "md" | "sm";
   className?: string;
 }

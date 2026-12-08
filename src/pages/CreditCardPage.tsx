@@ -14,7 +14,6 @@ import { CategoryIllustration } from "../components/simple-mode/CategoryIllustra
 import {
   CreditCardDrawer,
   ProfilePayload,
-  UsagePayload,
   usageIllustration,
   usageLabel,
 } from "../components/credit-card/CreditCardDrawer";
@@ -27,7 +26,6 @@ import { plural } from "../utils/plural";
 import { cardUsage, currentCycleStart, currentPeriod, formatPeriod, periodOfStatement } from "../utils/creditCard";
 import { useUIStore } from "../stores/useUIStore";
 import { TransactionModal } from "../components/simple-mode/TransactionModal";
-import { ExpenseCategory } from "../types/expense";
 
 const safeDate = (s: string) => {
   try {
@@ -64,21 +62,20 @@ const TONE = { paid: "success", unpaid: "neutral", soon: "warning", overdue: "da
 export const CreditCardPage = () => {
   const { cards, updateCard, addCard, removeCard, addTransaction, removeTransaction, markStatementPaid, closeCycle } =
     useCreditCardStore();
-  const { expenses, updateExpense, addExpense } = useExpenseStore();
+  const { expenses, updateExpense } = useExpenseStore();
   // Several cards: the page shows one at a time, picked from the card row (first card by default).
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const card = cards.find((c) => c.id === selectedId) ?? cards[0];
   // The profile drawer either edits the shown card or sets up a new one.
   const [addingCard, setAddingCard] = useState(false);
 
-  // Simple mode logs card usage through its own transaction form, so it lands in Simple Spending.
-  const isSimpleMode = useUIStore((s) => s.isSimpleMode);
+  // Card usage is logged through the transaction form, so it lands in Spending.
   const openImport = useUIStore((s) => s.openImport);
   const [simpleUsageOpen, setSimpleUsageOpen] = useState(false);
   const simpleCardName = card?.cardName;
-  const openLogUsage = () => (isSimpleMode ? setSimpleUsageOpen(true) : setDrawer("usage"));
+  const openLogUsage = () => setSimpleUsageOpen(true);
 
-  const [drawer, setDrawer] = useState<"usage" | "profile" | "view" | null>(null);
+  const [drawer, setDrawer] = useState<"profile" | "view" | null>(null);
   const [viewTxId, setViewTxId] = useState<string | null>(null);
   const openTx = (id: string) => {
     setViewTxId(id);
@@ -115,7 +112,7 @@ export const CreditCardPage = () => {
     .map((s) => ({ s, st: statementStatus(s) }))
     .filter(({ st }) => st.tone === "overdue" || st.tone === "soon");
 
-  // Card expenses that never reached a card (e.g. logged in Simple mode before the card was set up,
+  // Card expenses that never reached a card (e.g. logged before the card was set up,
   // or under a card name that didn't match). Only this cycle's, older ones would already be billed.
   const unlinked = useMemo(() => {
     if (!card) return [];
@@ -146,36 +143,23 @@ export const CreditCardPage = () => {
         const date = t.date.slice(0, 10);
         // Take it off the card first: saving it as an expense puts it back on with the same id.
         await removeTransaction(card.id, t.id);
-        if (isSimpleMode) {
-          const category = legacy?.simple ?? t.category;
-          await useSimpleTransactionStore.getState().addTransaction(
-            {
-              id: t.id,
-              type: "expense",
-              date,
-              fromBank: "",
-              amount: t.amount,
-              category,
-              subCategory: category === "Other" || category === "Shopping" ? "Lainnya" : "",
-              description: t.merchant,
-              fromCC: true,
-              creditCardName: card.cardName,
-              createdAt: new Date().toISOString(),
-            },
-            { cardId: card.id },
-          );
-        } else {
-          await addExpense({
+        const category = legacy ?? t.category;
+        await useSimpleTransactionStore.getState().addTransaction(
+          {
             id: t.id,
+            type: "expense",
             date,
+            fromBank: "",
             amount: t.amount,
-            category: (legacy?.full ?? t.category) as ExpenseCategory,
-            accountId: card.id,
-            accountType: "credit_card",
-            note: t.merchant,
+            category,
+            subCategory: category === "Other" || category === "Shopping" ? "Lainnya" : "",
+            description: t.merchant,
+            fromCC: true,
+            creditCardName: card.cardName,
             createdAt: new Date().toISOString(),
-          });
-        }
+          },
+          { cardId: card.id },
+        );
       }
       toast.success("Added to Spending", `${plural(cardOnly.length, "charge")} · ${formatCurrency(cardOnlyTotal)}`);
     } catch {
@@ -268,28 +252,6 @@ export const CreditCardPage = () => {
     }
   };
 
-  // Full mode: card usage is an expense paid with the card, so it counts as spending too.
-  // addExpense mirrors it into the current cycle with the same id.
-  const handleLogUsage = async (u: UsagePayload) => {
-    if (!card) return;
-    try {
-      await addExpense({
-        id: crypto.randomUUID(),
-        date: format(new Date(), "yyyy-MM-dd"),
-        amount: u.amount,
-        category: u.category as ExpenseCategory,
-        accountId: card.id,
-        accountType: "credit_card",
-        note: u.merchant,
-        createdAt: new Date().toISOString(),
-      });
-      toast.success("Usage logged", `${u.merchant} · ${formatCurrency(u.amount)}`);
-    } catch (e) {
-      toast.error("Couldn't log usage", "Please try again.");
-      throw e;
-    }
-  };
-
   const handleDeleteTx = async (tx: CreditCardTransaction) => {
     if (!card) return;
     // Charges mirrored from an expense share its id; removing only the card side would desync them.
@@ -373,17 +335,14 @@ export const CreditCardPage = () => {
           setAddingCard(false);
         }}
         onSaveProfile={handleSaveProfile}
-        onLogUsage={handleLogUsage}
       />
-      {isSimpleMode && (
-        <TransactionModal
-          isOpen={simpleUsageOpen}
-          onClose={() => setSimpleUsageOpen(false)}
-          type="expense"
-          asDrawer
-          presetCreditCard={simpleCardName}
-        />
-      )}
+      <TransactionModal
+        isOpen={simpleUsageOpen}
+        onClose={() => setSimpleUsageOpen(false)}
+        type="expense"
+        asDrawer
+        presetCreditCard={simpleCardName}
+      />
     </>
   );
 
@@ -433,12 +392,10 @@ export const CreditCardPage = () => {
           description={<>{card.cardName} · assumes full payment every month.</>}
           actions={
             <>
-              {isSimpleMode && (
-                <button type="button" onClick={() => openImport("BCA Card")} className={headerActionClass("secondary")}>
-                  <FileText className="h-4 w-4" />
-                  Import statement
-                </button>
-              )}
+              <button type="button" onClick={() => openImport("BCA Card")} className={headerActionClass("secondary")}>
+                <FileText className="h-4 w-4" />
+                Import statement
+              </button>
               <button type="button" onClick={openLogUsage} className={headerActionClass()}>
                 <Plus className="h-4 w-4" />
                 Log usage
@@ -538,7 +495,7 @@ export const CreditCardPage = () => {
                 <p className="text-xs text-gray-600 dark:text-gray-300">
                   Logged here before card usage went through Spending, so {cardOnly.length === 1 ? "it isn't" : "they aren't"} counted
                   as spending or in budgets yet.
-                  {isSimpleMode && " Add a sub category afterwards where it's empty."}
+                  {" Add a sub category afterwards where it's empty."}
                 </p>
               </div>
             </div>
@@ -837,17 +794,15 @@ export const CreditCardPage = () => {
           <Plus className="h-5 w-5" />
           Log usage
         </button>
-        {isSimpleMode && (
-          <button
-            type="button"
-            onClick={() => openImport("BCA Card")}
-            aria-label="Import statement"
-            className="flex h-12 items-center justify-center gap-2 rounded-lg border border-gray-200 px-4 text-sm font-semibold text-gray-700 dark:border-gray-800 dark:text-gray-200"
-          >
-            <FileText className="h-5 w-5" />
-            Import
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => openImport("BCA Card")}
+          aria-label="Import statement"
+          className="flex h-12 items-center justify-center gap-2 rounded-lg border border-gray-200 px-4 text-sm font-semibold text-gray-700 dark:border-gray-800 dark:text-gray-200"
+        >
+          <FileText className="h-5 w-5" />
+          Import
+        </button>
       </MobileActionBar>
     </div>
   );
@@ -858,12 +813,12 @@ const monthName = (m: string) => {
   return d ? format(d, "MMMM yyyy") : m;
 };
 
-/** Old Log usage categories → the Simple mode and full mode category they become in Spending. */
-const LEGACY_TO_CATEGORY: Record<string, { simple: string; full: string }> = {
-  Food: { simple: "Food & Beverage", full: "Food & Drink" },
-  "Food & Drink": { simple: "Food & Beverage", full: "Food & Drink" },
-  Transport: { simple: "Transportation", full: "Transportation" },
-  Shopping: { simple: "Shopping", full: "Shopping" },
-  Utilities: { simple: "Utilities", full: "Utilities" },
-  Other: { simple: "Other", full: "Other" },
+/** Old Log usage categories → the category they become in Spending. */
+const LEGACY_TO_CATEGORY: Record<string, string> = {
+  Food: "Food & Beverage",
+  "Food & Drink": "Food & Beverage",
+  Transport: "Transportation",
+  Shopping: "Shopping",
+  Utilities: "Utilities",
+  Other: "Other",
 };

@@ -23,10 +23,10 @@ import { StatusBadge } from "../components/common/StatusBadge";
 import { buttonClass, headerActionClass } from "../components/common/Button";
 import { confirmDialog } from "../components/common/ConfirmDialog";
 import { toast } from "../components/common/Toast";
-import { ACCOUNT_TYPE_OPTIONS } from "../components/buckets/AccountDrawer";
+import { ACCOUNT_TYPE_OPTIONS } from "../utils/constants";
 import { SimpleAccountDrawer, type AccountPayload } from "../components/simple-mode/SimpleAccountDrawer";
 import { StatementImportModal } from "../components/simple-mode/StatementImportModal";
-import { LiquidAssetsArt } from "../components/dashboard/HeroArt";
+import { LiquidAssetsArt } from "../components/common/HeroArt";
 
 /** Banks the e-statement import can read. */
 const STATEMENT_BANKS: StatementBank[] = ["Jago", "BCA", "SeaBank", "Blu"];

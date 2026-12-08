@@ -20,7 +20,7 @@ import { confirmDialog } from "../components/common/ConfirmDialog";
 import { toast } from "../components/common/Toast";
 import { SimpleBillDrawer, type BillPayload } from "../components/simple-mode/SimpleBillDrawer";
 import { CategoryIllustration } from "../components/simple-mode/CategoryIllustration";
-import { BillsArt } from "../components/dashboard/HeroArt";
+import { BillsArt } from "../components/common/HeroArt";
 
 const monthLabel = (m: string) => format(parseISO(`${m}-01`), "MMMM yyyy");
 const dayLabel = (d: string) => format(parseISO(d), "d MMM");

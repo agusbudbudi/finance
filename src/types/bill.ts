@@ -1,7 +1,7 @@
 import type { RecurringFrequency } from "./recurring";
 
 /**
- * A bill you expect every month, week or year (Simple mode). It never creates a transaction:
+ * A bill you expect every month, week or year. It never creates a transaction:
  * each month it's checked off against the transactions imported from statements.
  */
 export interface Bill {

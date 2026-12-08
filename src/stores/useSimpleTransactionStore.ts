@@ -4,7 +4,6 @@ import { StorageService } from "../services/storage/storageService";
 import { useExpenseStore } from "./useExpenseStore";
 import { useAccountsStore } from "./useAccountsStore";
 import { useCreditCardStore } from "./useCreditCardStore";
-import { useFreelanceStore } from "./useFreelanceStore";
 import { Expense, ExpenseCategory } from "../types/expense";
 import { resolveCard } from "../utils/creditCard";
 import { isCardBillPayment } from "../utils/simpleFlows";
@@ -75,21 +74,6 @@ export const useSimpleTransactionStore = create<SimpleTransactionStore>((set, ge
           balance: destAccount.balance + tx.amount,
         });
       }
-
-      // Link to Freelance Store (Income Stream)
-      const freelanceStore = useFreelanceStore.getState();
-      await freelanceStore.addIncome({
-        id: tx.id,
-        date: tx.date,
-        category: "Other", // Defaulting to "Other" for simple mode
-        client: tx.category,
-        project: tx.subCategory,
-        amount: tx.amount,
-        receivedAt: tx.createdAt,
-        toAccount: tx.toBank || "",
-        allocations: [],
-        status: "pending",
-      });
     }
   },
 
@@ -183,9 +167,6 @@ export const useSimpleTransactionStore = create<SimpleTransactionStore>((set, ge
           balance: destAccount.balance - tx.amount,
         });
       }
-
-      // Delete from Freelance Store
-      useFreelanceStore.getState().deleteIncome(id);
     }
   },
 

@@ -3,10 +3,9 @@ import { useUIStore } from "../../stores/useUIStore";
 import type { StatementBank } from "../../services/import/statementTypes";
 import { ImportChooserModal } from "./ImportChooserModal";
 import { StatementImportModal } from "./StatementImportModal";
-import { BulkUploadModal } from "./BulkUploadModal";
 
 /**
- * App-wide import flow (chooser → bank statement or Excel), opened from the sidebar
+ * App-wide import flow (chooser → bank statement), opened from the sidebar
  * or any page via `useUIStore().openImport()`.
  */
 export const ImportHost = () => {
@@ -18,7 +17,6 @@ export const ImportHost = () => {
   const isDirectOpen = isChooserOpen && !!importBank;
   const isStatementOpen = isChosenStatementOpen || isDirectOpen;
   const [statementBank, setStatementBank] = useState<StatementBank | undefined>(undefined);
-  const [isBulkOpen, setIsBulkOpen] = useState(false);
 
   return (
     <>
@@ -29,7 +27,6 @@ export const ImportHost = () => {
           setStatementBank(bank);
           setIsStatementOpen(true);
         }}
-        onPickExcel={() => setIsBulkOpen(true)}
       />
       <StatementImportModal
         isOpen={isStatementOpen}
@@ -39,7 +36,6 @@ export const ImportHost = () => {
           if (isDirectOpen) closeImport();
         }}
       />
-      <BulkUploadModal isOpen={isBulkOpen} onClose={() => setIsBulkOpen(false)} />
     </>
   );
 };

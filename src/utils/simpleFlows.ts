@@ -1,5 +1,5 @@
 /**
- * Which Simple Mode transactions are money moving around rather than real spending or income.
+ * Which transactions are money moving around rather than real spending or income.
  *
  * - Sub category "Switching Out" / "Switching In" in any category (savings, reimbursements).
  * - Expense category "Account Transfer": moving money between own accounts, saving, lending

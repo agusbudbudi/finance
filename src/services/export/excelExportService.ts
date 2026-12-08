@@ -13,10 +13,9 @@ export class ExcelExportService {
     const sheetMapping: Record<string, string> = {
       accounts: "Liquid Assets",
       creditCards: "Credit Cards",
-      freelanceIncome: "Income Streams",
-      expenses: "Expenses",
-      monthlyBudgets: "Budget Strategy",
-      recurring_tx: "Automated Bills",
+      simpleTransactions: "Transactions",
+      simpleBudgets: "Budgets",
+      simpleBills: "Bills",
       investments: "Investments",
       profile: "User Profile",
     };
@@ -29,18 +28,7 @@ export class ExcelExportService {
 
       let sheetData: any[] = [];
 
-      // Special handling for monthlyBudgets (Flatten allocations)
-      if (key === "monthlyBudgets" && Array.isArray(value)) {
-        sheetData = value.flatMap((budget: any) => 
-          (budget.allocations || []).map((alloc: any) => ({
-            Month: budget.month,
-            Category: alloc.category,
-            Name: alloc.name,
-            Amount: alloc.amount,
-            "Is Completed": alloc.isCompleted ? "Yes" : "No",
-          }))
-        );
-      } else if (key === "investments" && value && typeof value === "object") {
+      if (key === "investments" && value && typeof value === "object") {
         // Flatten investment contributions
         const inv = value as any;
         sheetData = (inv.contributions || []).map((c: any) => ({

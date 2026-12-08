@@ -3,7 +3,7 @@ import { BankLogo } from "../common/BankLogo";
 import { buttonClass } from "../common/Button";
 import { StatusBadge } from "../common/StatusBadge";
 import { formatCurrency } from "../../utils/formatters";
-import { BillsArt, InvestmentsArt, LiquidAssetsArt, SpendingArt } from "../dashboard/HeroArt";
+import { BillsArt, InvestmentsArt, LiquidAssetsArt, SpendingArt } from "../common/HeroArt";
 
 interface LandingPageProps {
   /** Signed in already: every CTA becomes "Open dashboard". */
