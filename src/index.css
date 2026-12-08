@@ -249,6 +249,9 @@ body {
   .lp-seg-1, .lp-seg-2, .lp-seg-3, .lp-pop { animation: none; }
 }
 
+@keyframes lp-swap { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.lp-swap { animation: lp-swap 0.35s ease-out; }
+@media (prefers-reduced-motion: reduce) { .lp-swap { animation: none; } }
 .lp-flow { animation: lp-flow 1.2s linear infinite; }
 .lp-scan { animation: lp-scan 3s ease-in-out infinite; opacity: 0; }
 

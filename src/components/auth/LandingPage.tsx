@@ -2,7 +2,9 @@ import { ArrowRight, CheckCircle2, ChevronRight, FileText, Lock, Upload } from "
 import { BankLogo } from "../common/BankLogo";
 import { buttonClass } from "../common/Button";
 import { StatusBadge } from "../common/StatusBadge";
-import { formatCurrency } from "../../utils/formatters";
+import { FeatureShowcase } from "./FeatureShowcase";
+import { MonthStep, ReviewStep, UploadStep } from "./StepPreviews";
+import { BudgetPreview, ImportPreview, SummaryPreview } from "./LandingPreviews";
 import { BillsArt, InvestmentsArt, LiquidAssetsArt, SpendingArt } from "../common/HeroArt";
 
 interface LandingPageProps {
@@ -38,160 +40,9 @@ const FEATURES = [
   },
 ];
 
-/** Tiny static previews of each step, drawn with the real app components so they match the product. */
+/** Row style used by the hero floating cards. */
 const previewRow =
-  "flex min-w-0 items-center gap-2 overflow-hidden rounded-lg border border-gray-100 bg-white px-2.5 py-2 text-xs dark:border-gray-800 dark:bg-gray-900";
-
-const UploadPreview = () => (
-  <div className="space-y-2">
-    <div className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-primary-300 bg-white/70 py-3 text-xs font-medium text-primary-600 dark:border-primary-700 dark:bg-gray-900/50 dark:text-primary-300">
-      <Upload className="h-3.5 w-3.5" />
-      Drop your PDF here
-    </div>
-    <div className={previewRow}>
-      <BankLogo name="BCA" size={22} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold">BCA_December.pdf</p>
-        <p className="text-xs text-gray-400">Read on this device</p>
-      </div>
-      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-    </div>
-  </div>
-);
-
-const ReviewPreview = () => (
-  <div className="space-y-2">
-    {[
-      { name: "Lunch", tag: "Food", amount: 48000 },
-      { name: "Monthly salary", tag: "Income", amount: 12000000, income: true },
-    ].map((r) => (
-      <div key={r.name} className={previewRow}>
-        <p className="min-w-0 flex-1 truncate font-semibold">{r.name}</p>
-        <StatusBadge tone="neutral" size="sm">{r.tag}</StatusBadge>
-        <span
-          className={`shrink-0 font-semibold tabular-nums ${r.income ? "text-emerald-600 dark:text-emerald-400" : ""}`}
-        >
-          {r.income ? "+" : "−"}
-          {formatCurrency(r.amount)}
-        </span>
-      </div>
-    ))}
-    <div className={`${previewRow} opacity-60`}>
-      <p className="min-w-0 flex-1 truncate font-semibold line-through">Lunch</p>
-      <StatusBadge tone="warning" size="sm">Duplicate, skipped</StatusBadge>
-    </div>
-  </div>
-);
-
-const MonthPreview = () => (
-  <div className="space-y-2">
-    <div className={`${previewRow} flex-col items-stretch gap-2`}>
-      <div className="flex items-baseline justify-between">
-        <span className="font-semibold">December reconciliation</span>
-        <span className="text-gray-500 dark:text-gray-400">
-          <strong className="tabular-nums text-gray-900 dark:text-white">3</strong> of 3
-        </span>
-      </div>
-      <div className="flex gap-1">
-        {[0, 1, 2].map((i) => (
-          <span key={i} className="h-1.5 flex-1 rounded-full bg-emerald-500" />
-        ))}
-      </div>
-    </div>
-    {["BCA", "Jago"].map((b) => (
-      <div key={b} className={previewRow}>
-        <BankLogo name={b} size={22} />
-        <p className="min-w-0 flex-1 truncate font-semibold">{b}</p>
-        <StatusBadge tone="success" size="sm">
-          <CheckCircle2 className="h-3 w-3" />
-          Reconciled
-        </StatusBadge>
-      </div>
-    ))}
-  </div>
-);
-
-/** "See Fidom in action": dummy-data mini versions of real screens. No personal data. */
-const SummaryPreview = () => (
-  <div className="space-y-2">
-    <div className="grid grid-cols-2 gap-2">
-      {[
-        { label: "Income", value: 18500000, tone: "text-emerald-600 dark:text-emerald-400" },
-        { label: "Spending", value: 11240000, tone: "" },
-      ].map((k) => (
-        <div key={k.label} className={`${previewRow} flex-col items-start gap-0.5`}>
-          <span className="text-xs text-gray-400">{k.label}</span>
-          <span className={`font-bold tabular-nums ${k.tone}`}>{formatCurrency(k.value)}</span>
-        </div>
-      ))}
-    </div>
-    <div className={`${previewRow} flex-col items-stretch gap-1.5`}>
-      <div className="flex items-baseline justify-between">
-        <span className="font-semibold">Budget used</span>
-        <span className="tabular-nums text-gray-500 dark:text-gray-400">68%</span>
-      </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
-        <span className="block h-full w-[68%] rounded-full bg-primary-500" />
-      </div>
-    </div>
-    <div className={previewRow}>
-      <p className="min-w-0 flex-1 truncate font-semibold">Left over</p>
-      <span className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
-        {formatCurrency(7260000)}
-      </span>
-    </div>
-  </div>
-);
-
-const BudgetPreview = () => (
-  <div className="space-y-2">
-    {[
-      { name: "Food & Beverage", pct: 44, bar: "bg-primary-500", tag: "On track", tone: "success" as const },
-      { name: "Transportation", pct: 92, bar: "bg-amber-500", tag: "Getting close", tone: "warning" as const },
-      { name: "Shopping", pct: 100, bar: "bg-rose-500", tag: "Over limit", tone: "danger" as const },
-    ].map((b) => (
-      <div key={b.name} className={`${previewRow} flex-col items-stretch gap-1.5`}>
-        <div className="flex items-center justify-between gap-2">
-          <span className="min-w-0 truncate font-semibold">{b.name}</span>
-          <StatusBadge tone={b.tone} size="sm">{b.tag}</StatusBadge>
-        </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
-          <span className={`block h-full rounded-full ${b.bar}`} style={{ width: `${b.pct}%` }} />
-        </div>
-      </div>
-    ))}
-  </div>
-);
-
-const ImportPreview = () => (
-  <div className="space-y-2">
-    <div className={previewRow}>
-      <BankLogo name="Jago" size={22} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold">Jago, December</p>
-        <p className="text-xs text-gray-400">6 pockets</p>
-      </div>
-      <StatusBadge tone="success" size="sm">
-        <CheckCircle2 className="h-3 w-3" />
-        Balances match
-      </StatusBadge>
-    </div>
-    {[
-      { name: "Kopi pagi", tag: "Food", amount: 28000 },
-      { name: "Ojek online", tag: "Transport", amount: 16500 },
-    ].map((r) => (
-      <div key={r.name} className={previewRow}>
-        <p className="min-w-0 flex-1 truncate font-semibold">{r.name}</p>
-        <StatusBadge tone="neutral" size="sm">{r.tag}</StatusBadge>
-        <span className="shrink-0 font-semibold tabular-nums">−{formatCurrency(r.amount)}</span>
-      </div>
-    ))}
-    <div className={`${previewRow} opacity-60`}>
-      <p className="min-w-0 flex-1 truncate font-semibold">Ojek online</p>
-      <StatusBadge tone="warning" size="sm">Already imported</StatusBadge>
-    </div>
-  </div>
-);
+  "flex min-w-0 items-center gap-2 overflow-hidden rounded-lg border border-gray-100 bg-white px-2.5 py-2 text-[12px] dark:border-gray-800 dark:bg-gray-900";
 
 const SHOWCASE = [
   {
@@ -213,17 +64,17 @@ const SHOWCASE = [
 
 const STEPS = [
   {
-    preview: UploadPreview,
+    preview: UploadStep,
     title: "Upload your e-statement",
     body: "Drop the PDF from your bank app. It is read on this device only.",
   },
   {
-    preview: ReviewPreview,
+    preview: ReviewStep,
     title: "Review in one list",
     body: "Check categories, skip duplicates, and confirm what gets saved.",
   },
   {
-    preview: MonthPreview,
+    preview: MonthStep,
     title: "See your month",
     body: "Summary, budgets, bills and accounts update together.",
   },
@@ -367,12 +218,12 @@ const PrivacyIllustration = () => (
 
 /** On the blue hero: white primary button, outlined white secondary. */
 const ON_BRAND_PRIMARY =
-  "inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-primary-600 transition-colors hover:bg-primary-50";
+  "inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-white px-5 text-[15px] sm:text-sm font-semibold text-primary-600 transition-colors hover:bg-primary-50";
 const ON_BRAND_SECONDARY =
-  "inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-white/40 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10";
+  "inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-white/40 px-5 text-[15px] sm:text-sm font-semibold text-white transition-colors hover:bg-white/10";
 
 const ON_BRAND_PRIMARY_SM =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-primary-600 transition-colors hover:bg-primary-50";
+  "inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-white px-4 text-[15px] sm:text-sm font-semibold text-primary-600 transition-colors hover:bg-primary-50";
 
 /** Primary + secondary call to action; one "Open dashboard" button once signed in. */
 const Ctas = ({
@@ -404,17 +255,17 @@ const Ctas = ({
 
 /** Public front door at "/". Leads to sign-in / sign-up, or straight to the dashboard when signed in. */
 export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted }: LandingPageProps) => (
-  <div className="scrollbar-hide fixed inset-0 z-[9999] overflow-y-auto overflow-x-hidden bg-white text-gray-900 dark:bg-gray-950 dark:text-white">
+  <div className="scrollbar-hide fixed inset-0 z-[9999] overflow-y-auto overflow-x-hidden bg-white text-[15px] text-gray-900 sm:text-base dark:bg-gray-950 dark:text-white">
     {/* Nav: brand blue, continuous with the hero */}
-    <header className="sticky top-0 z-10 border-b border-white/10 bg-primary-500 text-white">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
+    <header className="sticky top-0 z-50 border-b border-white/10 bg-primary-500 text-white">
+      <div className="mx-auto flex h-16 sm:h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-3">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white">
-            <img src="/finance-logo.png" alt="" className="h-5 w-5 object-contain" />
+          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-white">
+            <img src="/finance-logo.png" alt="" className="h-6 w-6 object-contain" />
           </span>
           <div className="flex flex-col leading-none">
-            <span className="text-base font-bold tracking-tight">Fidom</span>
-            <span className="mt-0.5 text-xs text-primary-100">Personal Finance</span>
+            <span className="text-[18px] sm:text-base font-bold tracking-tight">Fidom</span>
+            <span className="mt-0.5 text-[12px] sm:text-xs text-primary-100">Personal Finance</span>
           </div>
         </div>
         <nav className="flex items-center gap-2">
@@ -428,7 +279,7 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
               <button
                 type="button"
                 onClick={onSignIn}
-                className="inline-flex h-9 items-center rounded-lg px-4 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+                className="inline-flex h-10 items-center rounded-lg px-4 text-[14px] sm:text-sm font-semibold text-white transition-colors hover:bg-white/10"
               >
                 Sign in
               </button>
@@ -462,10 +313,10 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
 
         <div className="relative mx-auto max-w-7xl px-4 pt-14 text-center sm:px-6 sm:pt-20">
           <div className="mx-auto max-w-5xl space-y-6">
-            <h1 className="text-3xl font-bold leading-[1.1] tracking-tight sm:text-4xl md:text-5xl lg:whitespace-nowrap xl:text-6xl">
+            <h1 className="text-[42px] font-bold leading-[1.08] tracking-tight sm:text-5xl lg:whitespace-nowrap xl:text-6xl">
               Know where every rupiah goes.
             </h1>
-            <p className="mx-auto max-w-4xl text-base leading-relaxed text-primary-100 sm:text-lg">
+            <p className="mx-auto max-w-4xl text-[17px] leading-relaxed text-primary-100 sm:text-lg">
               Personal finance built from your bank e-statements. Import a PDF, check every balance, and
               see spending, bills, budgets and investments in one calm place.
             </p>
@@ -478,7 +329,7 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
                 onGetStarted={onGetStarted}
               />
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-primary-100">
+            <div className="flex flex-wrap items-center justify-center gap-3 text-[13px] sm:text-xs text-primary-100">
               <span>Reads PDF e-statements from</span>
               <span className="flex items-center gap-1.5">
                 {STATEMENT_BANKS.map((b) => (
@@ -509,7 +360,7 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
               aria-hidden="true"
               className="absolute top-[22%] hidden w-56 rounded-2xl bg-white p-3.5 shadow-[0_12px_32px_-8px_rgba(9,21,51,0.12)] ring-1 ring-gray-100 min-[1440px]:-left-48 min-[1440px]:block dark:bg-gray-900 dark:ring-gray-800"
             >
-              <div className="flex items-center gap-2 text-xs font-semibold">
+              <div className="flex items-center gap-2 text-[13px] sm:text-xs font-semibold">
                 <span className="flex h-6 w-6 items-center justify-center rounded-md bg-primary-50 text-primary-500 dark:bg-primary-900/30 dark:text-primary-300">
                   <Upload className="h-3.5 w-3.5" />
                 </span>
@@ -525,7 +376,7 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
                       <BankLogo name={f.bank} size={22} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold">{f.file}</p>
-                        <p className="text-xs text-gray-400">Read on this device</p>
+                        <p className="text-[12px] text-gray-400">Read on this device</p>
                       </div>
                       <CheckCircle2 className={`lp-check-${f.n} h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400`} />
                     </div>
@@ -542,7 +393,7 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
               aria-hidden="true"
               className="absolute top-[52%] hidden w-60 rounded-2xl bg-white p-3.5 shadow-[0_12px_32px_-8px_rgba(9,21,51,0.12)] ring-1 ring-gray-100 min-[1440px]:-right-28 min-[1440px]:block dark:bg-gray-900 dark:ring-gray-800"
             >
-              <div className="flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center justify-between gap-2 text-[13px] sm:text-xs">
                 <span className="font-semibold">December reconciliation</span>
                 <span className="text-gray-500 dark:text-gray-400">
                   <strong className="tabular-nums text-gray-900 dark:text-white">3</strong> of 3
@@ -557,7 +408,7 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
               </div>
               <div className="mt-3 flex items-center gap-2">
                 <BankLogo name="Jago" size={22} />
-                <p className="min-w-0 flex-1 truncate text-xs font-semibold">Jago</p>
+                <p className="min-w-0 flex-1 truncate text-[13px] sm:text-xs font-semibold">Jago</p>
                 <span className="lp-pop">
                   <StatusBadge tone="success" size="sm">
                     <CheckCircle2 className="h-3 w-3" />
@@ -574,10 +425,10 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
       <section aria-labelledby="features-title" className="border-t border-gray-100 bg-gray-50 dark:border-gray-900 dark:bg-gray-900/40">
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
           <div className="max-w-xl space-y-2">
-            <h2 id="features-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
+            <h2 id="features-title" className="text-[28px] leading-tight font-bold tracking-tight sm:text-3xl">
               Everything your month needs
             </h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
+            <p className="text-[15px] sm:text-sm text-gray-500 dark:text-gray-400">
               One system from statement to summary. No spreadsheets to keep in sync.
             </p>
           </div>
@@ -594,8 +445,8 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
                     <Art size={88} bare />
                   </div>
                   <div className="space-y-1.5">
-                    <h3 className="text-sm font-semibold">{title}</h3>
-                    <p className="text-sm leading-relaxed text-gray-500 dark:text-gray-400">{body}</p>
+                    <h3 className="text-[17px] sm:text-sm font-semibold">{title}</h3>
+                    <p className="text-[15px] sm:text-sm leading-relaxed text-gray-500 dark:text-gray-400">{body}</p>
                   </div>
                 </div>
               </li>
@@ -607,10 +458,10 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
       {/* See Fidom in action */}
       <section aria-labelledby="action-title" className="mx-auto max-w-7xl px-4 pt-16 sm:px-6">
         <div className="max-w-xl space-y-2">
-          <h2 id="action-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
+          <h2 id="action-title" className="text-[28px] leading-tight font-bold tracking-tight sm:text-3xl">
             See Fidom in action
           </h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="text-[15px] sm:text-sm text-gray-500 dark:text-gray-400">
             A look at the screens you will use every month. Sample data shown.
           </p>
         </div>
@@ -624,41 +475,43 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
                 <Preview />
               </div>
               <div className="space-y-1 px-1 pb-1 pt-4">
-                <h3 className="text-sm font-semibold">{title}</h3>
-                <p className="text-sm leading-relaxed text-gray-500 dark:text-gray-400">{body}</p>
+                <h3 className="text-[17px] sm:text-sm font-semibold">{title}</h3>
+                <p className="text-[15px] sm:text-sm leading-relaxed text-gray-500 dark:text-gray-400">{body}</p>
               </div>
             </li>
           ))}
         </ul>
       </section>
 
+      <FeatureShowcase />
+
       {/* How it works */}
       <section aria-labelledby="steps-title" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
         <div className="max-w-xl space-y-2">
-          <h2 id="steps-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
+          <h2 id="steps-title" className="text-[28px] leading-tight font-bold tracking-tight sm:text-3xl">
             Three steps, once a month
           </h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="text-[15px] sm:text-sm text-gray-500 dark:text-gray-400">
             Import, check, done. The rest of your month follows from one statement.
           </p>
         </div>
-        <ol className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">
+        <ol className="scrollbar-hide -mx-4 mt-10 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 md:mx-0 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0 md:pb-0">
           {STEPS.map(({ preview: Preview, title, body }, i) => (
             <li
               key={title}
-              className="relative flex min-w-0 flex-col rounded-2xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
+              className="relative flex w-[85%] shrink-0 snap-center flex-col md:w-auto md:min-w-0 rounded-2xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
             >
               {/* Inset panel, same as the feature cards */}
-              <div className="rounded-lg bg-linear-to-b from-primary-100/80 to-transparent p-4 dark:from-primary-900/30">
+              <div className="flex min-h-[208px] flex-col justify-center rounded-lg bg-linear-to-b from-primary-100/80 to-transparent p-4 dark:from-primary-900/30">
                 <Preview />
               </div>
-              <div className="flex gap-3 px-1 pb-1 pt-4">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-500 text-sm font-bold text-white">
-                  {i + 1}
+              <div className="space-y-2 px-1 pb-1 pt-4">
+                <span className="inline-flex items-center rounded-md bg-primary-50 px-2.5 py-1 text-[12px] font-semibold uppercase tracking-wider text-primary-600 dark:bg-primary-900/30 dark:text-primary-300">
+                  Step {i + 1}
                 </span>
                 <div className="space-y-1">
-                  <h3 className="text-sm font-semibold">{title}</h3>
-                  <p className="text-sm leading-relaxed text-gray-500 dark:text-gray-400">{body}</p>
+                  <h3 className="text-[17px] sm:text-sm font-semibold">{title}</h3>
+                  <p className="text-[15px] sm:text-sm leading-relaxed text-gray-500 dark:text-gray-400">{body}</p>
                 </div>
               </div>
               {i < STEPS.length - 1 && (
@@ -682,10 +535,10 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
           <div className="space-y-4">
             <PrivacyIllustration />
             <div className="space-y-2">
-              <h2 id="privacy-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
+              <h2 id="privacy-title" className="text-[28px] leading-tight font-bold tracking-tight sm:text-3xl">
                 Private by design
               </h2>
-              <p className="max-w-md text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+              <p className="max-w-md text-[15px] sm:text-sm leading-relaxed text-gray-600 dark:text-gray-400">
                 Your finances are yours. Statements are read in your browser and never uploaded. Only the
                 rows you confirm are saved, encrypted with your own master password, and synced across your
                 devices.
@@ -703,8 +556,8 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
                     <Icon className="h-4 w-4" />
                   </span>
                   <div className="space-y-0.5">
-                    <h3 className="text-sm font-semibold">{title}</h3>
-                    <p className="text-sm leading-relaxed text-gray-500 dark:text-gray-400">{body}</p>
+                    <h3 className="text-[17px] sm:text-sm font-semibold">{title}</h3>
+                    <p className="text-[15px] sm:text-sm leading-relaxed text-gray-500 dark:text-gray-400">{body}</p>
                   </div>
                 </li>
               ))}
@@ -716,17 +569,17 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
 
       {/* FAQ */}
       <section id="faq" aria-labelledby="faq-title" className="mx-auto max-w-4xl px-4 pb-16 sm:px-6">
-        <h2 id="faq-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
+        <h2 id="faq-title" className="text-[28px] leading-tight font-bold tracking-tight sm:text-3xl">
           Questions, answered
         </h2>
         <div className="mt-8 divide-y divide-gray-100 rounded-2xl border border-gray-100 bg-white dark:divide-gray-800 dark:border-gray-800 dark:bg-gray-900">
           {FAQS.map(({ q, a }) => (
             <details key={q} className="group px-5 py-4">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[17px] sm:text-sm font-semibold [&::-webkit-details-marker]:hidden">
                 {q}
                 <ChevronRight className="h-4 w-4 shrink-0 text-gray-400 transition-transform group-open:rotate-90" />
               </summary>
-              <p className="mt-2 text-sm leading-relaxed text-gray-500 dark:text-gray-400">{a}</p>
+              <p className="mt-2 text-[15px] sm:text-sm leading-relaxed text-gray-500 dark:text-gray-400">{a}</p>
             </details>
           ))}
         </div>
@@ -743,13 +596,13 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
           />
           <div className="relative grid items-center gap-8 lg:grid-cols-[1fr_auto] lg:gap-12">
             <div className="space-y-3">
-              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Ready to close this month?</h2>
-              <p className="max-w-lg text-sm leading-relaxed text-primary-100 sm:text-base">
+              <h2 className="text-[28px] leading-tight font-bold tracking-tight sm:text-3xl">Ready to close this month?</h2>
+              <p className="max-w-lg text-[17px] leading-relaxed text-primary-100 sm:text-base">
                 {signedIn
                   ? "Pick up where you left off."
                   : "Upload one e-statement and see every balance reconciled. Create an account in a minute, or sign in to pick up where you left off."}
               </p>
-              <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-primary-100">
+              <div className="flex flex-wrap items-center gap-3 pt-1 text-[13px] sm:text-xs text-primary-100">
                 <span>Reads PDF e-statements from</span>
                 <span className="flex items-center gap-1.5">
                   {STATEMENT_BANKS.map((b) => (
@@ -775,7 +628,7 @@ export const LandingPage = ({ signedIn, onOpenDashboard, onSignIn, onGetStarted 
     </main>
 
     <footer className="border-t border-gray-100 dark:border-gray-900">
-      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-6 text-xs text-gray-500 sm:flex-row sm:px-6">
+      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-6 text-[13px] sm:text-xs text-gray-500 sm:flex-row sm:px-6">
         <span className="flex items-center gap-2">
           <img src="/finance-logo.png" alt="" className="h-5 w-5 object-contain" />
           Fidom · Personal Finance
